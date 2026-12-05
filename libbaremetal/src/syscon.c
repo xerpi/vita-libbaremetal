@@ -42,53 +42,35 @@ int syscon_init(void)
 	return 0;
 }
 
+/* Largest packet: the header, scratchpad write parameters and checksum */
+#define SYSCON_TX_MAX_SIZE 32
+
 static void syscon_raw_write(const uint8_t *buffer, int length)
 {
-	uint32_t hash = 0;
-	int i = 0;
+	uint8_t packet[SYSCON_TX_MAX_SIZE];
+	uint8_t sum = 0;
+	int i;
+
+	for (i = 0; i < length; i++) {
+		packet[i] = buffer[i];
+		sum += buffer[i];
+	}
+	packet[length] = ~sum;
 
 	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
-	spi_write_start(0);
-
-	while (length >= 2) {
-		uint8_t lo = buffer[i];
-		uint8_t hi = buffer[i + 1];
-		spi_write(0, lo | ((uint32_t)hi << 8));
-		hash += lo + hi;
-		i += 2;
-		length -= 2;
-	}
-
-	if (length) {
-		hash = ~(hash + buffer[i]) & 0xFF;
-		spi_write(0, buffer[i] | ((uint32_t)hash << 8));
-	} else {
-		spi_write(0, ~hash & 0xFF);
-	}
-
-	spi_write_end(0);
+	spi_write(0, packet, length + 1);
 	gpio_port_set(0, GPIO_PORT_SYSCON_OUT);
 }
 
 static void syscon_raw_read(uint8_t *buffer, int max_length)
 {
-	int i = 0;
-
 	while (!gpio_query_intr(0, GPIO_PORT_SYSCON_IN))
 		;
 
 	gpio_acquire_intr(0, GPIO_PORT_SYSCON_IN);
 
-	while (spi_read_available(0)) {
-		uint32_t data = spi_read(0);
-		if (i < max_length)
-			buffer[i] = data & 0xFF;
-		if (i + 1 < max_length)
-			buffer[i + 1] = (data >> 8) & 0xFF;
-		i += 2;
-	}
+	spi_read(0, buffer, max_length);
 
-	spi_read_end(0);
 	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
 }
 

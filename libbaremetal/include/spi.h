@@ -1,6 +1,7 @@
 #ifndef SPI_H
 #define SPI_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #define SPI_BASE_ADDR 0xE0A00000
@@ -17,6 +18,8 @@
 #define SPI_REG_RX_FIFO_LEVEL 0x28
 #define SPI_REG_TX_FIFO_LEVEL 0x2C
 #define SPI_TX_FIFO_FULL      0x7F
+
+#define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 
 static inline uint32_t spi_reg_read(volatile uint32_t *regs, uint32_t reg)
 {
@@ -47,12 +50,12 @@ struct spi_dbi_cmd {
 #define SPI_DBI_CMD_END	  0xFF
 
 int spi_init(int bus);
-void spi_write_start(int bus);
-void spi_write_end(int bus);
-void spi_write(int bus, uint32_t data);
-int spi_read_available(int bus);
-int spi_read(int bus);
-void spi_read_end(int bus);
+/*
+ * Plain transfers: the data goes through the FIFOs as little endian 16 bit
+ * words.
+ */
+void spi_write(int bus, const void *buffer, size_t size);
+size_t spi_read(int bus, void *buffer, size_t size);
 
 void spi_dbi_write(int bus, const struct spi_dbi_cmd *cmd);
 void spi_dbi_read(int bus, uint8_t *buffer, uint32_t size, uint32_t dummy_bits);

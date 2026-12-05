@@ -23,23 +23,31 @@ int spi_init(int bus)
 	return 0;
 }
 
-void spi_write_start(int bus)
+/*
+ * Send size bytes, padding the last word with zero. The transfer starts once
+ * all the words are in the TX FIFO.
+ */
+void spi_write(int bus, const void *buffer, size_t size)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
+	const uint8_t *data = buffer;
+	size_t i;
 
-	/*
-	 * Flush pending data to be read from the FIFO
-	 */
+	/* Drop what is left from the previous transfer */
 	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
 		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
 
 	spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL);
-	spi_reg_write(spi_regs, SPI_REG_INT_STATUS, 0x600);
-}
+	spi_reg_write(spi_regs, SPI_REG_INT_STATUS, SPI_INT_STATUS_TRANSFER);
 
-void spi_write_end(int bus)
-{
-	volatile uint32_t *spi_regs = SPI_REGS(bus);
+	for (i = 0; i < size; i += 2) {
+		uint32_t word = data[i];
+
+		if (i + 1 < size)
+			word |= (uint32_t)data[i + 1] << 8;
+
+		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, word);
+	}
 
 	spi_reg_write(spi_regs, SPI_REG_CONTROL, 0);
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
@@ -47,34 +55,31 @@ void spi_write_end(int bus)
 	dsb();
 }
 
-void spi_write(int bus, uint32_t data)
+/*
+ * Empty the RX FIFO into buffer and end the transfer. Returns how many bytes
+ * were received, which can be more than size: the rest is dropped.
+ */
+size_t spi_read(int bus, void *buffer, size_t size)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
+	uint8_t *data = buffer;
+	size_t i = 0;
 
-	spi_reg_write(spi_regs, SPI_REG_TX_FIFO, data);
-}
+	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL)) {
+		uint32_t word = spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
 
-int spi_read_available(int bus)
-{
-	volatile uint32_t *spi_regs = SPI_REGS(bus);
-
-	return spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL);
-}
-
-int spi_read(int bus)
-{
-	volatile uint32_t *spi_regs = SPI_REGS(bus);
-
-	return spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
-}
-
-void spi_read_end(int bus)
-{
-	volatile uint32_t *spi_regs = SPI_REGS(bus);
+		if (i < size)
+			data[i] = word & 0xFF;
+		if (i + 1 < size)
+			data[i + 1] = (word >> 8) & 0xFF;
+		i += 2;
+	}
 
 	spi_reg_write(spi_regs, SPI_REG_START, 0);
 	spi_reg_read(spi_regs, SPI_REG_START);
 	dsb();
+
+	return i;
 }
 
 /* The CONTROL value for DBI transfers */
