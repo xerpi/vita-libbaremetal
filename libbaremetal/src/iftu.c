@@ -76,8 +76,9 @@
 #define IFTU_PLANE_CONFIG_DST_PIXELFMT		0xA0
 #define IFTU_PLANE_CONFIG_DST_WIDTH		0xA4
 #define IFTU_PLANE_CONFIG_DST_HEIGHT		0xA8
-#define IFTU_PLANE_CONFIG_SRC_W			0xC0
-#define IFTU_PLANE_CONFIG_SRC_H			0xC4
+#define IFTU_PLANE_CONFIG_SRC_W			0xC0 /* Inverse horizontal scale */
+#define IFTU_PLANE_CONFIG_SRC_H			0xC4 /* Inverse vertical scale */
+#define IFTU_PLANE_CONFIG_SCALE_1_0		0x10000 /* 1.0 in 16.16 fixed point */
 #define IFTU_PLANE_CONFIG_DST_X			0xC8
 #define IFTU_PLANE_CONFIG_DST_Y			0xCC
 
@@ -188,11 +189,11 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 	write32(fb->width, regs + IFTU_PLANE_CONFIG_SRC_FB_WIDTH);
 	write32(fb->height, regs + IFTU_PLANE_CONFIG_SRC_FB_HEIGHT);
 	write32(0, regs + IFTU_PLANE_CONFIG_CONTROL);
-	write32(0x2000, regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
+	write32(IFTU_FB_PIXELFORMAT_BGRX8888_MULT, regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
 	write32(dst_w, regs + IFTU_PLANE_CONFIG_DST_WIDTH);
 	write32(dst_h, regs + IFTU_PLANE_CONFIG_DST_HEIGHT);
-	write32(0x10000, regs + IFTU_PLANE_CONFIG_SRC_W);
-	write32(0x10000, regs + IFTU_PLANE_CONFIG_SRC_H);
+	write32(IFTU_PLANE_CONFIG_SCALE_1_0, regs + IFTU_PLANE_CONFIG_SRC_W);
+	write32(IFTU_PLANE_CONFIG_SCALE_1_0, regs + IFTU_PLANE_CONFIG_SRC_H);
 	write32(dst_x, regs + IFTU_PLANE_CONFIG_DST_X);
 	write32(dst_y, regs + IFTU_PLANE_CONFIG_DST_Y);
 
