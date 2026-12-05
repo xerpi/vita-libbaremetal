@@ -34,7 +34,21 @@
 #define ADV7533_REG_POWER2_HPD_SRC_HPD		BIT(6)
 
 /* ADV7533 CEC registers */
+#define ADV7533_REG_CEC_HDMI_ENABLE		0x03
+#define ADV7533_REG_CEC_DSI_CLOCK_DIV		0x16
+#define ADV7533_REG_CEC_DSI_LANES		0x1C
 #define ADV7533_REG_CEC_DSI_INTERNAL_TIMING	0x27
+#define ADV7533_REG_CEC_TEST_MODE		0x55
+
+#define ADV7533_CEC_HDMI_ENABLE			0x89
+
+#define ADV7533_CEC_DSI_CLOCK_DIV_SHIFT		3
+
+#define ADV7533_CEC_DSI_LANES_SHIFT		4
+
+#define ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE	0x0B
+
+#define ADV7533_CEC_TEST_MODE_ENABLE		BIT(7)
 
 struct reg_sequence {
 	uint8_t reg;
@@ -148,13 +162,16 @@ int hdmi_connect(void)
 			   adv7533_cec_fixed_registers[i].cmd);
 
 	/* Set number of dsi lanes */
-	hdmi_write(HDMI_I2C_CEC_ADDR, 0x1C, lanes << 4);
+	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_LANES,
+		   lanes << ADV7533_CEC_DSI_LANES_SHIFT);
 
 	/* Set pixel clock divider mode */
-	hdmi_write(HDMI_I2C_CEC_ADDR, 0x16, clock_div_by_lanes[lanes - 2] << 3);
+	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_CLOCK_DIV,
+		   clock_div_by_lanes[lanes - 2] << ADV7533_CEC_DSI_CLOCK_DIV_SHIFT);
 
 	/* Disable internal timing generator */
-	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_INTERNAL_TIMING, 0x0B);
+	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
+		   ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE);
 
 	/* GC Packet Enable */
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_GC);
@@ -180,10 +197,12 @@ int hdmi_connect(void)
 	hdmi_set_bit(HDMI_I2C_ADDR, 0xE4, 0xC0);
 
 	/* Disable test mode */
-	hdmi_clr_bit(HDMI_I2C_CEC_ADDR, 0x55, BIT(7));
+	hdmi_clr_bit(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_TEST_MODE,
+		     ADV7533_CEC_TEST_MODE_ENABLE);
 
 	/* Enable hdmi */
-	hdmi_write(HDMI_I2C_CEC_ADDR, 0x03, 0x89);
+	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_HDMI_ENABLE,
+		   ADV7533_CEC_HDMI_ENABLE);
 
 	/* Set HDCP */
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG, 0x96);
