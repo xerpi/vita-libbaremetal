@@ -16,6 +16,12 @@
 #define LCD_CMD_DELAY	0x0D /* Wait size - 1 more steps */
 #define LCD_CMD_END	0xFF
 
+/*
+ * 9 bit SPI words: the D/CX bit goes out first, followed by the byte MSB
+ * first. The controller shifts LSB first, so the byte is bit reversed.
+ */
+#define LCD_SPI_DCX_DATA	1
+
 /* Ends a backlight register list */
 #define LCD_BL_END	0xFF
 
@@ -150,6 +156,11 @@ static const uint8_t brightness_lut[] = {
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
  * half word to the TX FIFO.
  */
+static inline uint8_t bitrev8(uint8_t x)
+{
+	return rbit(x) >> 24;
+}
+
 static inline void lcd_spi_push_word(volatile uint32_t *spi_regs,
 				     uint32_t *tmpbuff, uint32_t *tmpbuff_size,
 				     uint32_t word)
@@ -184,13 +195,11 @@ static void lcd_spi_write_cmd(const struct lcd_spi_cmd *cmd)
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
 	lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-			  (rbit(cmd->cmd) >> 24) << 1);
+			  bitrev8(cmd->cmd) << 1);
 
 	for (i = 0; i < cmd->size; i++) {
-		uint8_t data = rbit(cmd->data[i]) >> 24;
-
 		lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-				  (data << 1) | 1);
+				  (bitrev8(cmd->data[i]) << 1) | LCD_SPI_DCX_DATA);
 	}
 
 	/* Pad with zero words until the bit buffer is flushed */
@@ -236,7 +245,7 @@ static void lcd_spi_read(uint8_t *buffer, uint32_t size, int header_bits)
 		}
 
 		while (tmp_bits >= 8) {
-			buffer[readcnt++] = rbit(tmp & 0xFF) >> 24;
+			buffer[readcnt++] = bitrev8(tmp & 0xFF);
 			tmp = tmp >> 8;
 			tmp_bits -= 8;
 		}
