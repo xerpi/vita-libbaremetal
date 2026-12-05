@@ -45,6 +45,26 @@ static inline void pervasive_mask_and_not(uint32_t addr, uint32_t val)
 			 : "r"(addr), "r"(val));
 }
 
+static inline void pervasive_gate_set(uint32_t offset, uint32_t mask)
+{
+	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + offset, mask);
+}
+
+static inline void pervasive_gate_clear(uint32_t offset, uint32_t mask)
+{
+	pervasive_mask_and_not(PERVASIVE_GATE_BASE_ADDR + offset, mask);
+}
+
+static inline void pervasive_reset_set(uint32_t offset, uint32_t mask)
+{
+	pervasive_mask_or(PERVASIVE_RESET_BASE_ADDR + offset, mask);
+}
+
+static inline void pervasive_reset_clear(uint32_t offset, uint32_t mask)
+{
+	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + offset, mask);
+}
+
 static const struct pervasive_dsi_timing_info *
 pervasive_get_dsi_timing_info_for_pixelclock(uint32_t pixelclock)
 {
@@ -66,98 +86,97 @@ uint32_t pervasive_get_soc_revision(void)
 
 void pervasive_clock_enable_uart(int bus)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0x120 + 4 * bus, 1);
+	pervasive_gate_set(0x120 + 4 * bus, 1);
 }
 
 void pervasive_reset_exit_uart(int bus)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0x120 + 4 * bus, 1);
+	pervasive_reset_clear(0x120 + 4 * bus, 1);
 }
 
 void pervasive_clock_enable_gpio(void)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0x100, 1);
+	pervasive_gate_set(0x100, 1);
 }
 
 void pervasive_reset_exit_gpio(void)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0x100, 1);
+	pervasive_reset_clear(0x100, 1);
 }
 
 void pervasive_clock_enable_i2c(int bus)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0x110 + 4 * bus, 1);
+	pervasive_gate_set(0x110 + 4 * bus, 1);
 }
 
 void pervasive_reset_exit_i2c(int bus)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0x110 + 4 * bus, 1);
+	pervasive_reset_clear(0x110 + 4 * bus, 1);
 }
 
 void pervasive_clock_enable_spi(int bus)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0x104 + 4 * bus, 1);
+	pervasive_gate_set(0x104 + 4 * bus, 1);
 }
 
 void pervasive_clock_disable_spi(int bus)
 {
-	pervasive_mask_and_not(PERVASIVE_GATE_BASE_ADDR + 0x104 + 4 * bus, 1);
+	pervasive_gate_clear(0x104 + 4 * bus, 1);
 }
 
 void pervasive_reset_exit_spi(int bus)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0x104 + 4 * bus, 1);
+	pervasive_reset_clear(0x104 + 4 * bus, 1);
 }
 
 void pervasive_clock_enable_dsi(int bus, int value)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0x80 + 4 * bus, value);
+	pervasive_gate_set(0x80 + 4 * bus, value);
 }
 
 void pervasive_reset_exit_dsi(int bus, int value)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0x80 + 4 * bus,
-			       value);
+	pervasive_reset_clear(0x80 + 4 * bus, value);
 }
 
 void pervasive_clock_enable_msif(void)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0xB0, 1);
+	pervasive_gate_set(0xB0, 1);
 }
 
 void pervasive_clock_disable_msif(void)
 {
-	pervasive_mask_and_not(PERVASIVE_GATE_BASE_ADDR + 0xB0, 1);
+	pervasive_gate_clear(0xB0, 1);
 }
 
 void pervasive_reset_exit_msif(void)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0xB0, 1);
+	pervasive_reset_clear(0xB0, 1);
 }
 
 void pervasive_reset_enter_msif(void)
 {
-	pervasive_mask_or(PERVASIVE_RESET_BASE_ADDR + 0xB0, 1);
+	pervasive_reset_set(0xB0, 1);
 }
 
 void pervasive_clock_enable_sdif(int bus)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0xA0 + 4 * bus, 1);
+	pervasive_gate_set(0xA0 + 4 * bus, 1);
 }
 
 void pervasive_clock_disable_sdif(int bus)
 {
-	pervasive_mask_and_not(PERVASIVE_GATE_BASE_ADDR + 0xA0 + 4 * bus, 1);
+	pervasive_gate_clear(0xA0 + 4 * bus, 1);
 }
 
 void pervasive_reset_exit_sdif(int bus)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 0xA0 + 4 * bus, 1);
+	pervasive_reset_clear(0xA0 + 4 * bus, 1);
 }
 
 void pervasive_reset_enter_sdif(int bus)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 0xA0 + 4 * bus, 1);
+	pervasive_gate_set(0xA0 + 4 * bus, 1);
 }
 
 void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
