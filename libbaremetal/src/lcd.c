@@ -23,10 +23,16 @@ static void lcd_i2c_bl_write_cmdlist(const struct lcd_bl_cmd *cmdlist)
 		lcd_i2c_bl_write_cmd(cmdlist++);
 }
 
+static void lcd_bl_write(uint8_t reg, uint8_t data)
+{
+	struct lcd_bl_cmd cmd = { .reg = reg, .data = data };
+
+	lcd_i2c_bl_write_cmd(&cmd);
+}
+
 static void lcd_bl_set_brightness(uint32_t brightness)
 {
 	uint32_t pwm;
-	struct lcd_bl_cmd cmd;
 
 	if (brightness == 0) {
 		spi_dbi_write_cmdlist(LCD_SPI_BUS, lcd_cmd_disp_off);
@@ -38,19 +44,11 @@ static void lcd_bl_set_brightness(uint32_t brightness)
 	}
 
 	if (pwm == 0) {
-		cmd.reg = 5;
-		cmd.data = pwm;
-		lcd_i2c_bl_write_cmd(&cmd);
-		cmd.reg = 0xE;
-		cmd.data = pwm;
-		lcd_i2c_bl_write_cmd(&cmd);
+		lcd_bl_write(5, 0);
+		lcd_bl_write(0xE, 0);
 	} else {
-		cmd.reg = 0xE;
-		cmd.data = 1;
-		lcd_i2c_bl_write_cmd(&cmd);
-		cmd.reg = 5;
-		cmd.data = pwm;
-		lcd_i2c_bl_write_cmd(&cmd);
+		lcd_bl_write(0xE, 1);
+		lcd_bl_write(5, pwm);
 	}
 }
 
