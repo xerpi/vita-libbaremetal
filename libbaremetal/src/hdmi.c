@@ -67,7 +67,7 @@
 
 struct reg_sequence {
 	uint8_t reg;
-	uint8_t cmd;
+	uint8_t val;
 };
 
 static const struct reg_sequence adv7533_fixed_registers[] = {
@@ -170,11 +170,11 @@ int hdmi_connect(void)
 
 	for (i = 0; i < ARRAY_SIZE(adv7533_fixed_registers); i++)
 		hdmi_write(HDMI_I2C_ADDR, adv7533_fixed_registers[i].reg,
-			   adv7533_fixed_registers[i].cmd);
+			   adv7533_fixed_registers[i].val);
 
 	for (i = 0; i < ARRAY_SIZE(adv7533_cec_fixed_registers); i++)
 		hdmi_write(HDMI_I2C_CEC_ADDR, adv7533_cec_fixed_registers[i].reg,
-			   adv7533_cec_fixed_registers[i].cmd);
+			   adv7533_cec_fixed_registers[i].val);
 
 	/* Set number of dsi lanes */
 	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_LANES,
