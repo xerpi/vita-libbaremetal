@@ -11,6 +11,12 @@
 #define OLED_CMD_DELAY	0x0D /* Wait size - 1 more steps */
 #define OLED_CMD_END	0xFF
 
+/*
+ * 9 bit SPI words: the D/CX bit goes out first, followed by the byte MSB
+ * first. The controller shifts LSB first, so the byte is bit reversed.
+ */
+#define OLED_SPI_DCX_DATA	1
+
 struct oled_cmd {
 	uint8_t cmd;
 	uint8_t size;
@@ -84,6 +90,11 @@ static const uint8_t oled_brightness_cmdlist[] = {
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
  * half word to the TX FIFO.
  */
+static inline uint8_t bitrev8(uint8_t x)
+{
+	return rbit(x) >> 24;
+}
+
 static inline void oled_spi_push_word(volatile uint32_t *spi_regs,
 				      uint32_t *tmpbuff, uint32_t *tmpbuff_size,
 				      uint32_t word)
@@ -118,13 +129,11 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
 	oled_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-			   (rbit(cmd->cmd) >> 24) << 1);
+			   bitrev8(cmd->cmd) << 1);
 
 	for (i = 0; i < cmd->size; i++) {
-		uint8_t data = rbit(cmd->data[i]) >> 24;
-
 		oled_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-				   (data << 1) | 1);
+				   (bitrev8(cmd->data[i]) << 1) | OLED_SPI_DCX_DATA);
 	}
 
 	/* Pad with zero words until the bit buffer is flushed */
