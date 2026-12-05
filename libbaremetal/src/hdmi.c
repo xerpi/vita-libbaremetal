@@ -159,7 +159,6 @@ int hdmi_connect(void)
 	static const uint32_t lanes = 3;
 
 	int i;
-	uint8_t status;
 
 	hdmi_update_bits(HDMI_I2C_ADDR, ADV7533_REG_POWER,
 			   ADV7533_POWER_POWER_DOWN, 0);
@@ -226,12 +225,11 @@ int hdmi_connect(void)
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG, 0x96);
 
 	/* Wait for the BKSV flag */
-	do {
-		status = hdmi_read(HDMI_I2C_ADDR, ADV7533_REG_INT(1));
-	} while (!(status & ADV7533_INT1_BKSV));
+	while (!(hdmi_read(HDMI_I2C_ADDR, ADV7533_REG_INT(1)) & ADV7533_INT1_BKSV))
+		;
 
-	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_INT(1),
-		   (status & (uint8_t)~0xBF) | ADV7533_INT1_BKSV);
+	/* Acknowledge it, the interrupt flags are write 1 to clear */
+	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
 
 	return 0;
 }
