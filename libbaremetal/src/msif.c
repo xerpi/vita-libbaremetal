@@ -1,8 +1,6 @@
 /*
- * For more information about the MC authentication process check:
- *   https://github.com/motoharu-gosuto/psvcmd56/blob/master/src/CMD56Reversed/SceMsif.cpp
- * and
- *   https://wiki.henkaku.xyz/vita/Memory_Card
+ * For more information about the memory card authentication check
+ * https://github.com/motoharu-gosuto/psvcmd56
  */
 
 #include <string.h>
@@ -82,34 +80,35 @@ struct ms_status_registers {
 	uint8_t class;
 } __attribute__((packed));
 
-struct msif_auth_dmac5_41_req1 {
-	uint8_t f00d_1C_key[0x10];
+/* Data the first and second MACs are computed over */
+struct msif_auth_mac1_data {
+	uint8_t key_seed[0x10];
 	uint8_t card_info[0x8];
 	uint8_t challenge[0x8];
 	uint8_t session_id[8];
 } __attribute__((packed));
 
-struct msif_auth_dmac5_41_req2 {
+struct msif_auth_mac2_data {
 	uint8_t session_id[0x8];
 	uint8_t challenge[0x8];
 } __attribute__((packed));
 
 struct msif_auth_tpc_cmd48_req {
 	uint8_t session_id[0x8];
-	uint8_t f00d_cmd1_data;
+	uint8_t param;
 	uint8_t reserved[0x17];
 } __attribute__((packed));
 
 struct msif_auth_tpc_cmd49_resp {
-	uint8_t f00d_1C_key[0x10];
+	uint8_t key_seed[0x10];
 	uint8_t card_info[0x8];
 	uint8_t challenge[0x8];
-	uint8_t iv[0x08];
+	uint8_t mac[0x08];
 	uint8_t reserved[0x18];
 } __attribute__((packed));
 
 struct msif_auth_tpc_cmd4A_req {
-	uint8_t iv[0x8];
+	uint8_t mac[0x8];
 	uint8_t reserved[0x18];
 } __attribute__((packed));
 
@@ -129,7 +128,7 @@ static void aes_cbc_enc(void *dst, const void *src, const void *key, void *iv,
 	mbedtls_aes_free(&aes);
 }
 
-static void des3_cbc_cts_enc_iv_0(void *dst, const void *src, const void *key, uint32_t size)
+static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key, uint32_t size)
 {
 	uint8_t iv[8];
 	mbedtls_des3_context des3;
@@ -498,83 +497,86 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 	*model_name_type = type;
 }
 
-static void msif_auth_derive_iv_tweak(const uint8_t *tweak_seed,
-				      uint8_t *tweak_key0,
-				      uint8_t *tweak_key1)
+/* CMAC (NIST SP 800-38B) constant for 64 bit blocks */
+#define CMAC_RB_64	0x1B
+
+/* Derive the CMAC subkeys K1 and K2 from L, the encrypted zero block */
+static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
 {
 	uint64_t tmp;
 
-	tmp = be_uint64_t_load(tweak_seed) * 2;
-	be_uint64_t_store(tweak_key0, tmp);
-	tweak_key0[7] = ((tweak_seed[0] & 0x80) > 0) ? (tweak_key0[7] ^ 0x1B) : tweak_key0[7];
+	tmp = be_uint64_t_load(l) * 2;
+	be_uint64_t_store(k1, tmp);
+	k1[7] = ((l[0] & 0x80) > 0) ? (k1[7] ^ CMAC_RB_64) : k1[7];
 
-	tmp = be_uint64_t_load(tweak_key0) * 2;
-	be_uint64_t_store(tweak_key1, tmp);
-	tweak_key1[7] = ((tweak_key0[0] & 0x80) > 0) ? (tweak_key1[7] ^ 0x1B) : tweak_key1[7];
+	tmp = be_uint64_t_load(k1) * 2;
+	be_uint64_t_store(k2, tmp);
+	k2[7] = ((k1[0] & 0x80) > 0) ? (k2[7] ^ CMAC_RB_64) : k2[7];
 }
 
-static void msif_auth_derive_iv(void *result, const void *data, const void *key, uint32_t size)
+/* 3DES CMAC of data. mac is left untouched when size is 8 or less. */
+static void des3_cmac(void *mac, const void *data, const void *key, uint32_t size)
 {
-	uint8_t tweak_seed_enc[8];
-	uint8_t tweak_seed[8];
-	memset(tweak_seed, 0, sizeof(tweak_seed));
-	des3_cbc_cts_enc_iv_0(tweak_seed_enc, tweak_seed, key, 8);
+	uint8_t l[8];
+	uint8_t zero[8];
+	memset(zero, 0, sizeof(zero));
+	des3_cbc_enc_zero_iv(l, zero, key, 8);
 
-	uint32_t tweak_key0[2];
-	uint32_t tweak_key1[2];
-	msif_auth_derive_iv_tweak(tweak_seed_enc, (uint8_t *)tweak_key0,
-				  (uint8_t *)tweak_key1);
+	uint32_t k1[2];
+	uint32_t k2[2];
+	des3_cmac_subkeys(l, (uint8_t *)k1, (uint8_t *)k2);
 	if (size <= 8)
 		return;
 
 	const uint32_t *current_ptr = data;
 	uint32_t current_size = size;
 
-	uint32_t IV[2];
-	memset(IV, 0, sizeof(IV));
+	uint32_t chain[2];
+	memset(chain, 0, sizeof(chain));
 
 	while (current_size > 8) {
 		int current_round[2];
-		current_round[0] = current_ptr[0] ^ IV[0];
-		current_round[1] = current_ptr[1] ^ IV[1];
+		current_round[0] = current_ptr[0] ^ chain[0];
+		current_round[1] = current_ptr[1] ^ chain[1];
 
-		des3_cbc_cts_enc_iv_0(IV, current_round, key, 8);
+		des3_cbc_enc_zero_iv(chain, current_round, key, 8);
 
 		current_ptr = current_ptr + 2;
 		current_size = current_size - 8;
 	}
 
-	uint32_t IV_mod[2];
+	uint32_t chain_last[2];
 	uint32_t tail_data[2];
 
 	if (current_size == 8) {
 		tail_data[0] = current_ptr[0];
 		tail_data[1] = current_ptr[1];
-		IV_mod[0] = IV[0] ^ tweak_key0[0];
-		IV_mod[1] = IV[1] ^ tweak_key0[1];
+		chain_last[0] = chain[0] ^ k1[0];
+		chain_last[1] = chain[1] ^ k1[1];
 	} else {
 		tail_data[0] = current_ptr[0];
 		tail_data[1] = current_ptr[1];
 		memset(((char *)tail_data) + current_size, 0, 8 - current_size);
-		IV_mod[0] = IV[0] ^ tweak_key1[0];
-		IV_mod[1] = IV[1] ^ tweak_key1[1];
+		chain_last[0] = chain[0] ^ k2[0];
+		chain_last[1] = chain[1] ^ k2[1];
 	}
 
 	uint32_t final_round[2];
-	final_round[0] = tail_data[0] ^ IV_mod[0];
-	final_round[1] = tail_data[1] ^ IV_mod[1];
+	final_round[0] = tail_data[0] ^ chain_last[0];
+	final_round[1] = tail_data[1] ^ chain_last[1];
 
-	des3_cbc_cts_enc_iv_0(result, final_round, key, 8);
+	des3_cbc_enc_zero_iv(mac, final_round, key, 8);
 }
 
-static void rmauth_cmd_0x1(uint32_t *res)
+static void auth_get_param(uint32_t *param)
 {
-	*res = 0;
+	*param = 0;
 }
 
-static void rmauth_cmd_0x2(const uint8_t key[32],
-			   const uint8_t seed[16],
-			   uint8_t out_key[32])
+/* Encrypt the seed with each AES-128 half of key */
+static void auth_derive_session_key(const uint8_t key[32],
+				    const uint8_t seed[16],
+				    uint8_t out_key[32])
 {
 	uint8_t iv[MBEDTLS_AES_BLOCK_SIZE];
 	uint8_t seed_trunc[16];
@@ -590,57 +592,54 @@ static void rmauth_cmd_0x2(const uint8_t key[32],
 
 static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 {
-	uint8_t key_1C[32];
+	uint8_t session_key[32];
 
-	uint32_t f00d_cmd1_res;
-	rmauth_cmd_0x1(&f00d_cmd1_res);
+	uint32_t param;
+	auth_get_param(&param);
 
 	uint8_t session_id[8];
 	auth_get_random_data(session_id, sizeof(session_id));
 
-	/* Execute TPC cmd 0x48 - send request - establish session with memory card */
+	/* TPC 0x48: send the request that opens a session with the card */
 	struct msif_auth_tpc_cmd48_req cmd48_req;
 	memcpy(cmd48_req.session_id, session_id, sizeof(session_id));
-	cmd48_req.f00d_cmd1_data = f00d_cmd1_res;
+	cmd48_req.param = param;
 	memset(cmd48_req.reserved, 0, 0x17);
 	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req, 0x20);
 
-	/* Execute TPC cmd 0x49 - get response - result of establishing session with memory card */
+	/* TPC 0x49: get the card's response */
 	struct msif_auth_tpc_cmd49_resp cmd49_resp;
 	memset(&cmd49_resp, 0, sizeof(cmd49_resp));
 	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp, 0x40);
 
-	/* Execute f00d rm_auth cmd 0x2, scrambles and sets the key into slot 0x1C */
-	rmauth_cmd_0x2(key, cmd49_resp.f00d_1C_key, key_1C);
+	auth_derive_session_key(key, cmd49_resp.key_seed, session_key);
 
-	/* Prepare 3des-cbc-cts (dmac5 cmd 0x41 request) data */
-	struct msif_auth_dmac5_41_req1 d5req1;
-	memcpy(d5req1.f00d_1C_key, cmd49_resp.f00d_1C_key, 0x10);
-	memcpy(d5req1.card_info, cmd49_resp.card_info, 0x8);
-	memcpy(d5req1.challenge, cmd49_resp.challenge, 0x8);
-	memcpy(d5req1.session_id, session_id, 0x8);
+	/* MAC the response data and the session ID */
+	struct msif_auth_mac1_data mac1_data;
+	memcpy(mac1_data.key_seed, cmd49_resp.key_seed, 0x10);
+	memcpy(mac1_data.card_info, cmd49_resp.card_info, 0x8);
+	memcpy(mac1_data.challenge, cmd49_resp.challenge, 0x8);
+	memcpy(mac1_data.session_id, session_id, 0x8);
 
-	/* Encrypt prepared buffer with 3des-cbc-cts and obtain IV */
-	char des3_iv_1[0x8];
-	memset(des3_iv_1, 0, sizeof(des3_iv_1));
-	msif_auth_derive_iv(des3_iv_1, &d5req1, key_1C, 0x28);
+	char mac1[0x8];
+	memset(mac1, 0, sizeof(mac1));
+	des3_cmac(mac1, &mac1_data, session_key, 0x28);
 
-	/* Verify that IV matches to the one, given in TPC 0x49 response */
-	/* assert(memcmp(des3_iv_1, cmd49_resp.iv, 8) == 0) */
+	/* It should match the MAC in the TPC 0x49 response */
+	/* assert(memcmp(mac1, cmd49_resp.mac, 8) == 0) */
 
-	/* Prepare 3des-cbc-cts (dmac5 cmd 0x41 request) data */
-	struct msif_auth_dmac5_41_req2 d5req2;
-	memcpy(d5req2.session_id, d5req1.session_id, 8);
-	memcpy(d5req2.challenge, cmd49_resp.challenge, 8);
+	/* MAC the session ID and the card's challenge */
+	struct msif_auth_mac2_data mac2_data;
+	memcpy(mac2_data.session_id, mac1_data.session_id, 8);
+	memcpy(mac2_data.challenge, cmd49_resp.challenge, 8);
 
-	/* Encrypt prepared buffer with 3des-cbc-cts and obtain IV */
-	char des3_iv_2[0x8];
-	memset(des3_iv_2, 0, sizeof(des3_iv_2));
-	msif_auth_derive_iv(des3_iv_2, &d5req2, key_1C, 0x10);
+	char mac2[0x8];
+	memset(mac2, 0, sizeof(mac2));
+	des3_cmac(mac2, &mac2_data, session_key, 0x10);
 
-	/* Execute TPC cmd 0x4A - send request - complete auth */
+	/* TPC 0x4A: send the MAC to complete the authentication */
 	struct msif_auth_tpc_cmd4A_req cmd4A_req;
-	memcpy(cmd4A_req.iv, des3_iv_2, 8);
+	memcpy(cmd4A_req.mac, mac2, 8);
 	memset(cmd4A_req.reserved, 0, 0x18);
 	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req, 0x20);
 }
