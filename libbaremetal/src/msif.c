@@ -373,12 +373,13 @@ static void ms_set_bus_mode(uint32_t bus_mode)
 	msif_set_bus_mode(bus_mode);
 }
 
-static void msif_reg_0x100_mask_sub_C2868C(uint32_t val, uint32_t mask)
+/* Replace the config register bits that are clear in keep_mask with val */
+static void msif_update_config(uint32_t val, uint32_t keep_mask)
 {
 	uint32_t reg;
 
 	reg = read32(MSIF_BASE_ADDR + MSIF_REG_CONFIG);
-	reg = (reg & mask) | (val & ~mask);
+	reg = (reg & keep_mask) | (val & ~keep_mask);
 	write32(reg, MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 }
 
@@ -390,14 +391,14 @@ void msif_init(void)
 	pervasive_clock_enable_msif();
 }
 
-static void msif_reset_sub_C286C4(void)
+static void msif_reset(void)
 {
 	uint32_t val;
 	uint16_t tmp;
 
 	msif_set_clock_for_bus_mode(1);
 
-	/* sub_C28A74 */
+	/* Reset the controller and restore the config register afterwards */
 	val = read32(MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 
 	tmp = read16(MSIF_BASE_ADDR + MSIF_REG_CONTROL);
@@ -416,7 +417,7 @@ static void msif_reset_sub_C286C4(void)
 		}
 	}
 
-	/* sub_C2AD1C */
+	/* Reset the interface */
 	tmp = read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 	tmp |= MSIF_SYSTEM_RESET;
 	write16(tmp, MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
@@ -434,18 +435,15 @@ static void msif_reset_sub_C286C4(void)
 	ms_reg_int_wait_ced();
 }
 
-static void ms_get_info(uint32_t *model_name_type, uint32_t *unkC20,
-			uint32_t *write_protected)
+static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 {
 	uint32_t type = 0;
 	struct ms_status_registers status;
 
 	ms_read_reg(0, &status, sizeof(status));
 
-	if (status.status0 & MS_STATUS0_WP) {
+	if (status.status0 & MS_STATUS0_WP)
 		*write_protected = 1;
-		*unkC20 = 0;
-	}
 
 	if (status.type + 1 <= 1) {
 		if (status.type != status.category) {
@@ -651,10 +649,10 @@ void msif_setup(const uint8_t key[32])
 {
 	uint32_t soc_revision;
 	uint32_t hw_info_masked;
-	uint32_t model_name_type, unkC20, write_protected;
+	uint32_t model_name_type, write_protected;
 
-	msif_reset_sub_C286C4();
-	ms_get_info(&model_name_type, &unkC20, &write_protected);
+	msif_reset();
+	ms_get_info(&model_name_type, &write_protected);
 
 	soc_revision = pervasive_get_soc_revision();
 	hw_info_masked = sysroot_get_hw_info() & 0xFF0000;
@@ -666,12 +664,12 @@ void msif_setup(const uint8_t key[32])
 				val = 0x35000C;
 			else
 				val = 0x7000A;
-			msif_reg_0x100_mask_sub_C2868C(val, 0xFF00FFF0);
+			msif_update_config(val, 0xFF00FFF0);
 		}
 	} else if (sysroot_model_is_dolce()) {
-		msif_reg_0x100_mask_sub_C2868C(0, 0xFFFF80FF);
+		msif_update_config(0, 0xFFFF80FF);
 	} else {
-		msif_reg_0x100_mask_sub_C2868C(0x300, 0xFFFF80FF);
+		msif_update_config(0x300, 0xFFFF80FF);
 	}
 
 	/*
