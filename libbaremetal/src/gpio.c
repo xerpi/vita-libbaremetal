@@ -91,9 +91,7 @@ void gpio_set_intr_mode(int bus, int port, int mode)
 	uint32_t val;
 
 	val = gpio_reg_read(gpio_regs, reg) & ~(3 << off);
-
-	gpio_reg_write(gpio_regs, reg,
-		       gpio_reg_read(gpio_regs, reg) | val | (mode << off));
+	gpio_reg_write(gpio_regs, reg, val | (mode << off));
 
 	dmb();
 }
