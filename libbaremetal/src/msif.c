@@ -529,8 +529,7 @@ static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
 static void des3_cmac(void *mac, const void *data, const void *key, uint32_t size)
 {
 	uint8_t l[8];
-	uint8_t zero[8];
-	memset(zero, 0, sizeof(zero));
+	uint8_t zero[8] = {};
 	des3_cbc_enc_zero_iv(l, zero, key, 8);
 
 	uint32_t k1[2];
@@ -542,8 +541,7 @@ static void des3_cmac(void *mac, const void *data, const void *key, uint32_t siz
 	const uint32_t *current_ptr = data;
 	uint32_t current_size = size;
 
-	uint32_t chain[2];
-	memset(chain, 0, sizeof(chain));
+	uint32_t chain[2] = {};
 
 	while (current_size > 8) {
 		int current_round[2];
@@ -619,8 +617,7 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req, sizeof(cmd48_req));
 
 	/* TPC 0x49: get the card's response */
-	struct msif_auth_tpc_cmd49_resp cmd49_resp;
-	memset(&cmd49_resp, 0, sizeof(cmd49_resp));
+	struct msif_auth_tpc_cmd49_resp cmd49_resp = {};
 	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp, sizeof(cmd49_resp));
 
 	auth_derive_session_key(key, cmd49_resp.key_seed, session_key);
@@ -632,8 +629,7 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	memcpy(mac1_data.challenge, cmd49_resp.challenge, sizeof(mac1_data.challenge));
 	memcpy(mac1_data.session_id, session_id, sizeof(mac1_data.session_id));
 
-	char mac1[0x8];
-	memset(mac1, 0, sizeof(mac1));
+	char mac1[0x8] = {};
 	des3_cmac(mac1, &mac1_data, session_key, sizeof(mac1_data));
 
 	/* It should match the MAC in the TPC 0x49 response */
@@ -644,8 +640,7 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	memcpy(mac2_data.session_id, mac1_data.session_id, sizeof(mac2_data.session_id));
 	memcpy(mac2_data.challenge, cmd49_resp.challenge, sizeof(mac2_data.challenge));
 
-	char mac2[0x8];
-	memset(mac2, 0, sizeof(mac2));
+	char mac2[0x8] = {};
 	des3_cmac(mac2, &mac2_data, session_key, sizeof(mac2_data));
 
 	/* TPC 0x4A: send the MAC to complete the authentication */
