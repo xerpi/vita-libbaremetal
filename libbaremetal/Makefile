@@ -4,7 +4,7 @@ INCDIR	= include
 MBEDTLS	= external/mbedtls
 OBJS	= libc.o utils.o pervasive.o cdram.o uart.o gpio.o i2c.o iftu.o dsi.o display.o spi.o \
 	  syscon.o hdmi.o oled.o lcd.o ctrl.o sysroot.o msif.o sdif.o touch.o draw.o font.o \
-	  tiny-printf.o font_data.o dsi_data.o
+	  tiny-printf.o font_data.o dsi_data.o pervasive_data.o
 MBEDTLS_OBJS = $(addprefix mbedtls-,aes.o des.o platform.o platform_util.o)
 
 VITASDK_PREFIX  ?= $(VITASDK)/arm-vita-eabi
