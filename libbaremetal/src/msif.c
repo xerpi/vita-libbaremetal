@@ -73,7 +73,7 @@
 #define MS_SYS_SERIAL 0x80
 
 /* Status and ID registers, named as in Linux include/linux/memstick.h */
-struct [[gnu::packed]] ms_status_registers {
+struct ms_status_registers {
 	uint8_t reserved;
 	uint8_t interrupt;
 	uint8_t status0;
@@ -86,7 +86,7 @@ struct [[gnu::packed]] ms_status_registers {
 static_assert(sizeof(struct ms_status_registers) == 8);
 
 /* Data the first and second MACs are computed over */
-struct [[gnu::packed]] msif_auth_mac1_data {
+struct msif_auth_mac1_data {
 	uint8_t key_seed[0x10];
 	uint8_t card_info[0x8];
 	uint8_t challenge[0x8];
@@ -94,20 +94,20 @@ struct [[gnu::packed]] msif_auth_mac1_data {
 };
 static_assert(sizeof(struct msif_auth_mac1_data) == 0x28);
 
-struct [[gnu::packed]] msif_auth_mac2_data {
+struct msif_auth_mac2_data {
 	uint8_t session_id[0x8];
 	uint8_t challenge[0x8];
 };
 static_assert(sizeof(struct msif_auth_mac2_data) == 0x10);
 
-struct [[gnu::packed]] msif_auth_tpc_cmd48_req {
+struct msif_auth_tpc_cmd48_req {
 	uint8_t session_id[0x8];
 	uint8_t param;
 	uint8_t reserved[0x17];
 };
 static_assert(sizeof(struct msif_auth_tpc_cmd48_req) == 0x20);
 
-struct [[gnu::packed]] msif_auth_tpc_cmd49_resp {
+struct msif_auth_tpc_cmd49_resp {
 	uint8_t key_seed[0x10];
 	uint8_t card_info[0x8];
 	uint8_t challenge[0x8];
@@ -116,7 +116,7 @@ struct [[gnu::packed]] msif_auth_tpc_cmd49_resp {
 };
 static_assert(sizeof(struct msif_auth_tpc_cmd49_resp) == 0x40);
 
-struct [[gnu::packed]] msif_auth_tpc_cmd4A_req {
+struct msif_auth_tpc_cmd4A_req {
 	uint8_t mac[0x8];
 	uint8_t reserved[0x18];
 };
