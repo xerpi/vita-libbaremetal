@@ -13,18 +13,23 @@ uint32_t sysroot_get_hw_info(void)
 	return sysroot->hw_info;
 }
 
+static bool sysroot_hw_info_is_dolce(void)
+{
+	const uint32_t hw_info_mask = sysroot->hw_info & 0xFF0000;
+
+	return hw_info_mask == 0x700000 || hw_info_mask == 0x720000 ||
+	       hw_info_mask == 0x510000;
+}
+
 int sysroot_model_is_vita(void)
 {
 	const uint16_t device_type = bswap16(sysroot->device_type);
 
 	if ((device_type - 0x100 > 0x11) || sysroot_model_is_dolce()) {
-		const uint32_t hw_info_mask = sysroot->hw_info & 0xFF0000;
-
 		if (!sysroot_model_is_diag())
 			return 0;
 
-		if ((hw_info_mask == 0x700000) || (hw_info_mask == 0x720000) ||
-		    (hw_info_mask == 0x510000))
+		if (sysroot_hw_info_is_dolce())
 			return 0;
 	}
 
@@ -35,7 +40,6 @@ int sysroot_model_is_dolce(void)
 {
 	const uint16_t device_config = bswap16(sysroot->device_config);
 	const uint16_t device_type = bswap16(sysroot->device_type);
-	const uint32_t hw_info_mask = sysroot->hw_info & 0xFF0000;
 
 	if (device_type == 0x101 && device_config == 0x408)
 		return 1;
@@ -43,14 +47,7 @@ int sysroot_model_is_dolce(void)
 	if (device_config & 0x200)
 		return 1;
 
-	if (!sysroot_model_is_diag())
-		return 0;
-
-	if ((hw_info_mask == 0x700000) || (hw_info_mask == 0x720000) ||
-	    (hw_info_mask == 0x510000))
-		return 1;
-
-	return 0;
+	return sysroot_model_is_diag() && sysroot_hw_info_is_dolce();
 }
 
 int sysroot_model_is_vita2k(void)
