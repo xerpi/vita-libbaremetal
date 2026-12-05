@@ -7,8 +7,9 @@
 
 #define OLED_SPI_BUS	2
 
-#define DELAY 0x0D
-#define END 0xFF
+/* Command list entries that are not commands */
+#define OLED_CMD_DELAY	0x0D /* Wait size - 1 more steps */
+#define OLED_CMD_END	0xFF
 
 struct oled_cmd {
 	uint8_t cmd;
@@ -26,14 +27,14 @@ static const uint8_t oled_init_cmdlist1[] = {
 	0xF6, 1, 2,
 	0xC6, 0xA, 0xB, 0, 0, 0x3C, 0, 0x22, 0, 0, 0, 0,
 	0xF7, 1, 0x20,
-	END, END
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_init_cmdlist2[] = {
 	0xB2, 4, 0xB, 0xB, 0xB, 0xB,
 	0xB1, 3, 7, 0, 0x16,
 	0xF8, 0x13, 0x7F, 0x7A, 0x89, 0x67, 0x26, 0x38, 0, 0, 9, 0x67, 0x70, 0x88, 0x7A, 0x76, 5, 9, 0x23, 0x23, 0x23,
-	END, END
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_init_cmdlist3[] = {
@@ -41,34 +42,34 @@ static const uint8_t oled_init_cmdlist3[] = {
 	0xB2, 4, 6, 6, 6, 6,
 	0xB1, 3, 7, 0, 0x10,
 	0xF8, 0x13, 0x7F, 0x7A, 0x89, 0x67, 0x26, 0x38, 0, 0, 9, 0x67, 0x70, 0x88, 0x7A, 0x76, 5, 9, 0x23, 0x23, 0x23,
-	END, END
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_disp_on_cmdlist[] = {
-	DELAY, 4,
+	OLED_CMD_DELAY, 4,
 	MIPI_DCS_EXIT_SLEEP_MODE, 0,
-	DELAY, 0x0D,
+	OLED_CMD_DELAY, 0x0D,
 	MIPI_DCS_SET_DISPLAY_ON, 0,
-	DELAY, 1,
-	END, END
+	OLED_CMD_DELAY, 1,
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_disp_off_cmdlist[] = {
 	MIPI_DCS_SET_DISPLAY_OFF, 0,
-	DELAY, 1,
+	OLED_CMD_DELAY, 1,
 	MIPI_DCS_ENTER_SLEEP_MODE, 0,
-	DELAY, 6,
-	END, END
+	OLED_CMD_DELAY, 6,
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_color_space_mode_0_cmdlist[] = {
 	0xB3, 1, 0,
-	END, END
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_color_space_mode_1_cmdlist[] = {
 	0xB3, 1, 1,
-	END, END
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static const uint8_t oled_brightness_cmdlist[] = {
@@ -76,7 +77,7 @@ static const uint8_t oled_brightness_cmdlist[] = {
 	0xF9, 1, 0,
 	MIPI_DCS_SET_GAMMA_CURVE, 1, 0,
 	0xB2, 1, 0x15,
-	END, END
+	OLED_CMD_END, OLED_CMD_END
 };
 
 static void oled_write_cmd(const struct oled_cmd *cmd)
@@ -164,9 +165,9 @@ static void oled_write_cmdlist(const struct oled_cmd *cmdlist)
 
 	while (cmd) {
 		if (delay_count <= 0) {
-			if (cmd->cmd == END) {
+			if (cmd->cmd == OLED_CMD_END) {
 				break;
-			} else if (cmd->cmd == DELAY) {
+			} else if (cmd->cmd == OLED_CMD_DELAY) {
 				delay_count = cmd->size - 1;
 				cmd++;
 			} else {
