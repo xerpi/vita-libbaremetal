@@ -4,6 +4,8 @@
 #include "gpio.h"
 #include "utils.h"
 
+#define OLED_SPI_BUS	2
+
 #define DELAY 0x0D
 #define END 0xFF
 
@@ -79,11 +81,11 @@ static const uint8_t oled_brightness_cmdlist[] = {
 static void oled_write_cmd(const struct oled_cmd *cmd)
 {
 	uint32_t i;
-	volatile uint32_t *spi_regs = SPI_REGS(2);
+	volatile uint32_t *spi_regs = SPI_REGS(OLED_SPI_BUS);
 	uint32_t tmpbuff = 0;
 	uint32_t tmpbuff_size = 0;
 
-	pervasive_clock_enable_spi(2);
+	pervasive_clock_enable_spi(OLED_SPI_BUS);
 
 	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
 		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
@@ -151,7 +153,7 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 	spi_reg_read(spi_regs, SPI_REG_CONTROL);
 	dsb();
 
-	pervasive_clock_disable_spi(2);
+	pervasive_clock_disable_spi(OLED_SPI_BUS);
 }
 
 static void oled_write_cmdlist(const struct oled_cmd *cmdlist)
@@ -179,8 +181,8 @@ static void oled_write_cmdlist(const struct oled_cmd *cmdlist)
 
 int oled_init(void)
 {
-	spi_init(2);
-	pervasive_clock_disable_spi(2);
+	spi_init(OLED_SPI_BUS);
+	pervasive_clock_disable_spi(OLED_SPI_BUS);
 
 	gpio_set_port_mode(0, GPIO_PORT_OLED_LCD, GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(0, GPIO_PORT_OLED_LCD);
