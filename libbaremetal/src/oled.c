@@ -85,20 +85,20 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 
 	pervasive_clock_enable_spi(2);
 
-	while (spi_regs[0xA])
-		spi_regs[0];
+	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
+		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
 
-	spi_regs[2] = 0x30001;
-	spi_regs[4] = 1;
+	spi_reg_write(spi_regs, SPI_REG_CONTROL, 0x30001);
+	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
 	tmpbuff |= ((rbit(cmd->cmd) >> 24) << 1) << tmpbuff_size;
 	tmpbuff_size += 9;
 
 	while (tmpbuff_size > 15) {
-		while (spi_regs[0xB] == 0x7F)
+		while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
 			;
 
-		spi_regs[1] = tmpbuff;
+		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, tmpbuff);
 
 		tmpbuff >>= 16;
 		tmpbuff_size -= 16;
@@ -111,10 +111,10 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 		tmpbuff_size += 9;
 
 		while (tmpbuff_size > 15) {
-			while (spi_regs[0xB] == 0x7F)
+			while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
 				;
 
-			spi_regs[1] = tmpbuff;
+			spi_reg_write(spi_regs, SPI_REG_TX_FIFO, tmpbuff);
 
 			tmpbuff >>= 16;
 			tmpbuff_size -= 16;
@@ -126,29 +126,29 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 		tmpbuff_size += 9;
 
 		while (tmpbuff_size > 15) {
-			while (spi_regs[0xB] == 0x7F)
+			while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
 				;
 
-			spi_regs[1] = tmpbuff;
+			spi_reg_write(spi_regs, SPI_REG_TX_FIFO, tmpbuff);
 
 			tmpbuff >>= 16;
 			tmpbuff_size -= 16;
 		};
 	}
 
-	while (spi_regs[0xB] && spi_regs[0xB])
+	while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) && spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL))
 		;
 
-	while (spi_regs[0xA])
-		spi_regs[0];
+	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
+		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
 
-	spi_regs[4] = 0;
+	spi_reg_write(spi_regs, SPI_REG_START, 0);
 
-	while (spi_regs[4] & 1)
+	while (spi_reg_read(spi_regs, SPI_REG_START) & 1)
 		;
 
-	spi_regs[2] = 0x30001;
-	spi_regs[2];
+	spi_reg_write(spi_regs, SPI_REG_CONTROL, 0x30001);
+	spi_reg_read(spi_regs, SPI_REG_CONTROL);
 	dsb();
 
 	pervasive_clock_disable_spi(2);
