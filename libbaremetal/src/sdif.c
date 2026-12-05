@@ -63,111 +63,55 @@ static inline void sdhci_writel(enum sdif_host host, uint32_t val, uint32_t reg)
 	write32(val, sdif_registers(host) + reg);
 }
 
+/* Per SoC revision and model setup before the host is put into reset */
+static void sdif_misc_setup(enum sdif_host host)
+{
+	uint32_t soc = pervasive_get_soc_revision();
+
+	if ((soc & 0x1ff00) == 0) {
+		if (!sysroot_model_is_dolce()) {
+			if (host < SDIF_HOST_WLAN_BT)
+				pervasive_sdif_misc_0x110_0x11C(host, 0x200);
+		} else {
+			if (host != SDIF_HOST_EMMC)
+				pervasive_sdif_misc_0x110_0x11C(host, 0);
+			else
+				pervasive_sdif_misc_0x110_0x11C(0, 0x200);
+		}
+	} else if ((soc & 0x1ff00) == 0x100) {
+		if ((syscon_get_hardware_info() & 0xff0000) < 0x800000) {
+			if (host == SDIF_HOST_EMMC)
+				pervasive_sdif_misc_0x310(0, 4);
+			else if (host < SDIF_HOST_MICRO_SD)
+				pervasive_sdif_misc_0x310(host, 2);
+		} else {
+			if (host == SDIF_HOST_EMMC)
+				pervasive_sdif_misc_0x310(0, 5);
+			else if (host == SDIF_HOST_GC)
+				pervasive_sdif_misc_0x310(1, 3);
+			else if (host == SDIF_HOST_WLAN_BT)
+				pervasive_sdif_misc_0x310(2, 3);
+		}
+	}
+}
+
+static void sdif_reset_enter(enum sdif_host host)
+{
+	if (host != SDIF_HOST_EMMC) {
+		pervasive_reset_enter_sdif(host);
+	} else if (g_skip_sdif0_reset != 1) {
+		pervasive_reset_enter_sdif(0);
+		smc(0x13C, 3, 0, 0, 0);
+	}
+}
+
 static int sdif_reset(enum sdif_host host, int flags)
 {
-	uint32_t soc, delay, enable;
+	uint32_t delay, enable;
 
 	if (flags & SDIF_RESET_HW) {
-		soc = pervasive_get_soc_revision();
-		if ((soc & 0x1ff00) == 0) {
-			if (!sysroot_model_is_dolce()) {
-				if (host < SDIF_HOST_WLAN_BT) {
-					pervasive_sdif_misc_0x110_0x11C(host,
-									0x200);
-					if (host != SDIF_HOST_EMMC) {
-						pervasive_reset_enter_sdif(
-							host);
-					} else {
-						if (g_skip_sdif0_reset == 1) {
-							//LOG("Skip sdif port[%d] reset\n", 0);
-						} else {
-							pervasive_reset_enter_sdif(
-								0);
-							smc(0x13C, 3, 0, 0, 0);
-						}
-					}
-				} else {
-					pervasive_reset_enter_sdif(host);
-				}
-			} else {
-				if (host != SDIF_HOST_EMMC) {
-					pervasive_sdif_misc_0x110_0x11C(host,
-									0);
-					pervasive_reset_enter_sdif(host);
-				} else {
-					pervasive_sdif_misc_0x110_0x11C(0,
-									0x200);
-					if (g_skip_sdif0_reset == 1) {
-						//LOG("Skip sdif port[%d] reset\n", 0);
-					} else {
-						pervasive_reset_enter_sdif(0);
-						smc(0x13C, 3, 0, 0, 0);
-					}
-				}
-			}
-		} else {
-			if ((soc & 0x1ff00) == 0x100) {
-				if ((syscon_get_hardware_info() & 0xff0000) <
-				    0x800000) {
-					if (host != SDIF_HOST_EMMC) {
-						if (host < SDIF_HOST_MICRO_SD) {
-							pervasive_sdif_misc_0x310(
-								host, 2);
-						}
-						pervasive_reset_enter_sdif(
-							host);
-					} else {
-						pervasive_sdif_misc_0x310(0, 4);
-						if (g_skip_sdif0_reset == 1) {
-							//LOG("Skip sdif port[%d] reset\n", 0);
-						} else {
-							pervasive_reset_enter_sdif(
-								0);
-							smc(0x13C, 3, 0, 0, 0);
-						}
-					}
-				} else {
-					if (host != SDIF_HOST_EMMC) {
-						if (host == SDIF_HOST_GC) {
-							if (/*sceKernelIsAllowSdCardFromMgmt()*/
-							    0 == 0) {
-								pervasive_sdif_misc_0x310(
-									1, 3);
-							} else {
-								pervasive_sdif_misc_0x310(
-									1, 6);
-							}
-						} else if (host ==
-							   SDIF_HOST_WLAN_BT) {
-							pervasive_sdif_misc_0x310(
-								2, 3);
-						}
-						pervasive_reset_enter_sdif(
-							host);
-					} else {
-						pervasive_sdif_misc_0x310(0, 5);
-						if (g_skip_sdif0_reset == 1) {
-							//LOG("Skip sdif port[%d] reset\n", 0);
-						} else {
-							pervasive_reset_enter_sdif(
-								0);
-							smc(0x13C, 3, 0, 0, 0);
-						}
-					}
-				}
-			} else {
-				if (host != SDIF_HOST_EMMC) {
-					pervasive_reset_enter_sdif(host);
-				} else {
-					if (g_skip_sdif0_reset == 1) {
-						//LOG("Skip sdif port[%d] reset\n", 0);
-					} else {
-						pervasive_reset_enter_sdif(0);
-						smc(0x13C, 3, 0, 0, 0);
-					}
-				}
-			}
-		}
+		sdif_misc_setup(host);
+		sdif_reset_enter(host);
 
 		pervasive_reset_exit_sdif(host);
 		pervasive_clock_enable_sdif(host);
