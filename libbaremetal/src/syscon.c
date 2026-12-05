@@ -30,16 +30,18 @@ static void syscon_raw_write(const uint8_t *packet, size_t size)
 	gpio_port_set(0, GPIO_PORT_SYSCON_OUT);
 }
 
-static void syscon_raw_read(uint8_t *buffer, size_t size)
+static size_t syscon_raw_read(uint8_t *buffer, size_t size)
 {
 	while (!gpio_query_intr(0, GPIO_PORT_SYSCON_IN))
 		;
 
 	gpio_acquire_intr(0, GPIO_PORT_SYSCON_IN);
 
-	spi_read(0, buffer, size);
+	size = spi_read(0, buffer, size);
 
 	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
+
+	return size;
 }
 
 int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
@@ -49,8 +51,8 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	uint8_t rx[SYSCON_RX_MAX_SIZE];
 	const uint8_t *p = params;
 	size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
+	size_t received, length, i;
 	uint8_t sum, result;
-	size_t i;
 
 	if (params_size > SYSCON_PARAMS_MAX_SIZE ||
 	    reply_size > SYSCON_REPLY_MAX_SIZE)
@@ -69,12 +71,23 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 
 	do {
 		syscon_raw_write(tx, tx_size + 1);
-		syscon_raw_read(rx, sizeof(rx));
+		received = syscon_raw_read(rx, sizeof(rx));
 		result = rx[SYSCON_RX_RESULT];
 	} while (result == SYSCON_RESULT_BUSY || result == SYSCON_RESULT_RETRY);
 
-	if (reply_size)
-		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], reply_size);
+	/* Copy the data syscon sent and clear the rest */
+	if (received > sizeof(rx))
+		received = sizeof(rx);
+	length = 0;
+	if (received > SYSCON_RX_HEADER_SIZE)
+		length = received - SYSCON_RX_HEADER_SIZE;
+	if (length > reply_size)
+		length = reply_size;
+
+	if (length)
+		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], length);
+	if (length < reply_size)
+		memset((uint8_t *)reply + length, 0, reply_size - length);
 
 	return result;
 }
