@@ -292,9 +292,22 @@ dsi_get_mode_for_vic(uint32_t vic)
 	return NULL;
 }
 
+/* SoC revision 1 and later: bits 8 to 16 of the revision are not all 0 */
+static int dsi_soc_rev1_or_later(void)
+{
+	return (pervasive_get_soc_revision() & 0x1FF00) > 0xFF;
+}
+
+static void dsi_set_lane_config_rev1(volatile uint32_t *regs, int lane)
+{
+	uint32_t val = dsi_read(regs, DSI_REG_LANE_CONFIG(lane));
+
+	dsi_write(regs, DSI_REG_LANE_CONFIG(lane), (val & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
+}
+
 void dsi_init(void)
 {
-	if ((pervasive_get_soc_revision() & 0x1FF00) > 0xFF)
+	if (dsi_soc_rev1_or_later())
 		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev1, sizeof(dsi_phy_oled));
 	else
 		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev0, sizeof(dsi_phy_oled));
@@ -653,12 +666,12 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	dsi_write(regs, DSI_REG_INTERRUPT_ENABLE, 0);
 	dsi_write(regs, DSI_REG_DSI_START, 1);
 
-	if ((pervasive_get_soc_revision() & 0x1FF00) > 0xFF) {
-		dsi_write(regs, DSI_REG_LANE_CONFIG(0), (dsi_read(regs, DSI_REG_LANE_CONFIG(0)) & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
-		dsi_write(regs, DSI_REG_LANE_CONFIG(1), (dsi_read(regs, DSI_REG_LANE_CONFIG(1)) & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
-		dsi_write(regs, DSI_REG_LANE_CONFIG(2), (dsi_read(regs, DSI_REG_LANE_CONFIG(2)) & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
+	if (dsi_soc_rev1_or_later()) {
+		dsi_set_lane_config_rev1(regs, 0);
+		dsi_set_lane_config_rev1(regs, 1);
+		dsi_set_lane_config_rev1(regs, 2);
 		if (lanes == 3)
-			dsi_write(regs, DSI_REG_LANE_CONFIG(3), (dsi_read(regs, DSI_REG_LANE_CONFIG(3)) & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
+			dsi_set_lane_config_rev1(regs, 3);
 	}
 
 	dsi_write(regs, DSI_REG_LANE_POWER(0), DSI_LANE_POWER_ON);
