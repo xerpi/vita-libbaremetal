@@ -24,9 +24,18 @@ struct touch_raw_data {
 };
 static_assert(sizeof(struct touch_raw_data) == 120);
 
+/* Device number of the touch panels for syscon_ctrl_device_reset() */
+#define TOUCH_SYSCON_DEVICE 0x0C
+
+/* Report config bits ORed into the max report count */
+#define TOUCH_FRONT_REPORT_CFG	   0xE0
+#define TOUCH_BACK_REPORT_CFG	   0xB0
+#define TOUCH_BACK_REPORT_CFG_800A 0xD0
+#define TOUCH_BACK_VENDOR_ID_800A  0x800A
+
 struct touch_port_state {
 	struct touch_panel_info info;
-	uint8_t report_cfg; /* ORed into the max report count */
+	uint8_t report_cfg;
 };
 
 static struct touch_port_state g_front;
@@ -90,18 +99,18 @@ void touch_init(void)
 {
 	uint32_t baryon_version = syscon_get_baryon_version();
 
-	syscon_ctrl_device_reset(0xC, 1);
+	syscon_ctrl_device_reset(TOUCH_SYSCON_DEVICE, 1);
 
 	if (baryon_version < 0x1000600)
 		touch_read_panel_info_1();
 	else
 		touch_read_panel_info_2();
 
-	g_front.report_cfg = 0xe0;
-	if (g_back.info.vendor_id == 0x800a)
-		g_back.report_cfg = 0xd0;
+	g_front.report_cfg = TOUCH_FRONT_REPORT_CFG;
+	if (g_back.info.vendor_id == TOUCH_BACK_VENDOR_ID_800A)
+		g_back.report_cfg = TOUCH_BACK_REPORT_CFG_800A;
 	else
-		g_back.report_cfg = 0xb0;
+		g_back.report_cfg = TOUCH_BACK_REPORT_CFG;
 
 	if (baryon_version > 0x90002)
 		touch_set_sampling_cycle(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0,
