@@ -70,20 +70,15 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 	while (tmpbuff_size > 0)
 		oled_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size, 0);
 
-	while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) &&
-	       spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL))
-		;
+	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
-	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
-		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
+	while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL))
+		;
 
 	spi_reg_write(spi_regs, SPI_REG_START, 0);
 
 	while (spi_reg_read(spi_regs, SPI_REG_START) & 1)
 		;
-
-	spi_reg_write(spi_regs, SPI_REG_CONTROL, 0x30001);
-	spi_reg_read(spi_regs, SPI_REG_CONTROL);
 	dsb();
 
 	pervasive_clock_disable_spi(OLED_SPI_BUS);
