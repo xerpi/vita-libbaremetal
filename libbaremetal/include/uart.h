@@ -9,6 +9,6 @@ uint32_t uart_read(int bus);
 void uart_putc(int bus, char c);
 void uart_print(int bus, const char *str);
 void uart_puts(int bus, const char *str);
-void uart_printf(int bus, const char *s, ...) __attribute__((format(printf, 2, 3)));
+[[gnu::format(printf, 2, 3)]] void uart_printf(int bus, const char *s, ...);
 
 #endif

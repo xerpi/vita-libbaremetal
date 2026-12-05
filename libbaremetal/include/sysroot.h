@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-struct sysroot_buffer {
+struct [[gnu::packed]] sysroot_buffer {
 	uint16_t version;
 	uint16_t size;
 	uint32_t current_firmware_version;
@@ -49,7 +49,7 @@ struct sysroot_buffer {
 	uint32_t bootloader_revision;
 	uint32_t sysroot_magic_value;
 	uint8_t encrypted_session_key[0x20];
-} __attribute__((packed));
+};
 
 void sysroot_init(const struct sysroot_buffer *sysroot_buffer);
 uint32_t sysroot_get_hw_info(void);
