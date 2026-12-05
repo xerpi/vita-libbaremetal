@@ -15,8 +15,6 @@ static struct sdif_host_status {
 	uint32_t voltages;
 } g_sdif_host_status[SDIF_HOST__MAX];
 
-static int g_skip_sdif0_reset = 0;
-
 static inline uintptr_t sdif_registers(enum sdif_host host)
 {
 	switch (host) {
@@ -111,7 +109,7 @@ static void sdif_reset_enter(enum sdif_host host)
 {
 	if (host != SDIF_HOST_EMMC) {
 		pervasive_reset_enter_sdif(host);
-	} else if (g_skip_sdif0_reset != 1) {
+	} else {
 		pervasive_reset_enter_sdif(0);
 		smc(0x13C, 3, 0, 0, 0);
 	}
@@ -222,13 +220,10 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 			 SDHCI_CLOCK_INT_STABLE))
 			;
 
-		/* Vita OS turns this on/off if !WLAN/BT when sending commands.
-		 * Here we just leave it enabled */
-		if (/* host == SDIF_HOST_WLAN_BT*/ 1) {
-			tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
-			tmp16 |= SDHCI_CLOCK_CARD_EN;
-			sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
-		}
+		/* Leave the card clock on */
+		tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
+		tmp16 |= SDHCI_CLOCK_CARD_EN;
+		sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
 
 		sdhci_writeb(host, 0, SDHCI_HOST_CONTROL);
 	}
