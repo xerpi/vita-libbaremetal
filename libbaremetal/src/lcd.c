@@ -58,26 +58,15 @@ static void lcd_bl_reset(void)
 {
 	const struct lcd_bl_cmd *cmdlist;
 	uint32_t hw_info = sysroot_get_hw_info() & 0xffff00;
-	uint32_t hw_rev = hw_info - 0x804000;
 
-	if (sysroot_is_au_codec_ic_conexant()) {
+	if (sysroot_is_au_codec_ic_conexant())
 		cmdlist = lcd_bl_reset_cmd_3;
-	} else {
-		if (hw_rev != 0)
-			hw_rev = 1;
-
-		if (hw_info > 0x8043ff)
-			hw_rev = 0;
-
-		if (hw_rev == 0) {
-			if (hw_info < 0x901000)
-				cmdlist = lcd_bl_reset_cmd_2;
-			else
-				cmdlist = lcd_bl_reset_cmd_1;
-		} else {
-			cmdlist = lcd_bl_reset_cmd_4;
-		}
-	}
+	else if (hw_info != 0x804000 && hw_info <= 0x8043ff)
+		cmdlist = lcd_bl_reset_cmd_4;
+	else if (hw_info < 0x901000)
+		cmdlist = lcd_bl_reset_cmd_2;
+	else
+		cmdlist = lcd_bl_reset_cmd_1;
 
 	lcd_i2c_bl_write_cmdlist(cmdlist);
 }
