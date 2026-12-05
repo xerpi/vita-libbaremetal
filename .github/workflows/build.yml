@@ -1,0 +1,28 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and install libbaremetal
+        run: |
+          make -C libbaremetal -j"$(nproc)"
+          make -C libbaremetal install
+
+      - name: Build the sample
+        run: make -C sample
+
+      - name: Upload the sample payload
+        uses: actions/upload-artifact@v7
+        with:
+          path: sample/baremetal-sample.bin
+          archive: false
+          if-no-files-found: error
