@@ -21,44 +21,67 @@ static uint8_t g_front_vendor_id_non_dependant;
 static uint8_t g_back_vendor_id_dependant;
 static int g_syscon_hw_version_dependant;
 
+/* SYSCON_CMD_TOUCH_GET_DEVICE_INFO reply, big endian */
+struct touch_device_info {
+	uint16_t front_vendor_id;
+	uint16_t front_fw_version;
+	uint16_t back_vendor_id;
+	uint16_t back_fw_version;
+};
+static_assert(sizeof(struct touch_device_info) == 8);
+
+/* SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT reply, front then back, big endian */
+struct touch_port_info {
+	uint16_t vendor_id;
+	uint16_t fw_version;
+	uint16_t unk1;
+	uint8_t unk2;
+	uint8_t unk3;
+	uint16_t reserved;
+};
+static_assert(sizeof(struct touch_port_info) == 10);
+
 static void touch_read_panel_info_1(void)
 {
-	struct syscon_touchpanel_device_info info;
+	struct touch_device_info info;
+	uint16_t unk;
 
-	syscon_get_touchpanel_device_info(&info);
+	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
+		   sizeof(info));
 
-	g_front_vendor_id = info.front_vendor_id;
-	g_front_fw_version = info.front_fw_version;
-	g_back_vendor_id = info.back_vendor_id;
-	g_back_fw_version = info.back_fw_version;
+	g_front_vendor_id = bswap16(info.front_vendor_id);
+	g_front_fw_version = bswap16(info.front_fw_version);
+	g_back_vendor_id = bswap16(info.back_vendor_id);
+	g_back_fw_version = bswap16(info.back_fw_version);
 
 	if (syscon_get_baryon_version() > 0x90002) {
-		uint16_t data;
+		syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_UNK, nullptr, 0, &unk,
+			   sizeof(unk));
+		g_front_unk1 = bswap16(unk);
 
-		syscon_get_touchpanel_unk_info_front(&data);
-		g_front_unk1 = (data >> 8) | (data << 8);
-
-		syscon_get_touchpanel_unk_info_back(&data);
-		g_back_unk1 = (data >> 8) | (data << 8);
+		syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_UNK, nullptr, 0, &unk,
+			   sizeof(unk));
+		g_back_unk1 = bswap16(unk);
 	}
 }
 
 static void touch_read_panel_info_2(void)
 {
-	struct syscon_touchpanel_device_info_ext info;
+	struct touch_port_info info[2];
 
-	syscon_get_touchpanel_device_info_ext(&info);
+	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0, info,
+		   sizeof(info));
 
-	g_front_vendor_id = info.front_vendor_id;
-	g_front_fw_version = info.front_fw_version;
-	g_front_unk1 = info.front_unk1;
-	g_front_unk2 = info.front_unk2;
-	g_front_unk3 = info.front_unk3;
-	g_back_vendor_id = info.back_vendor_id;
-	g_back_fw_version = info.back_fw_version;
-	g_back_unk1 = info.back_unk1;
-	g_back_unk2 = info.back_unk2;
-	g_back_unk3 = info.back_unk3;
+	g_front_vendor_id = bswap16(info[0].vendor_id);
+	g_front_fw_version = bswap16(info[0].fw_version);
+	g_front_unk1 = bswap16(info[0].unk1);
+	g_front_unk2 = info[0].unk2;
+	g_front_unk3 = info[0].unk3;
+	g_back_vendor_id = bswap16(info[1].vendor_id);
+	g_back_fw_version = bswap16(info[1].fw_version);
+	g_back_unk1 = bswap16(info[1].unk1);
+	g_back_unk2 = info[1].unk2;
+	g_back_unk3 = info[1].unk3;
 }
 
 void touch_init(void)
@@ -82,7 +105,8 @@ void touch_init(void)
 		g_back_vendor_id_dependant = 0xb0;
 
 	if (baryon_version > 0x90002)
-		syscon_touch_set_sampling_cycle(0, 0);
+		touch_set_sampling_cycle(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0,
+					 0);
 
 	if (syscon_get_hardware_info() & 0x10000)
 		g_syscon_hw_version_dependant = 0;

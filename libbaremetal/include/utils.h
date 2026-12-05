@@ -24,6 +24,11 @@ static inline uint8_t bitrev8(uint8_t x)
 	return rbit(x) >> 24;
 }
 
+static inline uint16_t bswap16(uint16_t x)
+{
+	return __builtin_bswap16(x);
+}
+
 static inline uint8_t read8(uintptr_t addr)
 {
 	return *(volatile uint8_t *)addr;
