@@ -127,9 +127,9 @@ static void oled_write_cmd(const struct oled_cmd *cmd)
 				   (data << 1) | 1);
 	}
 
+	/* Pad with zero words until the bit buffer is flushed */
 	while (tmpbuff_size > 0)
-		oled_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-				   (rbit(0) >> 24) << 1);
+		oled_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size, 0);
 
 	while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) && spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL))
 		;
