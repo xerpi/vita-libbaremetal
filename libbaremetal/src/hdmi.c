@@ -156,7 +156,7 @@ int hdmi_get_hpd_state(void)
 int hdmi_connect(void)
 {
 	static const uint8_t clock_div_by_lanes[] = { 6, 4, 3 }; /* 2, 3, 4 lanes */
-	static const uint32_t lanes = 3;
+	constexpr uint32_t lanes = 3;
 
 	int i;
 

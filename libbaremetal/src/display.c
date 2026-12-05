@@ -125,7 +125,7 @@ static void display_iftu_setup(enum iftu_bus bus)
 
 static void display_init_oled(void)
 {
-	static const uint32_t vic = 0;
+	constexpr uint32_t vic = 0;
 	uint32_t pixelclock;
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
@@ -143,7 +143,7 @@ static void display_init_oled(void)
 
 static void display_init_lcd(void)
 {
-	static const uint32_t vic = 0;
+	constexpr uint32_t vic = 0;
 	uint32_t pixelclock;
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
@@ -161,7 +161,7 @@ static void display_init_lcd(void)
 
 static void display_init_hdmi(void)
 {
-	static const uint32_t vic = 0x8600;
+	constexpr uint32_t vic = 0x8600;
 	uint32_t pixelclock;
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);

@@ -650,7 +650,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 
 void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 {
-	static const uint32_t pixel_size = DSI_PIXEL_SIZE;
+	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
 	uint32_t program[64];
 	uint32_t program_length;
@@ -791,7 +791,7 @@ static uint32_t dsi_start_mode_control(enum dsi_bus bus, uint32_t start_mode)
 
 void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 {
-	static const uint32_t pixel_size = DSI_PIXEL_SIZE;
+	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	volatile uint32_t *regs = DSI_REGS(bus);
