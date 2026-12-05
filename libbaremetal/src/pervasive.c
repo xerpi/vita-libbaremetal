@@ -99,7 +99,7 @@ static inline void pervasive_mask_or(uint32_t addr, uint32_t val)
 {
 	volatile unsigned long tmp;
 
-	asm volatile(
+	__asm__ volatile(
 		"ldr %0, [%1]\n\t"
 		"orr %0, %2\n\t"
 		"str %0, [%1]\n\t"
@@ -115,7 +115,7 @@ static inline void pervasive_mask_and_not(uint32_t addr, uint32_t val)
 {
 	volatile unsigned long tmp;
 
-	asm volatile(
+	__asm__ volatile(
 		"ldr %0, [%1]\n\t"
 		"bic %0, %2\n\t"
 		"str %0, [%1]\n\t"

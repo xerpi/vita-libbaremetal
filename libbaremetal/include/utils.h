@@ -6,16 +6,16 @@
 #define BIT(x)		(1 << (x))
 #define ARRAY_SIZE(x)	(sizeof(x) / sizeof((x)[0]))
 
-#define dmb() asm volatile("dmb\n\t" ::: "memory")
-#define dsb() asm volatile("dsb\n\t" ::: "memory")
-#define wfe() asm volatile("wfe\n\t" ::: "memory")
+#define dmb() __asm__ volatile("dmb\n\t" ::: "memory")
+#define dsb() __asm__ volatile("dsb\n\t" ::: "memory")
+#define wfe() __asm__ volatile("wfe\n\t" ::: "memory")
 
 typedef uint32_t u32;
 
 static inline uint32_t rbit(uint32_t x)
 {
 	uint32_t xrev;
-	asm volatile("rbit %0, %1\n\t" : "=r"(xrev) : "r"(x));
+	__asm__ volatile("rbit %0, %1\n\t" : "=r"(xrev) : "r"(x));
 	return xrev;
 }
 
@@ -76,13 +76,13 @@ static inline uint32_t smc(uint32_t cmd, uint32_t arg1,
 			   uint32_t arg2, uint32_t arg3,
 			   uint32_t arg4)
 {
-	register uint32_t r0 asm("r0") = arg1;
-	register uint32_t r1 asm("r1") = arg1;
-	register uint32_t r2 asm("r2") = arg1;
-	register uint32_t r3 asm("r3") = arg1;
-	register uint32_t r12 asm("r12") = cmd;
+	register uint32_t r0 __asm__("r0") = arg1;
+	register uint32_t r1 __asm__("r1") = arg1;
+	register uint32_t r2 __asm__("r2") = arg1;
+	register uint32_t r3 __asm__("r3") = arg1;
+	register uint32_t r12 __asm__("r12") = cmd;
 
-	asm volatile(
+	__asm__ volatile(
 		"smc #0\n\t"
 		: "+r"(r0), "+r"(r1), "+r"(r2), "+r"(r3)
 		: "r"(r12)

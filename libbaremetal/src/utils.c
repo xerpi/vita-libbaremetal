@@ -13,7 +13,7 @@ void delay(uint32_t n)
 uint32_t get_cpu_id(void)
 {
 	uint32_t mpidr;
-	asm volatile("mrc p15, 0, %0, c0, c0, 5\n\t" : "=r"(mpidr));
+	__asm__ volatile("mrc p15, 0, %0, c0, c0, 5\n\t" : "=r"(mpidr));
 	return mpidr & 0xF;
 }
 
