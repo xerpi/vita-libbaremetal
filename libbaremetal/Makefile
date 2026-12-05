@@ -1,25 +1,27 @@
 TARGET	= libbaremetal
 SRCDIR	= src
 INCDIR	= include
-MBEDTLS	= mbedtls
+MBEDTLS	= external/mbedtls
 OBJS	= libc.o utils.o pervasive.o cdram.o uart.o gpio.o i2c.o iftu.o dsi.o display.o spi.o \
 	  syscon.o hdmi.o oled.o lcd.o ctrl.o sysroot.o msif.o sdif.o touch.o draw.o font.o \
 	  tiny-printf.o font_data.o
+MBEDTLS_OBJS = $(addprefix mbedtls-,aes.o des.o platform.o platform_util.o)
 
 VITASDK_PREFIX  ?= $(VITASDK)/arm-vita-eabi
 
 PREFIX	= arm-vita-eabi
 CC	= $(PREFIX)-gcc
 AR	= $(PREFIX)-ar
-CFLAGS	= -std=c23 -I$(INCDIR) -I$(MBEDTLS)/include -mcpu=cortex-a9 -mthumb-interwork \
+CFLAGS	= -std=c23 -I$(INCDIR) -I$(MBEDTLS)/include -Iconfig \
+	  -DMBEDTLS_CONFIG_FILE='"baremetal_mbedtls_config.h"' -mcpu=cortex-a9 -mthumb-interwork \
 	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding
 ASFLAGS	=
-DEPS	= $(OBJS:.o=.d)
+DEPS	= $(OBJS:.o=.d) $(MBEDTLS_OBJS:.o=.d)
 
 all: $(TARGET).a
 
-$(TARGET).a: $(OBJS) $(MBEDTLS)/library/libmbedcrypto.a
-	$(AR) rcs $@ $(OBJS) $(wildcard $(MBEDTLS)/library/*.o)
+$(TARGET).a: $(OBJS) $(MBEDTLS_OBJS)
+	$(AR) rcs $@ $^
 
 %.o: $(SRCDIR)/%.c
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -27,14 +29,13 @@ $(TARGET).a: $(OBJS) $(MBEDTLS)/library/libmbedcrypto.a
 %.o: $(SRCDIR)/%.s
 	$(CC) $(ASFLAGS) -MMD -MP -c $< -o $@
 
-$(MBEDTLS)/library/libmbedcrypto.a:
-	@$(MAKE) CC="$(CC)" CFLAGS="$(CFLAGS)" -C $(MBEDTLS)/library libmbedcrypto.a
+mbedtls-%.o: $(MBEDTLS)/library/%.c
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 .PHONY: clean install
 
 clean:
-	@rm -f $(TARGET).a $(OBJS) $(DEPS)
-	@$(MAKE) -C $(MBEDTLS)/library clean
+	@rm -f $(TARGET).a $(OBJS) $(MBEDTLS_OBJS) $(DEPS)
 
 install: $(TARGET).a
 	@mkdir -p $(DESTDIR)$(VITASDK_PREFIX)/lib

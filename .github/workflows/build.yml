@@ -11,6 +11,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Build and install libbaremetal
         run: |

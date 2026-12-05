@@ -1,2 +1,3 @@
 libbaremetal/mbedtls/**
 libbaremetal/src/font_data.c
+libbaremetal/external/**

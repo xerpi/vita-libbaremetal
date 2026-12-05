@@ -1,0 +1,4 @@
+[submodule "libbaremetal/external/mbedtls"]
+	path = libbaremetal/external/mbedtls
+	url = https://github.com/Mbed-TLS/mbedtls
+	shallow = true
