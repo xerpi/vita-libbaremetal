@@ -76,3 +76,144 @@ void spi_read_end(int bus)
 	spi_reg_read(spi_regs, SPI_REG_START);
 	dsb();
 }
+
+/* The CONTROL value for DBI transfers */
+#define SPI_DBI_CONTROL 0x30001
+
+/*
+ * The controller shifts LSB first, so each byte is bit reversed to go out
+ * MSB first after the D/CX bit.
+ */
+#define SPI_DBI_DCX_DATA 1
+
+/*
+ * Append a 9 bit word to the bit buffer and push every complete 16 bit
+ * half word to the TX FIFO.
+ */
+static inline void spi_dbi_push_word(volatile uint32_t *spi_regs,
+				     uint32_t *tmpbuff, uint32_t *tmpbuff_size,
+				     uint32_t word)
+{
+	*tmpbuff |= word << *tmpbuff_size;
+	*tmpbuff_size += 9;
+
+	while (*tmpbuff_size > 15) {
+		while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) ==
+		       SPI_TX_FIFO_FULL)
+			;
+
+		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, *tmpbuff);
+
+		*tmpbuff >>= 16;
+		*tmpbuff_size -= 16;
+	}
+}
+
+/*
+ * The RX FIFO keeps what the panel sent back during the transfer, for
+ * spi_dbi_read().
+ */
+void spi_dbi_write(int bus, const struct spi_dbi_cmd *cmd)
+{
+	uint32_t i;
+	volatile uint32_t *spi_regs = SPI_REGS(bus);
+	uint32_t tmpbuff = 0;
+	uint32_t tmpbuff_size = 0;
+
+	pervasive_clock_enable_spi(bus);
+
+	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
+		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
+
+	spi_reg_write(spi_regs, SPI_REG_CONTROL, SPI_DBI_CONTROL);
+	spi_reg_write(spi_regs, SPI_REG_START, 1);
+
+	spi_dbi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
+			  bitrev8(cmd->cmd) << 1);
+
+	for (i = 0; i < cmd->size; i++) {
+		spi_dbi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
+				  (bitrev8(cmd->data[i]) << 1) |
+					  SPI_DBI_DCX_DATA);
+	}
+
+	/* Pad with zero words until the bit buffer is flushed */
+	while (tmpbuff_size > 0)
+		spi_dbi_push_word(spi_regs, &tmpbuff, &tmpbuff_size, 0);
+
+	spi_reg_write(spi_regs, SPI_REG_START, 1);
+
+	while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL))
+		;
+
+	spi_reg_write(spi_regs, SPI_REG_START, 0);
+
+	while (spi_reg_read(spi_regs, SPI_REG_START) & 1)
+		;
+	dsb();
+
+	pervasive_clock_disable_spi(bus);
+}
+
+/*
+ * Read the bytes the panel sent during the last spi_dbi_write(), skipping
+ * the first dummy_bits bits.
+ */
+void spi_dbi_read(int bus, uint8_t *buffer, uint32_t size, uint32_t dummy_bits)
+{
+	volatile uint32_t *spi_regs = SPI_REGS(bus);
+	uint32_t readcnt = 0;
+	uint32_t tmp_bits = 0;
+	uint32_t tmp = 0;
+
+	pervasive_clock_enable_spi(bus);
+
+	while (readcnt < size) {
+		while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL) == 0)
+			;
+
+		tmp = tmp |
+		      (spi_reg_read(spi_regs, SPI_REG_RX_FIFO) << tmp_bits);
+		tmp_bits = tmp_bits + 16;
+
+		if (dummy_bits != 0) {
+			tmp_bits = tmp_bits - dummy_bits;
+			tmp = tmp >> dummy_bits;
+			dummy_bits = 0;
+			if (tmp_bits == 7)
+				continue;
+		}
+
+		while (tmp_bits >= 8) {
+			buffer[readcnt++] = bitrev8(tmp & 0xFF);
+			tmp = tmp >> 8;
+			tmp_bits -= 8;
+		}
+	}
+
+	pervasive_clock_disable_spi(bus);
+}
+
+void spi_dbi_write_cmdlist(int bus, const uint8_t *cmdlist)
+{
+	const struct spi_dbi_cmd *cmd = (const struct spi_dbi_cmd *)cmdlist;
+	int delay_count = 0;
+
+	while (cmd) {
+		if (delay_count <= 0) {
+			if (cmd->cmd == SPI_DBI_CMD_END) {
+				break;
+			} else if (cmd->cmd == SPI_DBI_CMD_DELAY) {
+				delay_count = cmd->size - 1;
+				cmd++;
+			} else {
+				spi_dbi_write(bus, cmd);
+				cmd = (const struct spi_dbi_cmd *)&cmd
+					      ->data[cmd->size];
+			}
+		} else {
+			delay_count--;
+		}
+		delay(16000 / 160);
+	}
+}

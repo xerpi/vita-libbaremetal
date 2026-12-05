@@ -29,6 +29,23 @@ static inline void spi_reg_write(volatile uint32_t *regs, uint32_t reg,
 	regs[reg / 4] = val;
 }
 
+/*
+ * MIPI DBI type C option 1 (3 line SPI) transfers: 9 bit words with the
+ * D/CX bit first, clear for the command and set for its parameters.
+ */
+struct spi_dbi_cmd {
+	uint8_t cmd;
+	uint8_t size;
+	uint8_t data[];
+};
+
+/*
+ * A command list is a sequence of commands, each followed by its size and
+ * parameters, with these entries that are not commands.
+ */
+#define SPI_DBI_CMD_DELAY 0x0D /* Wait size - 1 more steps */
+#define SPI_DBI_CMD_END	  0xFF
+
 int spi_init(int bus);
 void spi_write_start(int bus);
 void spi_write_end(int bus);
@@ -36,5 +53,9 @@ void spi_write(int bus, uint32_t data);
 int spi_read_available(int bus);
 int spi_read(int bus);
 void spi_read_end(int bus);
+
+void spi_dbi_write(int bus, const struct spi_dbi_cmd *cmd);
+void spi_dbi_read(int bus, uint8_t *buffer, uint32_t size, uint32_t dummy_bits);
+void spi_dbi_write_cmdlist(int bus, const uint8_t *cmdlist);
 
 #endif
