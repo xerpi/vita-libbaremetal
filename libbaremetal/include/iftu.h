@@ -1,7 +1,6 @@
 #ifndef IFTU_H
 #define IFTU_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 enum iftu_bus {

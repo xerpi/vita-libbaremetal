@@ -1,7 +1,6 @@
 #ifndef SDIF_H
 #define SDIF_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "mmc.h"
 #include "sdhci.h"

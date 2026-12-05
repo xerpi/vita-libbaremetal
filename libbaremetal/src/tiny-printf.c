@@ -11,7 +11,6 @@
 
 #include <stddef.h>
 #include <stdarg.h>
-#include <stdbool.h>
 #include "libc.h"
 
 struct printf_info {
