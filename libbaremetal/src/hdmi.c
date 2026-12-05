@@ -1,4 +1,5 @@
 #include "hdmi.h"
+#include "hdmi_data.h"
 #include "libc.h"
 #include "utils.h"
 #include "i2c.h"
@@ -64,21 +65,6 @@
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE 0x0B
 
 #define ADV7533_CEC_TEST_MODE_ENABLE BIT(7)
-
-struct reg_sequence {
-	uint8_t reg;
-	uint8_t val;
-};
-
-static const struct reg_sequence adv7533_fixed_registers[] = {
-	{ 0x16, 0x20 }, { 0x9a, 0xe0 }, { 0xba, 0x70 },
-	{ 0xde, 0x82 }, { 0xe4, 0x40 }, { 0xe5, 0x80 },
-};
-
-static const struct reg_sequence adv7533_cec_fixed_registers[] = {
-	{ 0x15, 0xd0 }, { 0x17, 0xd0 }, { 0x24, 0x20 },
-	{ 0x57, 0x11 }, { 0x05, 0xc8 },
-};
 
 static void hdmi_write(uint8_t addr, uint8_t reg, uint8_t data)
 {
