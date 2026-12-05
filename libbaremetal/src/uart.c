@@ -9,21 +9,38 @@
 #define UART_REGS(i)	   ((void *)(UART_REG_BASE_ADDR + (i) * 0x10000))
 #define UARTCLKGEN_REGS(i) ((void *)(UARTCLKGEN_REG_BASE_ADDR + (i) * 4))
 
-static const uint32_t baudrate_table[] = {
-	300,	 0x12710, 600,	   0x11388, 1200,    0x109C4, 2400,
-	0x104E2, 4800,	  0x10271, 9600,    0x10139, 14400,   0x100D0,
-	19200,	 0x1009C, 28800,   0x10068, 38400,   0x1004E, 57600,
-	0x10034, 115200,  0x1001A, 230400,  0x1000D, 250000,  0x1000C,
-	460800,	 0x2001A, 921600,  0x2000D, 3000000, 0x10001
+struct uart_baudrate {
+	uint32_t baudrate;
+	uint32_t clkgen;
 };
+
+/* clang-format off */
+static const struct uart_baudrate baudrate_table[] = {
+	{     300, 0x12710 },
+	{     600, 0x11388 },
+	{    1200, 0x109C4 },
+	{    2400, 0x104E2 },
+	{    4800, 0x10271 },
+	{    9600, 0x10139 },
+	{   14400, 0x100D0 },
+	{   19200, 0x1009C },
+	{   28800, 0x10068 },
+	{   38400, 0x1004E },
+	{   57600, 0x10034 },
+	{  115200, 0x1001A },
+	{  230400, 0x1000D },
+	{  250000, 0x1000C },
+	{  460800, 0x2001A },
+	{  921600, 0x2000D },
+	{ 3000000, 0x10001 },
+};
+/* clang-format on */
 
 static uint32_t value_for_baudrate(uint32_t baudrate)
 {
-	int i;
-
-	for (i = 0; i < ARRAY_SIZE(baudrate_table); i += 2) {
-		if (baudrate == baudrate_table[i])
-			return baudrate_table[i + 1];
+	for (size_t i = 0; i < ARRAY_SIZE(baudrate_table); i++) {
+		if (baudrate == baudrate_table[i].baudrate)
+			return baudrate_table[i].clkgen;
 	}
 
 	return 0;
@@ -87,7 +104,7 @@ uint32_t uart_read(int bus)
 
 	volatile uint32_t *uart_regs = UART_REGS(bus);
 
-	while (!(uart_regs[0x1A] << 0x1A))
+	while (!(uart_regs[0x1A] & 0x3F))
 		dmb();
 
 	result = uart_regs[0x1E];
