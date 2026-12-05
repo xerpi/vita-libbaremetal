@@ -128,7 +128,7 @@ void uart_write(int bus, uint32_t data)
 
 uint32_t uart_read_fifo_data_available(int bus)
 {
-	return ((uint32_t *)UART_REGS(bus))[UART_REG_RX_FIFO_LEVEL / 4] &
+	return uart_reg_read(UART_REGS(bus), UART_REG_RX_FIFO_LEVEL) &
 	       UART_RX_FIFO_LEVEL_MASK;
 }
 
