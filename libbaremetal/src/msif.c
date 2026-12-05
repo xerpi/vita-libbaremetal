@@ -615,44 +615,44 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	struct msif_auth_tpc_cmd48_req cmd48_req;
 	memcpy(cmd48_req.session_id, session_id, sizeof(session_id));
 	cmd48_req.param = param;
-	memset(cmd48_req.reserved, 0, 0x17);
-	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req, 0x20);
+	memset(cmd48_req.reserved, 0, sizeof(cmd48_req.reserved));
+	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req, sizeof(cmd48_req));
 
 	/* TPC 0x49: get the card's response */
 	struct msif_auth_tpc_cmd49_resp cmd49_resp;
 	memset(&cmd49_resp, 0, sizeof(cmd49_resp));
-	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp, 0x40);
+	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp, sizeof(cmd49_resp));
 
 	auth_derive_session_key(key, cmd49_resp.key_seed, session_key);
 
 	/* MAC the response data and the session ID */
 	struct msif_auth_mac1_data mac1_data;
-	memcpy(mac1_data.key_seed, cmd49_resp.key_seed, 0x10);
-	memcpy(mac1_data.card_info, cmd49_resp.card_info, 0x8);
-	memcpy(mac1_data.challenge, cmd49_resp.challenge, 0x8);
-	memcpy(mac1_data.session_id, session_id, 0x8);
+	memcpy(mac1_data.key_seed, cmd49_resp.key_seed, sizeof(mac1_data.key_seed));
+	memcpy(mac1_data.card_info, cmd49_resp.card_info, sizeof(mac1_data.card_info));
+	memcpy(mac1_data.challenge, cmd49_resp.challenge, sizeof(mac1_data.challenge));
+	memcpy(mac1_data.session_id, session_id, sizeof(mac1_data.session_id));
 
 	char mac1[0x8];
 	memset(mac1, 0, sizeof(mac1));
-	des3_cmac(mac1, &mac1_data, session_key, 0x28);
+	des3_cmac(mac1, &mac1_data, session_key, sizeof(mac1_data));
 
 	/* It should match the MAC in the TPC 0x49 response */
 	/* assert(memcmp(mac1, cmd49_resp.mac, 8) == 0) */
 
 	/* MAC the session ID and the card's challenge */
 	struct msif_auth_mac2_data mac2_data;
-	memcpy(mac2_data.session_id, mac1_data.session_id, 8);
-	memcpy(mac2_data.challenge, cmd49_resp.challenge, 8);
+	memcpy(mac2_data.session_id, mac1_data.session_id, sizeof(mac2_data.session_id));
+	memcpy(mac2_data.challenge, cmd49_resp.challenge, sizeof(mac2_data.challenge));
 
 	char mac2[0x8];
 	memset(mac2, 0, sizeof(mac2));
-	des3_cmac(mac2, &mac2_data, session_key, 0x10);
+	des3_cmac(mac2, &mac2_data, session_key, sizeof(mac2_data));
 
 	/* TPC 0x4A: send the MAC to complete the authentication */
 	struct msif_auth_tpc_cmd4A_req cmd4A_req;
-	memcpy(cmd4A_req.mac, mac2, 8);
-	memset(cmd4A_req.reserved, 0, 0x18);
-	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req, 0x20);
+	memcpy(cmd4A_req.mac, mac2, sizeof(cmd4A_req.mac));
+	memset(cmd4A_req.reserved, 0, sizeof(cmd4A_req.reserved));
+	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req, sizeof(cmd4A_req));
 }
 
 void msif_setup(const uint8_t key[32])
