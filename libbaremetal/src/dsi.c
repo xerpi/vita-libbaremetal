@@ -90,6 +90,68 @@
 #define DSI_LANE_POWER_ON		0x200
 #define DSI_LANE_POWER_OFF		0x1
 
+/*
+ * Program words, written to DSI_CONFW (the video program) or COMMAND_PROGRAM.
+ * A repeat word runs the next words + 1 items count + 1 times, where a nested
+ * repeat with its items is one item. A count of 0xFFFF repeats forever, which
+ * is how the video program loops every frame.
+ */
+#define DSI_PROG_REPEAT(words, count)	(0x04000000 | ((words) << 16) | ((count) & 0xFFFF))
+#define DSI_PROG_REPEAT_FOREVER(words)	DSI_PROG_REPEAT(words, 0xFFFF)
+#define DSI_PROG_END			0x0C000000
+#define DSI_PROG_SHORT(header)		(0x10000000 | ((header) & 0xFFFFFF))
+#define DSI_PROG_WAIT(events)		(0x28000000 | (events))
+#define DSI_PROG_LONG(type, bytes)	(0x40000000 | (((bytes) & 0xFFFF) << 8) | ((type) & 0xFF))
+#define DSI_PROG_CFG_WRITE(addr, data)	(0x80000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
+#define DSI_PROG_CFG_SET(addr, data)	(0xA0000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
+#define DSI_PROG_CFG_CLEAR(addr, data)	(0xC0000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
+
+/* Wait events of the timing generator */
+#define DSI_WAIT_HSYNC_START		0x000001
+#define DSI_WAIT_HSYNC_END		0x000002
+#define DSI_WAIT_VSYNC_START		0x000004
+#define DSI_WAIT_VSYNC_END		0x000008
+#define DSI_WAIT_ACTIVE_END		0x000010
+#define DSI_WAIT_SECOND_FIELD		0x800000
+
+/* MIPI DSI data types and virtual channel */
+#define DSI_DT_VSYNC_START		0x01
+#define DSI_DT_VSYNC_END		0x11
+#define DSI_DT_HSYNC_START		0x21
+#define DSI_DT_HSYNC_END		0x31
+#define DSI_DT_BLANKING			0x19
+#define DSI_DT_PIXELS_RGB101010		0x29
+#define DSI_DT_PIXELS_RGB888		0x3E
+#define DSI_VC(channel)			(((channel) & 3) << 6)
+
+/* Indirect registers of the configuration words, at 0x400 + addr * 4 */
+#define DSI_CFG_CONTROL			0x03
+#define DSI_CFG_INT_ENA			0x06
+#define DSI_CFG_ACKERR_INTENA		0x0E
+#define DSI_CFG_ACKERR_HALT		0x0F
+#define DSI_CFG_RXERR_INTENA		0x11
+#define DSI_CFG_RXERR_HALT		0x12
+#define DSI_CFG_ERR_INTENA		0x14
+#define DSI_CFG_ERR_HALT		0x15
+
+/* DSI_CONTROL */
+#define DSI_CONTROL_EOT_DISABLE		BIT(0)
+#define DSI_CONTROL_NOL(lanes)		((((lanes) - 1) & 3) << 1)
+#define DSI_CONTROL_HS_CLOCK_CONTINUOUS	BIT(5)
+#define DSI_CONTROL_CRC_DISABLE		BIT(6)
+#define DSI_CONTROL_TX_HS		BIT(7)
+#define DSI_CONTROL_ECC_DISABLE		BIT(8)
+#define DSI_CONTROL_CONTENTION_DISABLE	BIT(9)
+#define DSI_CONTROL_HSTX_TO_EN		BIT(10)
+#define DSI_CONTROL_LPRX_TO_EN		BIT(11)
+#define DSI_CONTROL_TA_TO_EN		BIT(12)
+#define DSI_CONTROL_PR_TO_EN		BIT(13)
+
+#define DSI_CONTROL_PANEL_VIDEO \
+	(DSI_CONTROL_TX_HS | DSI_CONTROL_NOL(2))
+#define DSI_CONTROL_HDMI_VIDEO(lanes) \
+	(DSI_CONTROL_TX_HS | DSI_CONTROL_HS_CLOCK_CONTINUOUS | DSI_CONTROL_NOL(lanes))
+
 static inline uint32_t dsi_read(volatile uint32_t *regs, uint32_t reg)
 {
 	return regs[reg / 4];
@@ -282,30 +344,45 @@ static uint32_t dsi_build_panel_program(uint32_t *program,
 					int output)
 {
 	uint32_t *p = program;
-	uint32_t blank = output == 0 ? 0x400b4019 : 0x400b7819;
+	uint32_t blank = DSI_PROG_LONG(DSI_DT_BLANKING, output == 0 ? 0xB40 : 0xB78);
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw);
 
-	*p++ = 0x407ffff;
-	*p++ = 0xa3000082;
-	*p++ = 0x28000004;
-	*p++ = 0x10000001;
+	*p++ = DSI_PROG_REPEAT_FOREVER(7);
+	*p++ = DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_PANEL_VIDEO);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START);
 	*p++ = blank;
-	*p++ = ((mode->vsw + mode->vbp - 2) & 0xffff) | 0x4020000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
+
+	/* Vertical sync and back porch */
+	*p++ = DSI_PROG_REPEAT(2, mode->vsw + mode->vbp - 2);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 	*p++ = blank;
-	*p++ = ((mode->vtotal - 1 - mode->vsw - mode->vbp - mode->vfp) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = ((mode->hbp * 768 - 0xa00) & 0xffffff) | 0x40000019;
-	*p++ = (((width - mode->hbp) * 768) & 0xffffff) | 0x4000003e;
-	*p++ = ((mode->vfp - 1) & 0xffff) | 0x4020000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
+
+	/* Active lines */
+	*p++ = DSI_PROG_REPEAT(3, mode->vtotal - 1 - mode->vsw - mode->vbp - mode->vfp);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, mode->hbp * 3 - 10);
+	*p++ = DSI_PROG_LONG(DSI_DT_PIXELS_RGB888, (width - mode->hbp) * 3);
+
+	/* Front porch */
+	*p++ = DSI_PROG_REPEAT(2, mode->vfp - 1);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 	*p++ = blank;
-	*p++ = 0xc000000;
+
+	*p++ = DSI_PROG_END;
 
 	return p - program;
+}
+
+/* The configuration word of the HDMI video programs, by lane count. */
+static uint32_t dsi_hdmi_video_control(int lanes)
+{
+	if (lanes == 3)
+		return DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_HDMI_VIDEO(3));
+	return DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_HDMI_VIDEO(2));
 }
 
 /* Head 1, output 1: a program with fixed blanking packets. */
@@ -320,32 +397,39 @@ static uint32_t dsi_build_fixed_program(uint32_t *program,
 	if (mode->flags & DSI_MODE_NARROW)
 		width -= 2;
 
-	pixels = ((width * 768) & 0xffffff) | 0x4000003e;
+	pixels = DSI_PROG_LONG(DSI_DT_PIXELS_RGB888, width * 3);
 
-	*p++ = 0x40effff;
-	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
-	*p++ = 0x28000004;
-	*p++ = 0x10000001;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = ((mode->vbp + mode->vsw - 3) & 0xffff) | 0x4010000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = 0x40005619;
+	*p++ = DSI_PROG_REPEAT_FOREVER(14);
+	*p++ = dsi_hdmi_video_control(lanes);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+
+	/* Vertical sync and back porch */
+	*p++ = DSI_PROG_REPEAT(1, mode->vbp + mode->vsw - 3);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+
+	/* Active lines */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x56);
 	*p++ = pixels;
-	*p++ = 0x40015019;
-	*p++ = ((mode->vtotal - 2 - mode->vsw - mode->vbp - mode->vfp) & 0xffff) | 0x4030000;
-	*p++ = 0x10000021;
-	*p++ = 0x40005619;
+	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x150);
+	*p++ = DSI_PROG_REPEAT(3, mode->vtotal - 2 - mode->vsw - mode->vbp - mode->vfp);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x56);
 	*p++ = pixels;
-	*p++ = 0x40015019;
-	*p++ = 0x10000021;
-	*p++ = ((mode->vfp - 2) & 0xffff) | 0x4010000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = 0xc000000;
+	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x150);
+
+	/* Front porch */
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+	*p++ = DSI_PROG_REPEAT(1, mode->vfp - 2);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+
+	*p++ = DSI_PROG_END;
 
 	return p - program;
 }
@@ -357,16 +441,16 @@ static uint32_t dsi_build_fixed_program(uint32_t *program,
 static uint32_t dsi_blank(int use_packet, uint32_t bytes, uint32_t wait, uint32_t vc)
 {
 	if (use_packet)
-		return ((bytes & 0xffff) << 8) | 0x40000019 | vc;
-	return wait;
+		return DSI_PROG_LONG(DSI_DT_BLANKING | vc, bytes);
+	return DSI_PROG_WAIT(wait);
 }
 
 /* The pixel stream packet of one line. */
 static uint32_t dsi_pixels(uint32_t width, uint32_t pixel_size, uint32_t vc)
 {
 	if (pixel_size == 24)
-		return ((width * 768) & 0xffffff) | 0x4000003e | vc;
-	return ((width * 960) & 0xffff00) | 0x40000029 | vc;
+		return DSI_PROG_LONG(DSI_DT_PIXELS_RGB888 | vc, width * 3);
+	return DSI_PROG_LONG(DSI_DT_PIXELS_RGB101010 | vc, width * 30 / 8);
 }
 
 /* Head 1: a progressive HDMI video program. */
@@ -379,66 +463,73 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
 	uint32_t lines = mode->vtotal - (mode->vfp + mode->vsw + mode->vbp);
 	uint32_t hfp = dsi_blank(1, (mode->hfp * pixel_size >> 3) - 12, 0, 0);
-	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10, 0x28000002, 0);
-	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10, 0x28000010, 0);
+	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10,
+				 DSI_WAIT_HSYNC_END, 0);
+	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10,
+				 DSI_WAIT_ACTIVE_END, 0);
 	uint32_t pixels = dsi_pixels(width, pixel_size, 0);
 
-	*p++ = (flags & DSI_MODE_HFP_BLANKING) ? 0x417ffff : 0x40dffff;
-	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
-	*p++ = 0x28000004;
-	*p++ = 0x10000001;
-	*p++ = hsw;
-	*p++ = 0x10000031;
-	*p++ = ((mode->vsw - 2) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = hsw;
-	*p++ = 0x10000031;
-	*p++ = 0x28000008;
-	*p++ = 0x10000011;
-	*p++ = hsw;
-	*p++ = 0x10000031;
-	*p++ = ((mode->vbp - 2) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
-	*p++ = hsw;
-	*p++ = 0x10000031;
+	*p++ = DSI_PROG_REPEAT_FOREVER((flags & DSI_MODE_HFP_BLANKING) ? 23 : 13);
+	*p++ = dsi_hdmi_video_control(lanes);
 
+	/* Vertical sync */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START);
+	*p++ = hsw;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
+	*p++ = DSI_PROG_REPEAT(3, mode->vsw - 2);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+	*p++ = hsw;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
+
+	/* Back porch */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_END);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_END);
+	*p++ = hsw;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
+	*p++ = DSI_PROG_REPEAT(3, mode->vbp - 2);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
+	*p++ = hsw;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
+
+	/* Active lines and front porch */
 	if (flags & DSI_MODE_HFP_BLANKING) {
-		*p++ = 0x28000001;
-		*p++ = 0x10000021;
+		*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 		*p++ = hsw;
-		*p++ = 0x10000031;
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
 		*p++ = hbp;
 		*p++ = pixels;
 		*p++ = hfp;
-		*p++ = ((lines - 2) & 0xffff) | 0x4050000;
-		*p++ = 0x10000021;
+		*p++ = DSI_PROG_REPEAT(5, lines - 2);
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 		*p++ = hsw;
-		*p++ = 0x10000031;
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
 		*p++ = hbp;
 		*p++ = pixels;
 		*p++ = hfp;
-		*p++ = 0x10000021;
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 		*p++ = hsw;
-		*p++ = 0x10000031;
-		*p++ = ((mode->vfp - 2) & 0xffff) | 0x4030000;
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
+		*p++ = DSI_PROG_REPEAT(3, mode->vfp - 2);
 	} else {
-		*p++ = ((lines - 1) & 0xffff) | 0x4050000;
-		*p++ = 0x28000001;
-		*p++ = 0x10000021;
+		*p++ = DSI_PROG_REPEAT(5, lines - 1);
+		*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 		*p++ = hsw;
-		*p++ = 0x10000031;
+		*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
 		*p++ = hbp;
 		*p++ = pixels;
-		*p++ = ((mode->vfp - 1) & 0xffff) | 0x4030000;
+		*p++ = DSI_PROG_REPEAT(3, mode->vfp - 1);
 	}
-
-	*p++ = 0x28000001;
-	*p++ = 0x10000021;
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 	*p++ = hsw;
-	*p++ = 0x10000031;
-	*p++ = 0xc000000;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END);
+
+	*p++ = DSI_PROG_END;
 
 	return p - program;
 }
@@ -451,78 +542,95 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 					     const struct dsi_mode *mode,
 					     int lanes, uint32_t pixel_size)
 {
+	const uint32_t vc = DSI_VC(2);
+	const uint32_t vc_field2 = DSI_VC(3);
 	uint32_t *p = program;
 	uint32_t flags = mode->flags;
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
 	uint32_t lines = (mode->vtotal + 1 - 2 * (mode->vsw + mode->vfp + mode->vbp)) >> 1;
-	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10, 0x28000002, 0x80);
-	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10, 0x28000010, 0x80);
-	uint32_t pixels = dsi_pixels(width, pixel_size, 0x80);
-	uint32_t active = ((lines - 1) & 0xffff) | 0x4050000;
+	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10,
+				 DSI_WAIT_HSYNC_END, vc);
+	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10,
+				 DSI_WAIT_ACTIVE_END, vc);
+	uint32_t pixels = dsi_pixels(width, pixel_size, vc);
+	uint32_t active = DSI_PROG_REPEAT(5, lines - 1);
 
-	*p++ = 0x415ffff;
-	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
+	*p++ = DSI_PROG_REPEAT_FOREVER(21);
+	*p++ = dsi_hdmi_video_control(lanes);
 
-	/* First field */
-	*p++ = 0x28800005;
-	*p++ = 0x10000081;
+	/* First field: vertical sync */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_SECOND_FIELD | DSI_WAIT_VSYNC_START | DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
-	*p++ = ((mode->vsw - 2) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+	*p++ = DSI_PROG_REPEAT(3, mode->vsw - 2);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
-	*p++ = 0x28000008;
-	*p++ = 0x10000091;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+
+	/* First field: back porch */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_END);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_END | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
-	*p++ = ((mode->vbp - 3) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+	*p++ = DSI_PROG_REPEAT(3, mode->vbp - 3);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+
+	/* First field: active lines */
 	*p++ = active;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
 	*p++ = hbp;
 	*p++ = pixels;
-	*p++ = (mode->vfp & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
-	*p++ = hsw;
-	*p++ = 0x100000b1;
 
-	/* Second field */
-	*p++ = 0x28000004;
-	*p++ = 0x100000c1;
-	*p++ = ((mode->vsw - 1) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+	/* First field: front porch */
+	*p++ = DSI_PROG_REPEAT(3, mode->vfp);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
-	*p++ = 0x28000008;
-	*p++ = 0x100000d1;
-	*p++ = ((mode->vbp - 2) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+
+	/* Second field: vertical sync */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START | vc_field2);
+	*p++ = DSI_PROG_REPEAT(3, mode->vsw - 1);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+
+	/* Second field: back porch */
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_VSYNC_END);
+	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_END | vc_field2);
+	*p++ = DSI_PROG_REPEAT(3, mode->vbp - 2);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
+	*p++ = hsw;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+
+	/* Second field: active lines */
 	*p++ = active;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
 	*p++ = hbp;
 	*p++ = pixels;
-	*p++ = ((mode->vfp - 1) & 0xffff) | 0x4030000;
-	*p++ = 0x28000001;
-	*p++ = 0x100000a1;
+
+	/* Second field: front porch */
+	*p++ = DSI_PROG_REPEAT(3, mode->vfp - 1);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START | vc);
 	*p++ = hsw;
-	*p++ = 0x100000b1;
-	*p++ = 0xc000000;
+	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
+
+	*p++ = DSI_PROG_END;
 
 	return p - program;
 }
