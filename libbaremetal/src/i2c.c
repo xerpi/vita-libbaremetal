@@ -30,45 +30,50 @@ void i2c_init_bus(int bus)
 	i2c_regs[6] = 4; // or 5?
 }
 
-void i2c_transfer_write(int bus, uint8_t addr, const uint8_t *buffer, int size)
+static void i2c_start(volatile uint32_t *i2c_regs, uint8_t addr)
 {
-	int i;
-	volatile uint32_t *i2c_regs = I2C_REGS(bus);
-
 	i2c_regs[2] = 1;
 	i2c_regs[3] = 1;
 	i2c_regs[4] = addr >> 1;
+}
 
-	for (i = 0; i < size; i++)
+static void i2c_command(volatile uint32_t *i2c_regs, uint32_t cmd)
+{
+	i2c_regs[5] = cmd;
+	i2c_wait_busy(i2c_regs);
+}
+
+static void i2c_push(volatile uint32_t *i2c_regs, const uint8_t *buffer,
+		     int size)
+{
+	for (int i = 0; i < size; i++)
 		i2c_regs[0] = buffer[i];
+}
 
-	i2c_regs[5] = (size << 8) | 2;
+static void i2c_pull(volatile uint32_t *i2c_regs, uint8_t *buffer, int size)
+{
+	for (int i = 0; i < size; i++)
+		buffer[i] = i2c_regs[1];
+}
 
-	i2c_wait_busy(i2c_regs);
+void i2c_transfer_write(int bus, uint8_t addr, const uint8_t *buffer, int size)
+{
+	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
-	i2c_regs[5] = 4;
-
-	i2c_wait_busy(i2c_regs);
+	i2c_start(i2c_regs, addr);
+	i2c_push(i2c_regs, buffer, size);
+	i2c_command(i2c_regs, (size << 8) | 2);
+	i2c_command(i2c_regs, 4);
 }
 
 void i2c_transfer_read(int bus, uint8_t addr, uint8_t *buffer, int size)
 {
-	int i;
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
-	i2c_regs[2] = 1;
-	i2c_regs[3] = 1;
-	i2c_regs[4] = addr >> 1;
-	i2c_regs[5] = (size << 8) | 0x13;
-
-	i2c_wait_busy(i2c_regs);
-
-	for (i = 0; i < size; i++)
-		buffer[i] = i2c_regs[1];
-
-	i2c_regs[5] = 4;
-
-	i2c_wait_busy(i2c_regs);
+	i2c_start(i2c_regs, addr);
+	i2c_command(i2c_regs, (size << 8) | 0x13);
+	i2c_pull(i2c_regs, buffer, size);
+	i2c_command(i2c_regs, 4);
 }
 
 void i2c_transfer_write_read(int bus, uint8_t write_addr,
@@ -76,32 +81,13 @@ void i2c_transfer_write_read(int bus, uint8_t write_addr,
 			     uint8_t read_addr, uint8_t *read_buffer,
 			     int read_size)
 {
-	int i;
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
-	i2c_regs[2] = 1;
-	i2c_regs[3] = 1;
-	i2c_regs[4] = write_addr >> 1;
-
-	for (i = 0; i < write_size; i++)
-		i2c_regs[0] = write_buffer[i];
-
-	i2c_regs[5] = (write_size << 8) | 2;
-
-	i2c_wait_busy(i2c_regs);
-
-	i2c_regs[5] = 5;
-
-	i2c_wait_busy(i2c_regs);
-
-	i2c_regs[5] = (read_size << 8) | 0x13;
-
-	i2c_wait_busy(i2c_regs);
-
-	for (i = 0; i < read_size; i++)
-		read_buffer[i] = i2c_regs[1];
-
-	i2c_regs[5] = 4;
-
-	i2c_wait_busy(i2c_regs);
+	i2c_start(i2c_regs, write_addr);
+	i2c_push(i2c_regs, write_buffer, write_size);
+	i2c_command(i2c_regs, (write_size << 8) | 2);
+	i2c_command(i2c_regs, 5);
+	i2c_command(i2c_regs, (read_size << 8) | 0x13);
+	i2c_pull(i2c_regs, read_buffer, read_size);
+	i2c_command(i2c_regs, 4);
 }
