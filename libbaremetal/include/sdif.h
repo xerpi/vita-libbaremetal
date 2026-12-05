@@ -10,7 +10,8 @@ enum sdif_error {
 	SDIF_ERROR_OK = 0,
 	SDIF_ERROR_COMM = -1,
 	SDIF_ERROR_TIMEOUT = -2,
-	SDIF_ERROR_NOTSUPP = -3
+	SDIF_ERROR_NOTSUPP = -3,
+	SDIF_ERROR_INVALID_HOST = -4
 };
 
 enum sdif_host {

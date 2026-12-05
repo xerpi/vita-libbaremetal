@@ -3,20 +3,26 @@ OUTPUT_ARCH(arm)
 
 ENTRY(_start)
 
+PHDRS
+{
+	text PT_LOAD FLAGS(5); /* R-X */
+	data PT_LOAD FLAGS(6); /* RW- */
+}
+
 SECTIONS
 {
 	. = 0x40300000;
 	.text : {
 		*(.text)
 		*(.text*)
-	}
+	} :text
 
 	.data ALIGN(4) : {
 		_data_start = .;
 		*(.data)
 		. = ALIGN(4);
 		_data_end = .;
-	}
+	} :data
 
 	.bss ALIGN(4) (NOLOAD) : {
 		_bss_start = .;

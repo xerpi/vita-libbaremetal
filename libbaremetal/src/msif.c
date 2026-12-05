@@ -568,7 +568,7 @@ static void rmauth_cmd_0x1(uint32_t *res)
 }
 
 static void rmauth_cmd_0x2(const uint8_t key[32],
-			   const uint8_t seed[32],
+			   const uint8_t seed[16],
 			   uint8_t out_key[32])
 {
 	uint8_t iv[MBEDTLS_AES_BLOCK_SIZE];

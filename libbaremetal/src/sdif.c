@@ -419,6 +419,9 @@ int sdif_init(enum sdif_host host)
 {
 	int ret;
 
+	if (host >= SDIF_HOST__MAX)
+		return SDIF_ERROR_INVALID_HOST;
+
 	ret = sdif_reset(host, SDIF_RESET_HW | SDIF_RESET_SW);
 	if (ret)
 		return ret;
@@ -449,5 +452,8 @@ int sdif_init(enum sdif_host host)
 
 bool sdif_is_card_inserted(enum sdif_host host)
 {
+	if (host >= SDIF_HOST__MAX)
+		return false;
+
 	return !!(sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT);
 }
