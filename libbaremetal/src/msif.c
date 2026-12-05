@@ -16,10 +16,15 @@
 
 #define MSIF_BASE_ADDR		0xE0900000
 
-#define MSIF_COMMAND_REG	0x30
-#define MSIF_DATA_REG		0x34
-#define MSIF_STATUS_REG		0x38
-#define MSIF_SYSTEM_REG		0x3C
+#define MSIF_REG_CONTROL	0x04
+#define MSIF_REG_COMMAND	0x30
+#define MSIF_REG_DATA		0x34
+#define MSIF_REG_STATUS		0x38
+#define MSIF_REG_SYSTEM		0x3C
+#define MSIF_REG_CONFIG		0xA0
+
+#define MSIF_CONTROL_RESET	0x0001
+#define MSIF_CONTROL_UNK2	0x0004
 
 #define MSIF_STATUS_TIMEOUT	0x0100
 #define MSIF_STATUS_CRC_ERROR	0x0200
@@ -136,7 +141,7 @@ static void des3_cbc_cts_enc_iv_0(void *dst, const void *src, const void *key, u
 
 static inline void ms_tpc(uint32_t tpc, uint32_t size)
 {
-	write16(tpc | (size & 0x7FF), MSIF_BASE_ADDR + MSIF_COMMAND_REG);
+	write16(tpc | (size & 0x7FF), MSIF_BASE_ADDR + MSIF_REG_COMMAND);
 }
 
 static int ms_wait_ready(void)
@@ -144,7 +149,7 @@ static int ms_wait_ready(void)
 	uint32_t tmp;
 
 	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_STATUS_REG);
+		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
 	} while (!(tmp & (MSIF_STATUS_READY | MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR)));
 
 	if (tmp & (MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR))
@@ -158,7 +163,7 @@ static void ms_wait_fifo_rw(void)
 	uint32_t tmp;
 
 	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_STATUS_REG);
+		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
 	} while (!(tmp & MSIF_STATUS_FIFO_RW));
 }
 
@@ -167,7 +172,7 @@ static void ms_wait_unk1(void)
 	uint32_t tmp;
 
 	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_STATUS_REG);
+		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
 	} while (!(tmp & MSIF_STATUS_UNK1));
 }
 
@@ -176,7 +181,7 @@ static void ms_wait_not_reset(void)
 	uint32_t tmp;
 
 	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 	} while (tmp & MSIF_SYSTEM_RESET);
 }
 
@@ -188,8 +193,8 @@ static void ms_fifo_read(void *buff, uint32_t size)
 	while (size > 8) {
 		ms_wait_fifo_rw();
 
-		ptr[0] = read32(MSIF_BASE_ADDR + MSIF_DATA_REG);
-		ptr[1] = read32(MSIF_BASE_ADDR + MSIF_DATA_REG);
+		ptr[0] = read32(MSIF_BASE_ADDR + MSIF_REG_DATA);
+		ptr[1] = read32(MSIF_BASE_ADDR + MSIF_REG_DATA);
 
 		ptr += 2;
 		size -= 8;
@@ -198,8 +203,8 @@ static void ms_fifo_read(void *buff, uint32_t size)
 	if (size > 0) {
 		ms_wait_fifo_rw();
 
-		data[0] = read32(MSIF_BASE_ADDR + MSIF_DATA_REG);
-		data[1] = read32(MSIF_BASE_ADDR + MSIF_DATA_REG);
+		data[0] = read32(MSIF_BASE_ADDR + MSIF_REG_DATA);
+		data[1] = read32(MSIF_BASE_ADDR + MSIF_REG_DATA);
 
 		memcpy(ptr, data, size);
 	}
@@ -213,8 +218,8 @@ static void ms_fifo_write(const void *buff, uint32_t size)
 	while (size > 8) {
 		ms_wait_fifo_rw();
 
-		write32(ptr[0], MSIF_BASE_ADDR + MSIF_DATA_REG);
-		write32(ptr[1], MSIF_BASE_ADDR + MSIF_DATA_REG);
+		write32(ptr[0], MSIF_BASE_ADDR + MSIF_REG_DATA);
+		write32(ptr[1], MSIF_BASE_ADDR + MSIF_REG_DATA);
 
 		ptr += 2;
 		size -= 8;
@@ -226,8 +231,8 @@ static void ms_fifo_write(const void *buff, uint32_t size)
 		memcpy(data, ptr, size);
 		memset((char *)data + size, 0, sizeof(data) - size);
 
-		write32(data[0], MSIF_BASE_ADDR + MSIF_DATA_REG);
-		write32(data[1], MSIF_BASE_ADDR + MSIF_DATA_REG);
+		write32(data[0], MSIF_BASE_ADDR + MSIF_REG_DATA);
+		write32(data[1], MSIF_BASE_ADDR + MSIF_REG_DATA);
 	}
 }
 
@@ -328,7 +333,7 @@ static void msif_set_bus_mode(uint32_t bus_mode)
 {
 	uint16_t val;
 
-	val = read16(MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+	val = read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 
 	if (bus_mode == 1)
 		val = (val & 0xFFBF) | 0x80;
@@ -337,7 +342,7 @@ static void msif_set_bus_mode(uint32_t bus_mode)
 	else
 		val = val & 0xFF3F;
 
-	write16(val, MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+	write16(val, MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 
 	msif_set_clock_for_bus_mode(bus_mode);
 }
@@ -370,9 +375,9 @@ static void msif_reg_0x100_mask_sub_C2868C(uint32_t val, uint32_t mask)
 {
 	uint32_t reg;
 
-	reg = read32(MSIF_BASE_ADDR + 0x30 + 0x70);
+	reg = read32(MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 	reg = (reg & mask) | (val & ~mask);
-	write32(reg, MSIF_BASE_ADDR + 0x30 + 0x70);
+	write32(reg, MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 }
 
 void msif_init(void)
@@ -391,38 +396,38 @@ static void msif_reset_sub_C286C4(void)
 	msif_set_clock_for_bus_mode(1);
 
 	/* sub_C28A74 */
-	val = read32(MSIF_BASE_ADDR + 0x30 + 0x70);
+	val = read32(MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 
-	tmp = read16(MSIF_BASE_ADDR + 0x30 - 0x2C);
-	tmp |= 1;
-	write16(tmp, MSIF_BASE_ADDR + 0x30 - 0x2C);
+	tmp = read16(MSIF_BASE_ADDR + MSIF_REG_CONTROL);
+	tmp |= MSIF_CONTROL_RESET;
+	write16(tmp, MSIF_BASE_ADDR + MSIF_REG_CONTROL);
 
 	while (1) {
-		tmp = read16(MSIF_BASE_ADDR + 0x30 - 0x2C);
-		if (!(tmp & 1)) {
-			write32(val, MSIF_BASE_ADDR + 0x30 + 0x70);
+		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_CONTROL);
+		if (!(tmp & MSIF_CONTROL_RESET)) {
+			write32(val, MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 
-			tmp = read16(MSIF_BASE_ADDR + 0x30 - 0x2C);
-			tmp |= 4;
-			write16(tmp, MSIF_BASE_ADDR + 0x30 - 0x2C);
+			tmp = read16(MSIF_BASE_ADDR + MSIF_REG_CONTROL);
+			tmp |= MSIF_CONTROL_UNK2;
+			write16(tmp, MSIF_BASE_ADDR + MSIF_REG_CONTROL);
 			break;
 		}
 	}
 
 	/* sub_C2AD1C */
-	tmp = read16(MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+	tmp = read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 	tmp |= MSIF_SYSTEM_RESET;
-	write16(tmp, MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+	write16(tmp, MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 
 	ms_wait_not_reset();
 
-	tmp = read16(MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+	tmp = read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 	/*
 	 * Enabling this doesn't work. Default value = 0x20A5.
 	tmp &= 0xFFF8;
 	tmp |= 0x4005;
 	*/
-	write16(tmp, MSIF_BASE_ADDR + MSIF_SYSTEM_REG);
+	write16(tmp, MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
 
 	ms_reg_int_wait_ced();
 }
@@ -467,7 +472,7 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *unkC20,
 					type = (1 << status.class) | 0x2020;
 				} else if (status.reserved2 == 7) {
 					uint32_t v16 = 0xA820;
-					if (!(read16(MSIF_BASE_ADDR + MSIF_STATUS_REG) & 0x400))
+					if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & 0x400))
 						v16 = 0xE820;
 					type = (1 << status.class) | v16;
 				}
@@ -482,7 +487,7 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *unkC20,
 
 			if (status.reserved2 == 7) {
 				type = 0xA880;
-				if (!(read16(MSIF_BASE_ADDR + MSIF_STATUS_REG) & 0x400))
+				if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & 0x400))
 					type = 0xE880;
 			}
 		}
