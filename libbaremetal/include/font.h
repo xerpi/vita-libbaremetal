@@ -1,6 +1,7 @@
 #ifndef FONT_H
 #define FONT_H
 
+#include <stdint.h>
 #include "draw.h"
 
 void font_draw_char(int x, int y, uint32_t color, char c);

@@ -1,6 +1,7 @@
 #ifndef DRAW_H
 #define DRAW_H
 
+#include <stdint.h>
 #include "display.h"
 
 #define RGBA8(r, g, b, a)                                                    \
