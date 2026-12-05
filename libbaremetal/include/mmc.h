@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+/* The U-Boot code below uses the kernel integer types */
+typedef uint32_t u32;
+
 /* From https://github.com/u-boot/u-boot/blob/master/include/mmc.h */
 
 /* SD/MMC version bits; 8 flags, 8 major, 8 minor, 8 change */
