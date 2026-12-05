@@ -9,13 +9,62 @@
 #define PERVASIVE_MISC_BASE_ADDR    0xE3100000
 #define PERVASIVE2_BASE_ADDR	    0xE3110000
 
-#define PERVASIVE_MISC_SOC_REVISION 0x000
+/* Device offsets in the reset and clock gate blocks */
+#define PERVASIVE_DEV_DSI(bus)	(0x080 + 4 * (bus))
+#define PERVASIVE_DEV_SDIF(bus) (0x0A0 + 4 * (bus))
+#define PERVASIVE_DEV_MSIF	0x0B0
+#define PERVASIVE_DEV_GPIO	0x100
+#define PERVASIVE_DEV_SPI(bus)	(0x104 + 4 * (bus))
+#define PERVASIVE_DEV_I2C(bus)	(0x110 + 4 * (bus))
+#define PERVASIVE_DEV_UART(bus) (0x120 + 4 * (bus))
 
-#define PERVASIVE_BASECLK_MSIF ((void *)(PERVASIVE_BASECLK_BASE_ADDR + 0xB0))
-#define PERVASIVE_BASECLK_DSI_REGS(i) \
-	((void *)(PERVASIVE_BASECLK_BASE_ADDR + 0x180 - (i) * 0x80))
+#define PERVASIVE_MISC_REG_SOC_REVISION	    0x000
+#define PERVASIVE_MISC_REG_SDIF_UNK110(bus) (0x110 + 4 * (bus))
+#define PERVASIVE_MISC_REG_SDIF_UNK124	    0x124
+#define PERVASIVE_MISC_REG_DSI0_UNK	    0x140
+#define PERVASIVE_MISC_REG_DSI1_UNK	    0x148
+#define PERVASIVE_MISC_REG_SDIF_UNK310	    0x310
+
+#define PERVASIVE_BASECLK_REG_MSIF     0x0B0
+#define PERVASIVE_BASECLK_REG_DSI(bus) (0x180 - (bus) * 0x80)
+#define PERVASIVE_BASECLK_REG_HDMI     0x1D0
+
+/* Registers in each DSI base clock block */
+#define PERVASIVE_BASECLK_DSI_REG_UNK00 0x00
+#define PERVASIVE_BASECLK_DSI_REG_UNK04 0x04
+#define PERVASIVE_BASECLK_DSI_REG_UNK08 0x08
+#define PERVASIVE_BASECLK_DSI_REG_UNK20 0x20
+#define PERVASIVE_BASECLK_DSI_REG_UNK24 0x24
+#define PERVASIVE_BASECLK_DSI_REG_UNK30 0x30
+#define PERVASIVE_BASECLK_DSI_REG_UNK34 0x34
+#define PERVASIVE_BASECLK_DSI_REG_UNK38 0x38
+#define PERVASIVE_BASECLK_DSI_REG_UNK40 0x40
+#define PERVASIVE_BASECLK_DSI_REG_UNK44 0x44
+#define PERVASIVE_BASECLK_DSI_REG_UNK48 0x48
+
+/* Bit 4 of UNK24 selects the extra setup from the timing subinfo */
+#define PERVASIVE_BASECLK_DSI_UNK24_SUBINFO BIT(4)
+
+#define PERVASIVE2_REG_MSIF_CARD_INSERT 0xF40
+#define PERVASIVE2_REG_MSIF_UNK		0xF44
+
+#define PERVASIVE_BASECLK_MSIF \
+	((void *)(PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_MSIF))
+#define PERVASIVE_BASECLK_DSI_REGS(bus) \
+	((void *)(PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_DSI(bus)))
 #define PERVASIVE_BASECLK_HDMI_CLOCK \
-	((void *)(PERVASIVE_BASECLK_BASE_ADDR + 0x1D0))
+	((void *)(PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_HDMI))
+
+static inline uint32_t pervasive_reg_read(volatile uint32_t *regs, uint32_t reg)
+{
+	return regs[reg / 4];
+}
+
+static inline void pervasive_reg_write(volatile uint32_t *regs, uint32_t reg,
+				       uint32_t val)
+{
+	regs[reg / 4] = val;
+}
 
 static inline void pervasive_mask_or(uint32_t addr, uint32_t val)
 {
@@ -81,102 +130,103 @@ pervasive_get_dsi_timing_info_for_pixelclock(uint32_t pixelclock)
 
 uint32_t pervasive_get_soc_revision(void)
 {
-	return read32(PERVASIVE_MISC_BASE_ADDR + PERVASIVE_MISC_SOC_REVISION);
+	return read32(PERVASIVE_MISC_BASE_ADDR +
+		      PERVASIVE_MISC_REG_SOC_REVISION);
 }
 
 void pervasive_clock_enable_uart(int bus)
 {
-	pervasive_gate_set(0x120 + 4 * bus, 1);
+	pervasive_gate_set(PERVASIVE_DEV_UART(bus), 1);
 }
 
 void pervasive_reset_exit_uart(int bus)
 {
-	pervasive_reset_clear(0x120 + 4 * bus, 1);
+	pervasive_reset_clear(PERVASIVE_DEV_UART(bus), 1);
 }
 
 void pervasive_clock_enable_gpio(void)
 {
-	pervasive_gate_set(0x100, 1);
+	pervasive_gate_set(PERVASIVE_DEV_GPIO, 1);
 }
 
 void pervasive_reset_exit_gpio(void)
 {
-	pervasive_reset_clear(0x100, 1);
+	pervasive_reset_clear(PERVASIVE_DEV_GPIO, 1);
 }
 
 void pervasive_clock_enable_i2c(int bus)
 {
-	pervasive_gate_set(0x110 + 4 * bus, 1);
+	pervasive_gate_set(PERVASIVE_DEV_I2C(bus), 1);
 }
 
 void pervasive_reset_exit_i2c(int bus)
 {
-	pervasive_reset_clear(0x110 + 4 * bus, 1);
+	pervasive_reset_clear(PERVASIVE_DEV_I2C(bus), 1);
 }
 
 void pervasive_clock_enable_spi(int bus)
 {
-	pervasive_gate_set(0x104 + 4 * bus, 1);
+	pervasive_gate_set(PERVASIVE_DEV_SPI(bus), 1);
 }
 
 void pervasive_clock_disable_spi(int bus)
 {
-	pervasive_gate_clear(0x104 + 4 * bus, 1);
+	pervasive_gate_clear(PERVASIVE_DEV_SPI(bus), 1);
 }
 
 void pervasive_reset_exit_spi(int bus)
 {
-	pervasive_reset_clear(0x104 + 4 * bus, 1);
+	pervasive_reset_clear(PERVASIVE_DEV_SPI(bus), 1);
 }
 
 void pervasive_clock_enable_dsi(int bus, int value)
 {
-	pervasive_gate_set(0x80 + 4 * bus, value);
+	pervasive_gate_set(PERVASIVE_DEV_DSI(bus), value);
 }
 
 void pervasive_reset_exit_dsi(int bus, int value)
 {
-	pervasive_reset_clear(0x80 + 4 * bus, value);
+	pervasive_reset_clear(PERVASIVE_DEV_DSI(bus), value);
 }
 
 void pervasive_clock_enable_msif(void)
 {
-	pervasive_gate_set(0xB0, 1);
+	pervasive_gate_set(PERVASIVE_DEV_MSIF, 1);
 }
 
 void pervasive_clock_disable_msif(void)
 {
-	pervasive_gate_clear(0xB0, 1);
+	pervasive_gate_clear(PERVASIVE_DEV_MSIF, 1);
 }
 
 void pervasive_reset_exit_msif(void)
 {
-	pervasive_reset_clear(0xB0, 1);
+	pervasive_reset_clear(PERVASIVE_DEV_MSIF, 1);
 }
 
 void pervasive_reset_enter_msif(void)
 {
-	pervasive_reset_set(0xB0, 1);
+	pervasive_reset_set(PERVASIVE_DEV_MSIF, 1);
 }
 
 void pervasive_clock_enable_sdif(int bus)
 {
-	pervasive_gate_set(0xA0 + 4 * bus, 1);
+	pervasive_gate_set(PERVASIVE_DEV_SDIF(bus), 1);
 }
 
 void pervasive_clock_disable_sdif(int bus)
 {
-	pervasive_gate_clear(0xA0 + 4 * bus, 1);
+	pervasive_gate_clear(PERVASIVE_DEV_SDIF(bus), 1);
 }
 
 void pervasive_reset_exit_sdif(int bus)
 {
-	pervasive_reset_clear(0xA0 + 4 * bus, 1);
+	pervasive_reset_clear(PERVASIVE_DEV_SDIF(bus), 1);
 }
 
 void pervasive_reset_enter_sdif(int bus)
 {
-	pervasive_gate_set(0xA0 + 4 * bus, 1);
+	pervasive_gate_set(PERVASIVE_DEV_SDIF(bus), 1);
 }
 
 void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
@@ -185,42 +235,61 @@ void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
 	const struct pervasive_dsi_timing_info *timing_info =
 		pervasive_get_dsi_timing_info_for_pixelclock(pixelclock);
 
-	baseclk_dsi_regs[2] = 1;
-	baseclk_dsi_regs[1] = 1;
-	baseclk_dsi_regs[1];
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK08,
+			    1);
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04,
+			    1);
+	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04);
 	dsb();
 
-	baseclk_dsi_regs[9] = timing_info->baseclk_0x24_value;
-	baseclk_dsi_regs[0] = 1;
-	baseclk_dsi_regs[0];
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK24,
+			    timing_info->baseclk_0x24_value);
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK00,
+			    1);
+	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK00);
 	dsb();
 
-	if (timing_info->baseclk_0x24_value & 0x10) {
+	if (timing_info->baseclk_0x24_value &
+	    PERVASIVE_BASECLK_DSI_UNK24_SUBINFO) {
 		const struct pervasive_dsi_timing_subinfo *timing_subinfo =
 			timing_info->subinfo;
 
-		baseclk_dsi_regs[0xC] = timing_subinfo->unk00;
-		baseclk_dsi_regs[0xD] = timing_subinfo->unk04;
-		baseclk_dsi_regs[0xE] = timing_subinfo->unk08;
-		baseclk_dsi_regs[0] = 0;
-		baseclk_dsi_regs[0];
+		pervasive_reg_write(baseclk_dsi_regs,
+				    PERVASIVE_BASECLK_DSI_REG_UNK30,
+				    timing_subinfo->unk00);
+		pervasive_reg_write(baseclk_dsi_regs,
+				    PERVASIVE_BASECLK_DSI_REG_UNK34,
+				    timing_subinfo->unk04);
+		pervasive_reg_write(baseclk_dsi_regs,
+				    PERVASIVE_BASECLK_DSI_REG_UNK38,
+				    timing_subinfo->unk08);
+		pervasive_reg_write(baseclk_dsi_regs,
+				    PERVASIVE_BASECLK_DSI_REG_UNK00, 0);
+		pervasive_reg_read(baseclk_dsi_regs,
+				   PERVASIVE_BASECLK_DSI_REG_UNK00);
 		dsb();
 
 		delay(1000);
 	}
 
-	baseclk_dsi_regs[0x10] = timing_info->unk0C;
-	baseclk_dsi_regs[0x11] = timing_info->unk10;
-	baseclk_dsi_regs[0x12] = timing_info->unk14;
-	baseclk_dsi_regs[8] = timing_info->unk04;
-	baseclk_dsi_regs[1] = 0;
-	baseclk_dsi_regs[1];
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK40,
+			    timing_info->unk0C);
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK44,
+			    timing_info->unk10);
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK48,
+			    timing_info->unk14);
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK20,
+			    timing_info->unk04);
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04,
+			    0);
+	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04);
 	dsb();
 
 	delay(1000);
 
-	baseclk_dsi_regs[2] = 0;
-	baseclk_dsi_regs[2];
+	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK08,
+			    0);
+	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK08);
 	dsb();
 }
 
@@ -230,9 +299,11 @@ void pervasive_dsi_misc_unk_enable(int bus)
 		(void *)PERVASIVE_MISC_BASE_ADDR;
 
 	if (bus)
-		pervasive_misc_regs[0x52] = 0;
+		pervasive_reg_write(pervasive_misc_regs,
+				    PERVASIVE_MISC_REG_DSI1_UNK, 0);
 	else
-		pervasive_misc_regs[0x50] = 0;
+		pervasive_reg_write(pervasive_misc_regs,
+				    PERVASIVE_MISC_REG_DSI0_UNK, 0);
 
 	dmb();
 }
@@ -243,9 +314,11 @@ void pervasive_dsi_misc_unk_disable(int bus)
 		(void *)PERVASIVE_MISC_BASE_ADDR;
 
 	if (bus)
-		pervasive_misc_regs[0x52] = 1;
+		pervasive_reg_write(pervasive_misc_regs,
+				    PERVASIVE_MISC_REG_DSI1_UNK, 1);
 	else
-		pervasive_misc_regs[0x50] = 1;
+		pervasive_reg_write(pervasive_misc_regs,
+				    PERVASIVE_MISC_REG_DSI0_UNK, 1);
 
 	dmb();
 }
@@ -258,7 +331,8 @@ void pervasive_hdmi_clock_set_enabled(int enable)
 
 int pervasive_msif_get_card_insert_state(void)
 {
-	return *(volatile uint32_t *)(PERVASIVE2_BASE_ADDR + 0xF40) & 1;
+	return read32(PERVASIVE2_BASE_ADDR + PERVASIVE2_REG_MSIF_CARD_INSERT) &
+	       1;
 }
 
 uint32_t pervasive_msif_unk(void)
@@ -266,9 +340,9 @@ uint32_t pervasive_msif_unk(void)
 	uint32_t val;
 	volatile uint32_t *pervasive2_regs = (void *)PERVASIVE2_BASE_ADDR;
 
-	val = pervasive2_regs[0x3D1];
-	pervasive2_regs[0x3D1] = val;
-	pervasive2_regs[0x3D1];
+	val = pervasive_reg_read(pervasive2_regs, PERVASIVE2_REG_MSIF_UNK);
+	pervasive_reg_write(pervasive2_regs, PERVASIVE2_REG_MSIF_UNK, val);
+	pervasive_reg_read(pervasive2_regs, PERVASIVE2_REG_MSIF_UNK);
 	dsb();
 
 	return val;
@@ -294,7 +368,8 @@ void pervasive_msif_set_clock(uint32_t clock)
 void pervasive_sdif_misc_0x110_0x11C(int bus, uint32_t value)
 {
 	if ((bus < 4) && ((value & 0xfffff8ff) == 0)) {
-		write32(value, PERVASIVE_MISC_BASE_ADDR + 0x110 + bus * 4);
+		write32(value, PERVASIVE_MISC_BASE_ADDR +
+				       PERVASIVE_MISC_REG_SDIF_UNK110(bus));
 		dmb();
 	}
 }
@@ -302,10 +377,12 @@ void pervasive_sdif_misc_0x110_0x11C(int bus, uint32_t value)
 void pervasive_sdif_misc_0x124(int bus, uint32_t value)
 {
 	if ((bus < 4) && (value < 2)) {
-		uint32_t tmp = read32(PERVASIVE_MISC_BASE_ADDR + 0x124);
+		uint32_t tmp = read32(PERVASIVE_MISC_BASE_ADDR +
+				      PERVASIVE_MISC_REG_SDIF_UNK124);
 		tmp &= ~(1 << (bus & 0xff));
 		tmp |= value << (bus & 0xff);
-		write32(tmp, PERVASIVE_MISC_BASE_ADDR + 0x124);
+		write32(tmp, PERVASIVE_MISC_BASE_ADDR +
+				     PERVASIVE_MISC_REG_SDIF_UNK124);
 		dmb();
 	}
 }
@@ -313,10 +390,12 @@ void pervasive_sdif_misc_0x124(int bus, uint32_t value)
 void pervasive_sdif_misc_0x310(int bus, uint32_t value)
 {
 	if ((bus < 4) && (value < 7)) {
-		uint32_t tmp = read32(PERVASIVE_MISC_BASE_ADDR + 0x310);
+		uint32_t tmp = read32(PERVASIVE_MISC_BASE_ADDR +
+				      PERVASIVE_MISC_REG_SDIF_UNK310);
 		tmp &= ~(7 << ((bus << 3) & 0xff));
 		tmp |= value << ((bus << 3) & 0xff);
-		write32(tmp, PERVASIVE_MISC_BASE_ADDR + 0x310);
+		write32(tmp, PERVASIVE_MISC_BASE_ADDR +
+				     PERVASIVE_MISC_REG_SDIF_UNK310);
 		dmb();
 	}
 }
