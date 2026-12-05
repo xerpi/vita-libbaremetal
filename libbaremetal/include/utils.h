@@ -19,6 +19,11 @@ static inline uint32_t rbit(uint32_t x)
 	return xrev;
 }
 
+static inline uint8_t bitrev8(uint8_t x)
+{
+	return rbit(x) >> 24;
+}
+
 static inline uint8_t read8(uintptr_t addr)
 {
 	return *(volatile uint8_t *)addr;

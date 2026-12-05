@@ -156,11 +156,6 @@ static const uint8_t brightness_lut[] = {
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
  * half word to the TX FIFO.
  */
-static inline uint8_t bitrev8(uint8_t x)
-{
-	return rbit(x) >> 24;
-}
-
 static inline void lcd_spi_push_word(volatile uint32_t *spi_regs,
 				     uint32_t *tmpbuff, uint32_t *tmpbuff_size,
 				     uint32_t word)
