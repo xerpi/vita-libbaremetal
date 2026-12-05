@@ -54,10 +54,10 @@ static_assert(sizeof(struct sysroot_buffer) == 0x120);
 
 void sysroot_init(const struct sysroot_buffer *sysroot_buffer);
 uint32_t sysroot_get_hw_info(void);
-int sysroot_model_is_vita(void);
-int sysroot_model_is_dolce(void);
-int sysroot_model_is_vita2k(void);
-int sysroot_model_is_diag(void);
-int sysroot_is_au_codec_ic_conexant(void);
+bool sysroot_model_is_vita(void);
+bool sysroot_model_is_dolce(void);
+bool sysroot_model_is_vita2k(void);
+bool sysroot_model_is_diag(void);
+bool sysroot_is_au_codec_ic_conexant(void);
 
 #endif

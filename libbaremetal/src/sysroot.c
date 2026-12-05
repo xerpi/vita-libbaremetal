@@ -36,51 +36,51 @@ static bool sysroot_hw_info_is_dolce(void)
 	       hw_info_mask == 0x510000;
 }
 
-int sysroot_model_is_vita(void)
+bool sysroot_model_is_vita(void)
 {
 	const uint16_t device_type = bswap16(sysroot->device_type);
 
 	if ((device_type - 0x100 > 0x11) || sysroot_model_is_dolce()) {
 		if (!sysroot_model_is_diag())
-			return 0;
+			return false;
 
 		if (sysroot_hw_info_is_dolce())
-			return 0;
+			return false;
 	}
 
-	return 1;
+	return true;
 }
 
-int sysroot_model_is_dolce(void)
+bool sysroot_model_is_dolce(void)
 {
 	const uint16_t device_config = bswap16(sysroot->device_config);
 	const uint16_t device_type = bswap16(sysroot->device_type);
 
 	if (device_type == SYSROOT_DOLCE_DEVICE_TYPE &&
 	    device_config == SYSROOT_DOLCE_DEVICE_CONFIG)
-		return 1;
+		return true;
 
 	if (device_config & SYSROOT_DEVICE_CONFIG_DOLCE)
-		return 1;
+		return true;
 
 	return sysroot_model_is_diag() && sysroot_hw_info_is_dolce();
 }
 
-int sysroot_model_is_vita2k(void)
+bool sysroot_model_is_vita2k(void)
 {
 	const uint32_t hw_info_mask =
 		sysroot->hw_info & SYSROOT_HW_INFO_MODEL_MASK;
 
 	if (sysroot_model_is_dolce())
-		return 0;
+		return false;
 
 	if (hw_info_mask == SYSROOT_HW_INFO_MODEL_VITA2K)
-		return 1;
+		return true;
 
-	return 0;
+	return false;
 }
 
-int sysroot_model_is_diag(void)
+bool sysroot_model_is_diag(void)
 {
 	const uint16_t device_config = bswap16(sysroot->device_config);
 	const uint16_t device_type = bswap16(sysroot->device_type);
@@ -88,15 +88,15 @@ int sysroot_model_is_diag(void)
 
 	if (device_type != SYSROOT_DIAG_DEVICE_TYPE ||
 	    device_config != SYSROOT_DIAG_DEVICE_CONFIG)
-		return 0;
+		return false;
 
 	if (type == SYSROOT_DIAG_TYPE)
-		return 1;
+		return true;
 
-	return 0;
+	return false;
 }
 
-int sysroot_is_au_codec_ic_conexant(void)
+bool sysroot_is_au_codec_ic_conexant(void)
 {
 	return (sysroot->hw_flags[0] & SYSROOT_HW_FLAGS0_AU_CODEC_MASK) ==
 	       SYSROOT_HW_FLAGS0_AU_CODEC_CONEXANT;
