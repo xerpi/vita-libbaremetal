@@ -193,9 +193,9 @@ static void lcd_spi_write_cmd(const struct lcd_spi_cmd *cmd)
 				  (data << 1) | 1);
 	}
 
+	/* Pad with zero words until the bit buffer is flushed */
 	while (tmpbuff_size > 0)
-		lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-				  (rbit(0) >> 24) << 1);
+		lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size, 0);
 
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
