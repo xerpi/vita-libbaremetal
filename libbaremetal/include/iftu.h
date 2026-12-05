@@ -67,6 +67,9 @@ void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
 				  enum iftu_plane_config config);
 void iftu_bus_alpha_blending_control(enum iftu_bus bus, int ctrl);
 
+/* Plane alpha from 0 to 255, or IFTU_PLANE_ALPHA_OPAQUE to disable alpha blending */
+#define IFTU_PLANE_ALPHA_OPAQUE		256
+
 void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 			  uint32_t alpha);
 void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane, bool enabled);

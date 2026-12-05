@@ -111,12 +111,12 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane, uint32_t alp
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
-	if (alpha == 256)
+	if (alpha == IFTU_PLANE_ALPHA_OPAQUE)
 		write32(0, regs + IFTU_PLANE_ALPHA_VALUE);
 	else
 		write32(alpha, regs + IFTU_PLANE_ALPHA_VALUE);
 
-	write32(alpha == 256 ? IFTU_PLANE_ALPHA_CONTROL_DISABLE : 0, regs + IFTU_PLANE_ALPHA_CONTROL);
+	write32(alpha == IFTU_PLANE_ALPHA_OPAQUE ? IFTU_PLANE_ALPHA_CONTROL_DISABLE : 0, regs + IFTU_PLANE_ALPHA_CONTROL);
 
 	dmb();
 }
