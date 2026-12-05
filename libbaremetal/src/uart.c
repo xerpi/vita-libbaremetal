@@ -9,6 +9,38 @@
 #define UART_REGS(i)	   ((void *)(UART_REG_BASE_ADDR + (i) * 0x10000))
 #define UARTCLKGEN_REGS(i) ((void *)(UARTCLKGEN_REG_BASE_ADDR + (i) * 4))
 
+#define UART_REG_ENABLE	       0x04
+#define UART_REG_UNK10	       0x10
+#define UART_REG_UNK20	       0x20
+#define UART_REG_STATUS	       0x28
+#define UART_REG_UNK30	       0x30
+#define UART_REG_UNK40	       0x40
+#define UART_REG_UNK50	       0x50
+#define UART_REG_STATUS_CLEAR  0x54
+#define UART_REG_UNK60	       0x60
+#define UART_REG_UNK64	       0x64
+#define UART_REG_RX_FIFO_LEVEL 0x68
+#define UART_REG_TX_FIFO       0x70
+#define UART_REG_RX_FIFO       0x78
+
+#define UART_STATUS_TX_READY BIT(8)
+#define UART_STATUS_READY    BIT(9)
+
+#define UART_RX_FIFO_LEVEL_MASK 0x3F
+
+#define UART_STATUS_CLEAR_ALL 0x77F
+
+static inline uint32_t uart_reg_read(volatile uint32_t *regs, uint32_t reg)
+{
+	return regs[reg / 4];
+}
+
+static inline void uart_reg_write(volatile uint32_t *regs, uint32_t reg,
+				  uint32_t val)
+{
+	regs[reg / 4] = val;
+}
+
 struct uart_baudrate {
 	uint32_t baudrate;
 	uint32_t clkgen;
@@ -56,19 +88,19 @@ int uart_init(int bus, uint32_t baudrate)
 	if (!value)
 		return -1;
 
-	uart_regs[1] = 0; // disable device
+	uart_reg_write(uart_regs, UART_REG_ENABLE, 0);
 
-	*uartclkgen_regs = value; // Baudrate = 115200
+	*uartclkgen_regs = value;
 
-	uart_regs[8] = 3;
-	uart_regs[4] = 1;
-	uart_regs[0xC] = 0;
-	uart_regs[0x18] = 0x303;
-	uart_regs[0x10] = 0;
-	uart_regs[0x14] = 0;
-	uart_regs[0x19] = 0x10001;
+	uart_reg_write(uart_regs, UART_REG_UNK20, 3);
+	uart_reg_write(uart_regs, UART_REG_UNK10, 1);
+	uart_reg_write(uart_regs, UART_REG_UNK30, 0);
+	uart_reg_write(uart_regs, UART_REG_UNK60, 0x303);
+	uart_reg_write(uart_regs, UART_REG_UNK40, 0);
+	uart_reg_write(uart_regs, UART_REG_UNK50, 0);
+	uart_reg_write(uart_regs, UART_REG_UNK64, 0x10001);
 
-	uart_regs[1] = 1; // enable device
+	uart_reg_write(uart_regs, UART_REG_ENABLE, 1);
 
 	uart_wait_ready(bus);
 
@@ -79,7 +111,7 @@ void uart_wait_ready(int bus)
 {
 	volatile uint32_t *uart_regs = UART_REGS(bus);
 
-	while (!(uart_regs[0xA] & 0x200))
+	while (!(uart_reg_read(uart_regs, UART_REG_STATUS) & UART_STATUS_READY))
 		dmb();
 }
 
@@ -87,15 +119,17 @@ void uart_write(int bus, uint32_t data)
 {
 	volatile uint32_t *uart_regs = UART_REGS(bus);
 
-	while (!(uart_regs[0xA] & 0x100))
+	while (!(uart_reg_read(uart_regs, UART_REG_STATUS) &
+		 UART_STATUS_TX_READY))
 		dmb();
 
-	uart_regs[0x1C] = data;
+	uart_reg_write(uart_regs, UART_REG_TX_FIFO, data);
 }
 
 uint32_t uart_read_fifo_data_available(int bus)
 {
-	return ((uint32_t *)UART_REGS(bus))[0x1A] & 0x3F;
+	return ((uint32_t *)UART_REGS(bus))[UART_REG_RX_FIFO_LEVEL / 4] &
+	       UART_RX_FIFO_LEVEL_MASK;
 }
 
 uint32_t uart_read(int bus)
@@ -104,11 +138,12 @@ uint32_t uart_read(int bus)
 
 	volatile uint32_t *uart_regs = UART_REGS(bus);
 
-	while (!(uart_regs[0x1A] & 0x3F))
+	while (!(uart_reg_read(uart_regs, UART_REG_RX_FIFO_LEVEL) &
+		 UART_RX_FIFO_LEVEL_MASK))
 		dmb();
 
-	result = uart_regs[0x1E];
-	uart_regs[0x15] = 0x77F;
+	result = uart_reg_read(uart_regs, UART_REG_RX_FIFO);
+	uart_reg_write(uart_regs, UART_REG_STATUS_CLEAR, UART_STATUS_CLEAR_ALL);
 
 	return result;
 }
