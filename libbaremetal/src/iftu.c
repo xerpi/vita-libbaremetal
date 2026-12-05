@@ -193,6 +193,29 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 	dmb();
 }
 
+/* Bytes per pixel of the single plane formats, 0 for the planar ones */
+static uint32_t iftu_bytes_per_pixel(enum iftu_fb_pixelformat pixelformat)
+{
+	switch (pixelformat) {
+	case IFTU_FB_PIXELFORMAT_BGR565:
+	case IFTU_FB_PIXELFORMAT_RGB565:
+	case IFTU_FB_PIXELFORMAT_BGRA5551:
+	case IFTU_FB_PIXELFORMAT_RGBA5551:
+		return 2;
+	case IFTU_FB_PIXELFORMAT_BGRX8888:
+	case IFTU_FB_PIXELFORMAT_RGBX8888:
+	case IFTU_FB_PIXELFORMAT_BGRA1010102:
+	case IFTU_FB_PIXELFORMAT_RGBA1010102:
+	case IFTU_FB_PIXELFORMAT_RGBX8888_MULT:
+	case IFTU_FB_PIXELFORMAT_BGRX8888_MULT:
+	case IFTU_FB_PIXELFORMAT_RGBA1010102_MULT:
+	case IFTU_FB_PIXELFORMAT_BGRA1010102_MULT:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
 void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 				  enum iftu_plane_config config,
 				  const struct iftu_plane_fb_config *fb,
@@ -201,15 +224,30 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 {
 	uintptr_t regs = IFTU_PLANE_CONFIG_REGS(bus, plane, config);
 
-	/* TODO: Properly use pitch instead of width */
+	/*
+	 * The source size is aligned to 16 pixels by 8 rows, the crop
+	 * registers drop the alignment padding again. The row padding skips
+	 * the rest of each row up to the pitch.
+	 */
+	uint32_t width = ALIGN(fb->width, 16);
+	uint32_t height = ALIGN(fb->height, 8);
+	uint32_t pitch = fb->pitch > width ? fb->pitch : width;
+	uint32_t row_pad =
+		(pitch - width) * iftu_bytes_per_pixel(fb->pixelformat);
 
 	write32(fb->paddr, regs + IFTU_PLANE_CONFIG_FB_PADDR);
 	write32(0, regs + IFTU_PLANE_CONFIG_UNK24);
 	write32(0, regs + IFTU_PLANE_CONFIG_UNK28);
 	write32(fb->pixelformat, regs + IFTU_PLANE_CONFIG_SRC_PIXELFMT);
-	write32(fb->width, regs + IFTU_PLANE_CONFIG_SRC_WIDTH);
-	write32(fb->height, regs + IFTU_PLANE_CONFIG_SRC_HEIGHT);
+	write32(width, regs + IFTU_PLANE_CONFIG_SRC_WIDTH);
+	write32(height, regs + IFTU_PLANE_CONFIG_SRC_HEIGHT);
+	/* Writing 0 also enables the plane */
 	write32(0, regs + IFTU_PLANE_CONFIG_CONTROL);
+	write32(row_pad, regs + IFTU_PLANE_CONFIG_SRC_ROW_PAD);
+	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CROP_TOP);
+	write32(height - fb->height, regs + IFTU_PLANE_CONFIG_SRC_CROP_BOTTOM);
+	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CROP_LEFT);
+	write32(width - fb->width, regs + IFTU_PLANE_CONFIG_SRC_CROP_RIGHT);
 	write32(IFTU_FB_PIXELFORMAT_BGRX8888_MULT,
 		regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
 	write32(dst_w, regs + IFTU_PLANE_CONFIG_DST_WIDTH);

@@ -5,6 +5,7 @@
 
 #define BIT(x)	      (1 << (x))
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
+#define ALIGN(x, a)   (((x) + (a) - 1) & ~((a) - 1))
 
 #define dmb() __asm__ volatile("dmb\n\t" ::: "memory")
 #define dsb() __asm__ volatile("dsb\n\t" ::: "memory")

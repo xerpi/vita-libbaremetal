@@ -38,6 +38,7 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 	fb_cfg.pixelformat = IFTU_FB_PIXELFORMAT_BGRX8888;
 	fb_cfg.width = dispcfg->width;
 	fb_cfg.height = dispcfg->height;
+	fb_cfg.pitch = dispcfg->pitch;
 
 	iftu_plane_config_set_config(bus, plane, config, &fb_cfg, 0, 0,
 				     dispcfg->width, dispcfg->height);

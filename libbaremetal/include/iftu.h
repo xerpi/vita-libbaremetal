@@ -47,6 +47,8 @@ struct iftu_plane_fb_config {
 	enum iftu_fb_pixelformat pixelformat;
 	uint32_t width;
 	uint32_t height;
+	/* In pixels, at least the width aligned to 16 */
+	uint32_t pitch;
 };
 
 /* Field names as in the vitasdk SceIftuCscParams */
