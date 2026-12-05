@@ -342,10 +342,12 @@ static void lcd_bl_reset(void)
 	lcd_i2c_bl_write_cmdlist(cmdlist);
 }
 
+/* Command list variants lcd_display_on() sends */
+static constexpr bool lcd_colormode = false;
+static constexpr bool lcd_unk = false;
+
 static void lcd_display_on(uint16_t supplier_elective_data)
 {
-	static const int colormode = 0;
-	static const int unk = 0;
 	struct lcd_spi_cmd *cmdlist_on, *cmdlist_colormode, *cmdlist_unk;
 
 	if (supplier_elective_data < 0x25) {
@@ -357,12 +359,12 @@ static void lcd_display_on(uint16_t supplier_elective_data)
 			cmdlist_on = (struct lcd_spi_cmd *)lcd_cmd_disp_on_3;
 	}
 
-	if (colormode)
+	if (lcd_colormode)
 		cmdlist_colormode = (struct lcd_spi_cmd *)lcd_cmd_colormode_1;
 	else
 		cmdlist_colormode = (struct lcd_spi_cmd *)lcd_cmd_colormode_0;
 
-	if (unk)
+	if (lcd_unk)
 		cmdlist_unk = (struct lcd_spi_cmd *)lcd_cmd_unk_1;
 	else
 		cmdlist_unk = (struct lcd_spi_cmd *)lcd_cmd_unk_0;
