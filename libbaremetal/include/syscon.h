@@ -24,6 +24,11 @@
 #define SYSCON_CMD_CTRL_DEVICE_RESET	     0x88F
 #define SYSCON_CMD_MSIF_SET_POWER	     0x89B
 
+#define SYSCON_HARDWARE_FLAGS_SIZE 16
+
+#define SYSCON_SCRATCHPAD_SIZE	       256
+#define SYSCON_SCRATCHPAD_MAX_TRANSFER 24
+
 #define SYSCON_RESET_TYPE_POWEROFF   0
 #define SYSCON_RESET_TYPE_SUSPEND    1
 #define SYSCON_RESET_TYPE_COLD_RESET 2
@@ -32,13 +37,14 @@
 int syscon_init(void);
 int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	       void *reply, size_t reply_size);
-int syscon_scratchpad_read(uint16_t offset, void *buffer, int size);
-int syscon_scratchpad_write(uint16_t offset, const void *buffer, int size);
-int syscon_get_baryon_version(void);
-int syscon_get_hardware_info(void);
+int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size);
+int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size);
+uint32_t syscon_get_baryon_version(void);
+uint32_t syscon_get_hardware_info(void);
+const uint8_t *syscon_get_hardware_flags(void);
 void syscon_reset_device(int type, int mode);
-void syscon_set_hdmi_cdc_hpd(int enable);
-void syscon_msif_set_power(int enable);
-void syscon_ctrl_device_reset(uint32_t param_1, uint32_t param_2);
+void syscon_set_hdmi_cdc_hpd(bool enable);
+void syscon_msif_set_power(bool enable);
+void syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 
 #endif

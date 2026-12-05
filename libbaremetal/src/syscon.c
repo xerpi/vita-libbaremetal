@@ -7,7 +7,7 @@
 
 static uint32_t g_baryon_version;
 static uint32_t g_hardware_info;
-static uint8_t g_hardware_flags[16];
+static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 
 /* Packet layout */
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
@@ -108,11 +108,12 @@ int syscon_init(void)
 	return 0;
 }
 
-int syscon_scratchpad_read(uint16_t offset, void *buffer, int size)
+int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size)
 {
 	uint8_t params[3];
 
-	if ((size - 1 >= 0x18) || ((size + offset) >= 0x101))
+	if (size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
+	    offset + size > SYSCON_SCRATCHPAD_SIZE)
 		return -1;
 
 	params[0] = offset & 0xFF;
@@ -125,11 +126,12 @@ int syscon_scratchpad_read(uint16_t offset, void *buffer, int size)
 	return 0;
 }
 
-int syscon_scratchpad_write(uint16_t offset, const void *buffer, int size)
+int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size)
 {
-	uint8_t params[3 + 0x18];
+	uint8_t params[3 + SYSCON_SCRATCHPAD_MAX_TRANSFER];
 
-	if ((size - 1 >= 0x18) || ((size + offset) >= 0x101))
+	if (size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
+	    offset + size > SYSCON_SCRATCHPAD_SIZE)
 		return -1;
 
 	params[0] = offset & 0xFF;
@@ -142,14 +144,19 @@ int syscon_scratchpad_write(uint16_t offset, const void *buffer, int size)
 	return 0;
 }
 
-int syscon_get_baryon_version(void)
+uint32_t syscon_get_baryon_version(void)
 {
 	return g_baryon_version;
 }
 
-int syscon_get_hardware_info(void)
+uint32_t syscon_get_hardware_info(void)
 {
 	return g_hardware_info;
+}
+
+const uint8_t *syscon_get_hardware_flags(void)
+{
+	return g_hardware_flags;
 }
 
 void syscon_reset_device(int type, int mode)
@@ -157,7 +164,7 @@ void syscon_reset_device(int type, int mode)
 	smc(0x11A, type, mode, 0, 0);
 }
 
-void syscon_set_hdmi_cdc_hpd(int enable)
+void syscon_set_hdmi_cdc_hpd(bool enable)
 {
 	uint8_t param = enable;
 
@@ -165,7 +172,7 @@ void syscon_set_hdmi_cdc_hpd(int enable)
 		   0);
 }
 
-void syscon_msif_set_power(int enable)
+void syscon_msif_set_power(bool enable)
 {
 	uint8_t param = enable;
 
@@ -173,9 +180,9 @@ void syscon_msif_set_power(int enable)
 		   0);
 }
 
-void syscon_ctrl_device_reset(uint32_t param_1, uint32_t param_2)
+void syscon_ctrl_device_reset(uint8_t device, uint8_t state)
 {
-	uint8_t params[2] = { param_2, param_1 };
+	uint8_t params[2] = { state, device };
 
 	syscon_cmd(SYSCON_CMD_CTRL_DEVICE_RESET, params, sizeof(params),
 		   nullptr, 0);

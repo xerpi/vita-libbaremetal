@@ -33,6 +33,6 @@ struct ctrl_data {
 };
 
 void ctrl_read(struct ctrl_data *data);
-void ctrl_set_analog_sampling(int enable);
+void ctrl_set_analog_sampling(bool enable);
 
 #endif
