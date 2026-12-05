@@ -16,15 +16,30 @@
 #define ADV7533_REG_PACKET_ENABLE0		0x40
 #define ADV7533_REG_POWER			0x41
 #define ADV7533_REG_STATUS			0x42
+#define ADV7533_REG_DOWN_DITHER			0x49
+#define ADV7533_REG_GC(x)			(0x4B + (x))
 #define ADV7533_REG_AVI_INFOFRAME(x)		(0x55 + (x))
 #define ADV7533_REG_INT(x)			(0x96 + (x))
 #define ADV7533_REG_HDCP_HDMI_CFG		0xAF
 #define ADV7533_REG_CEC_I2C_ADDR		0xE1
 #define ADV7533_REG_POWER2			0xD6
+#define ADV7533_REG_V1P2			0xE4
 
 #define ADV7533_PACKET_ENABLE_GC		BIT(7)
 
 #define ADV7533_POWER_POWER_DOWN		BIT(6)
+
+#define ADV7533_DOWN_DITHER_8BIT		0x00
+
+#define ADV7533_GC_COLOR_DEPTH_MASK		0x0F
+#define ADV7533_GC_COLOR_DEPTH_24BPP		0x04
+
+#define ADV7533_AVI_INFOFRAME1_AR_MASK		0x1F
+#define ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER	0x2A
+
+#define ADV7533_HDMI_CFG_MODE_HDMI		BIT(1)
+
+#define ADV7533_V1P2_ENABLE			0xC0
 
 #define ADV7533_INT1_BKSV			BIT(6)
 
@@ -177,24 +192,27 @@ int hdmi_connect(void)
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_GC);
 
 	/* Down Dither Output Colour Depth - 8 Bit (default) */
-	hdmi_write(HDMI_I2C_ADDR, 0x49, 0x00);
+	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_DOWN_DITHER, ADV7533_DOWN_DITHER_8BIT);
 
 	/*
 	 * HDMI Output Settings
 	 */
-	/* Set HDMI/DVI Mode Select = HDMI Mode Enabled - bit 1*/
-	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG, BIT(1));
+	/* Set HDMI/DVI Mode Select = HDMI Mode Enabled */
+	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG,
+		     ADV7533_HDMI_CFG_MODE_HDMI);
 
 	/* Set Color Depth to 24 Bits/Pixel */
-	hdmi_clr_bit(HDMI_I2C_ADDR, 0x4C, 0x0F);
-	hdmi_set_bit(HDMI_I2C_ADDR, 0x4C, 0x04);
+	hdmi_clr_bit(HDMI_I2C_ADDR, ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_MASK);
+	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_24BPP);
 
 	/* Set Active Format Aspect Ratio = 16:9 (Center) */
-	hdmi_clr_bit(HDMI_I2C_ADDR, ADV7533_REG_AVI_INFOFRAME(1), 0x1F);
-	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_AVI_INFOFRAME(1), 0x2A);
+	hdmi_clr_bit(HDMI_I2C_ADDR, ADV7533_REG_AVI_INFOFRAME(1),
+		     ADV7533_AVI_INFOFRAME1_AR_MASK);
+	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_AVI_INFOFRAME(1),
+		     ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER);
 
-	/* Set V1P2 Enable = +1.2V*/
-	hdmi_set_bit(HDMI_I2C_ADDR, 0xE4, 0xC0);
+	/* Set V1P2 Enable = +1.2V */
+	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_V1P2, ADV7533_V1P2_ENABLE);
 
 	/* Disable test mode */
 	hdmi_clr_bit(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_TEST_MODE,
