@@ -24,19 +24,13 @@ struct touch_raw_data {
 };
 static_assert(sizeof(struct touch_raw_data) == 120);
 
-static uint16_t g_front_vendor_id;
-static uint16_t g_front_fw_version;
-static uint16_t g_front_unk1;
-static uint8_t g_front_unk2;
-static uint8_t g_front_unk3;
-static uint16_t g_back_vendor_id;
-static uint16_t g_back_fw_version;
-static uint16_t g_back_unk1;
-static uint8_t g_back_unk2;
-static uint8_t g_back_unk3;
-static uint8_t g_front_vendor_id_non_dependant;
-static uint8_t g_back_vendor_id_dependant;
-static int g_syscon_hw_version_dependant;
+struct touch_port_state {
+	struct touch_panel_info info;
+	uint8_t report_cfg; /* ORed into the max report count */
+};
+
+static struct touch_port_state g_front;
+static struct touch_port_state g_back;
 
 /* SYSCON_CMD_TOUCH_GET_DEVICE_INFO reply, big endian */
 struct touch_device_info {
@@ -66,19 +60,16 @@ static void touch_read_panel_info_1(void)
 	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
 		   sizeof(info));
 
-	g_front_vendor_id = bswap16(info.front_vendor_id);
-	g_front_fw_version = bswap16(info.front_fw_version);
-	g_back_vendor_id = bswap16(info.back_vendor_id);
-	g_back_fw_version = bswap16(info.back_fw_version);
+	g_front.info.vendor_id = bswap16(info.front_vendor_id);
+	g_front.info.fw_version = bswap16(info.front_fw_version);
+	g_back.info.vendor_id = bswap16(info.back_vendor_id);
+	g_back.info.fw_version = bswap16(info.back_fw_version);
 
 	if (syscon_get_baryon_version() > 0x90002) {
 		syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_UNK, nullptr, 0, &unk,
 			   sizeof(unk));
-		g_front_unk1 = bswap16(unk);
-
 		syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_UNK, nullptr, 0, &unk,
 			   sizeof(unk));
-		g_back_unk1 = bswap16(unk);
 	}
 }
 
@@ -89,46 +80,37 @@ static void touch_read_panel_info_2(void)
 	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0, info,
 		   sizeof(info));
 
-	g_front_vendor_id = bswap16(info[0].vendor_id);
-	g_front_fw_version = bswap16(info[0].fw_version);
-	g_front_unk1 = bswap16(info[0].unk1);
-	g_front_unk2 = info[0].unk2;
-	g_front_unk3 = info[0].unk3;
-	g_back_vendor_id = bswap16(info[1].vendor_id);
-	g_back_fw_version = bswap16(info[1].fw_version);
-	g_back_unk1 = bswap16(info[1].unk1);
-	g_back_unk2 = info[1].unk2;
-	g_back_unk3 = info[1].unk3;
+	g_front.info.vendor_id = bswap16(info[0].vendor_id);
+	g_front.info.fw_version = bswap16(info[0].fw_version);
+	g_back.info.vendor_id = bswap16(info[1].vendor_id);
+	g_back.info.fw_version = bswap16(info[1].fw_version);
 }
 
 void touch_init(void)
 {
 	uint32_t baryon_version = syscon_get_baryon_version();
 
-	//syscon_ctrl_device_reset(0xC, 0);
-	//delay(1s)
 	syscon_ctrl_device_reset(0xC, 1);
 
-	if (baryon_version < 0x1000600) {
+	if (baryon_version < 0x1000600)
 		touch_read_panel_info_1();
-	} else {
-		touch_read_panel_info_2();
-	}
-
-	g_front_vendor_id_non_dependant = 0xe0;
-	if (g_back_vendor_id == 0x800a)
-		g_back_vendor_id_dependant = 0xd0;
 	else
-		g_back_vendor_id_dependant = 0xb0;
+		touch_read_panel_info_2();
+
+	g_front.report_cfg = 0xe0;
+	if (g_back.info.vendor_id == 0x800a)
+		g_back.report_cfg = 0xd0;
+	else
+		g_back.report_cfg = 0xb0;
 
 	if (baryon_version > 0x90002)
 		touch_set_sampling_cycle(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0,
 					 0);
+}
 
-	if (syscon_get_hardware_info() & 0x10000)
-		g_syscon_hw_version_dependant = 0;
-	else
-		g_syscon_hw_version_dependant = 1;
+void touch_get_panel_info(int port, struct touch_panel_info *info)
+{
+	*info = port == TOUCH_PORT_BACK ? g_back.info : g_front.info;
 }
 
 void touch_configure(int port_mask, uint8_t max_report_front,
@@ -139,21 +121,9 @@ void touch_configure(int port_mask, uint8_t max_report_front,
 
 	port_mask &= 3;
 
-	if (port_mask == 0) {
-		front_cfg = 0;
-		back_cfg = 0;
-	} else {
-		if ((port_mask == 2) || (port_mask == 3)) {
-			front_cfg = 0;
-			back_cfg = g_back_vendor_id_dependant;
-		} else if (port_mask == 1) {
-			front_cfg = g_front_vendor_id_non_dependant;
-			back_cfg = 0;
-		} else {
-			front_cfg = 0;
-			back_cfg = 0;
-		}
-	}
+	/* With both ports on only the back one gets its report config */
+	front_cfg = port_mask == TOUCH_PORT_FRONT ? g_front.report_cfg : 0;
+	back_cfg = (port_mask & TOUCH_PORT_BACK) ? g_back.report_cfg : 0;
 
 	if (max_report_front > TOUCH_MAX_REPORT_FRONT)
 		max_report_front = TOUCH_MAX_REPORT_FRONT;

@@ -23,7 +23,14 @@ struct touch_data {
 	struct touch_report back[TOUCH_MAX_REPORT_BACK];
 };
 
+struct touch_panel_info {
+	uint16_t vendor_id;
+	uint16_t fw_version;
+};
+
 void touch_init(void);
+/* port is TOUCH_PORT_FRONT or TOUCH_PORT_BACK */
+void touch_get_panel_info(int port, struct touch_panel_info *info);
 void touch_configure(int port_mask, uint8_t max_report_front,
 		     uint8_t max_report_back);
 void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
