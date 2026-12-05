@@ -26,6 +26,7 @@ enum iftu_fb_pixelformat : uint32_t {
 	IFTU_FB_PIXELFORMAT_RGB565 = 0x02,
 	IFTU_FB_PIXELFORMAT_BGRA5551 = 0x04,
 	IFTU_FB_PIXELFORMAT_RGBA5551 = 0x08,
+	/* R in bits 0 to 7, G in 8 to 15 and B in 16 to 23 */
 	IFTU_FB_PIXELFORMAT_BGRX8888 = 0x10,
 	IFTU_FB_PIXELFORMAT_RGBX8888 = 0x20,
 	IFTU_FB_PIXELFORMAT_BGRA1010102 = 0x40,
@@ -39,9 +40,6 @@ enum iftu_fb_pixelformat : uint32_t {
 		0x10000, /* 2 planes: Y, Cb and Cr interleaved */
 	IFTU_FB_PIXELFORMAT_YUV420 = 0x20000,  /* 3 planes: Y, Cb, Cr */
 	IFTU_FB_PIXELFORMAT_YUV422 = 0x200000, /* 3 planes: Y, Cb, Cr */
-
-	/* R in bits 0 to 7, G in 8 to 15 and B in 16 to 23 */
-	IFTU_FB_PIXELFORMAT_A8B8G8R8 = IFTU_FB_PIXELFORMAT_BGRX8888,
 };
 
 struct iftu_plane_fb_config {

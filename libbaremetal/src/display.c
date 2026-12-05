@@ -35,7 +35,7 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
 	fb_cfg.paddr = dispcfg->addr;
-	fb_cfg.pixelformat = IFTU_FB_PIXELFORMAT_A8B8G8R8;
+	fb_cfg.pixelformat = IFTU_FB_PIXELFORMAT_BGRX8888;
 	fb_cfg.width = dispcfg->width;
 	fb_cfg.height = dispcfg->height;
 
