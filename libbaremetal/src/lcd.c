@@ -18,8 +18,8 @@ struct lcd_i2c_bl_cmd {
 
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_i2c_bl_cmd *cmd)
 {
-	i2c_transfer_write(LCD_BACKLIGHT_I2C_BUS, LCD_BACKLIGHT_I2C_ADDR,
-			   (void *)cmd, 2);
+	i2c_transfer_write(LCD_BACKLIGHT_I2C_BUS, LCD_BACKLIGHT_I2C_ADDR, cmd,
+			   sizeof(*cmd));
 }
 
 static void lcd_i2c_bl_write_cmdlist(const struct lcd_i2c_bl_cmd *cmdlist)

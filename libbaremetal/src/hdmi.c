@@ -79,7 +79,7 @@ static uint8_t hdmi_read(uint8_t addr, uint8_t reg)
 	uint8_t write_buffer = reg;
 
 	i2c_transfer_write_read(HDMI_I2C_BUS, addr, &write_buffer,
-				sizeof(write_buffer), addr, &read_buffer,
+				sizeof(write_buffer), &read_buffer,
 				sizeof(read_buffer));
 
 	return read_buffer;

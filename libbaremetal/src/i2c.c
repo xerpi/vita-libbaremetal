@@ -75,19 +75,19 @@ static void i2c_command(volatile uint32_t *i2c_regs, uint32_t cmd)
 }
 
 static void i2c_push(volatile uint32_t *i2c_regs, const uint8_t *buffer,
-		     int size)
+		     size_t size)
 {
-	for (int i = 0; i < size; i++)
+	for (size_t i = 0; i < size; i++)
 		i2c_reg_write(i2c_regs, I2C_REG_TX_FIFO, buffer[i]);
 }
 
-static void i2c_pull(volatile uint32_t *i2c_regs, uint8_t *buffer, int size)
+static void i2c_pull(volatile uint32_t *i2c_regs, uint8_t *buffer, size_t size)
 {
-	for (int i = 0; i < size; i++)
+	for (size_t i = 0; i < size; i++)
 		buffer[i] = i2c_reg_read(i2c_regs, I2C_REG_RX_FIFO);
 }
 
-void i2c_transfer_write(int bus, uint8_t addr, const uint8_t *buffer, int size)
+void i2c_transfer_write(int bus, uint8_t addr, const void *buffer, size_t size)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
@@ -97,7 +97,7 @@ void i2c_transfer_write(int bus, uint8_t addr, const uint8_t *buffer, int size)
 	i2c_command(i2c_regs, I2C_CMD_STOP);
 }
 
-void i2c_transfer_read(int bus, uint8_t addr, uint8_t *buffer, int size)
+void i2c_transfer_read(int bus, uint8_t addr, void *buffer, size_t size)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
@@ -107,14 +107,13 @@ void i2c_transfer_read(int bus, uint8_t addr, uint8_t *buffer, int size)
 	i2c_command(i2c_regs, I2C_CMD_STOP);
 }
 
-void i2c_transfer_write_read(int bus, uint8_t write_addr,
-			     const uint8_t *write_buffer, int write_size,
-			     uint8_t read_addr, uint8_t *read_buffer,
-			     int read_size)
+void i2c_transfer_write_read(int bus, uint8_t addr, const void *write_buffer,
+			     size_t write_size, void *read_buffer,
+			     size_t read_size)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
-	i2c_start(i2c_regs, write_addr);
+	i2c_start(i2c_regs, addr);
 	i2c_push(i2c_regs, write_buffer, write_size);
 	i2c_command(i2c_regs, I2C_CMD_COUNT(write_size) | I2C_CMD_WRITE);
 	i2c_command(i2c_regs, I2C_CMD_RESTART);
