@@ -3,10 +3,6 @@
 
 #include <stdint.h>
 
-/* Command list entries that are not commands */
-#define OLED_CMD_DELAY 0x0D /* Wait size - 1 more steps */
-#define OLED_CMD_END   0xFF
-
 extern const uint8_t oled_init_cmdlist1[];
 extern const uint8_t oled_init_cmdlist2[];
 extern const uint8_t oled_init_cmdlist3[];

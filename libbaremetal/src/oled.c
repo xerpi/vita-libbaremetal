@@ -3,7 +3,6 @@
 #include "pervasive.h"
 #include "spi.h"
 #include "gpio.h"
-#include "utils.h"
 
 #define OLED_SPI_BUS 2
 

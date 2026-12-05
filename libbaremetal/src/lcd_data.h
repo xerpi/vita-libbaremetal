@@ -3,10 +3,6 @@
 
 #include <stdint.h>
 
-/* Command list entries that are not commands */
-#define LCD_CMD_DELAY 0x0D /* Wait size - 1 more steps */
-#define LCD_CMD_END   0xFF
-
 /* Ends a backlight register list */
 #define LCD_BL_END 0xFF
 

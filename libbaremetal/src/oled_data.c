@@ -1,4 +1,5 @@
 #include "oled_data.h"
+#include "spi.h"
 #include "mipi_dcs.h"
 
 /* clang-format off */
@@ -12,14 +13,14 @@ const uint8_t oled_init_cmdlist1[] = {
 	0xF6, 1, 2,
 	0xC6, 0xA, 0xB, 0, 0, 0x3C, 0, 0x22, 0, 0, 0, 0,
 	0xF7, 1, 0x20,
-	OLED_CMD_END
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_init_cmdlist2[] = {
 	0xB2, 4, 0xB, 0xB, 0xB, 0xB,
 	0xB1, 3, 7, 0, 0x16,
 	0xF8, 0x13, 0x7F, 0x7A, 0x89, 0x67, 0x26, 0x38, 0, 0, 9, 0x67, 0x70, 0x88, 0x7A, 0x76, 5, 9, 0x23, 0x23, 0x23,
-	OLED_CMD_END
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_init_cmdlist3[] = {
@@ -27,34 +28,34 @@ const uint8_t oled_init_cmdlist3[] = {
 	0xB2, 4, 6, 6, 6, 6,
 	0xB1, 3, 7, 0, 0x10,
 	0xF8, 0x13, 0x7F, 0x7A, 0x89, 0x67, 0x26, 0x38, 0, 0, 9, 0x67, 0x70, 0x88, 0x7A, 0x76, 5, 9, 0x23, 0x23, 0x23,
-	OLED_CMD_END
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_disp_on_cmdlist[] = {
-	OLED_CMD_DELAY, 4,
+	SPI_DBI_CMD_DELAY, 4,
 	MIPI_DCS_EXIT_SLEEP_MODE, 0,
-	OLED_CMD_DELAY, 0x0D,
+	SPI_DBI_CMD_DELAY, 0x0D,
 	MIPI_DCS_SET_DISPLAY_ON, 0,
-	OLED_CMD_DELAY, 1,
-	OLED_CMD_END
+	SPI_DBI_CMD_DELAY, 1,
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_disp_off_cmdlist[] = {
 	MIPI_DCS_SET_DISPLAY_OFF, 0,
-	OLED_CMD_DELAY, 1,
+	SPI_DBI_CMD_DELAY, 1,
 	MIPI_DCS_ENTER_SLEEP_MODE, 0,
-	OLED_CMD_DELAY, 6,
-	OLED_CMD_END
+	SPI_DBI_CMD_DELAY, 6,
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_color_space_mode_0_cmdlist[] = {
 	0xB3, 1, 0,
-	OLED_CMD_END
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_color_space_mode_1_cmdlist[] = {
 	0xB3, 1, 1,
-	OLED_CMD_END
+	SPI_DBI_CMD_END
 };
 
 const uint8_t oled_brightness_cmdlist[] = {
@@ -62,6 +63,6 @@ const uint8_t oled_brightness_cmdlist[] = {
 	0xF9, 1, 0,
 	MIPI_DCS_SET_GAMMA_CURVE, 1, 0,
 	0xB2, 1, 0x15,
-	OLED_CMD_END
+	SPI_DBI_CMD_END
 };
 /* clang-format on */

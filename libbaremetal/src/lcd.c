@@ -1,4 +1,3 @@
-#include <stddef.h>
 #include "lcd.h"
 #include "lcd_data.h"
 #include "mipi_dcs.h"
@@ -7,7 +6,6 @@
 #include "i2c.h"
 #include "gpio.h"
 #include "sysroot.h"
-#include "utils.h"
 
 #define LCD_SPI_BUS	       2
 #define LCD_BACKLIGHT_I2C_BUS  1
