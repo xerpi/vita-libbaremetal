@@ -50,6 +50,7 @@ struct [[gnu::packed]] sysroot_buffer {
 	uint32_t sysroot_magic_value;
 	uint8_t encrypted_session_key[0x20];
 };
+static_assert(sizeof(struct sysroot_buffer) == 0x120);
 
 void sysroot_init(const struct sysroot_buffer *sysroot_buffer);
 uint32_t sysroot_get_hw_info(void);

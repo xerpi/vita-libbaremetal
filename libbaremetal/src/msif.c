@@ -83,6 +83,7 @@ struct [[gnu::packed]] ms_status_registers {
 	uint8_t category;
 	uint8_t class;
 };
+static_assert(sizeof(struct ms_status_registers) == 8);
 
 /* Data the first and second MACs are computed over */
 struct [[gnu::packed]] msif_auth_mac1_data {
@@ -91,17 +92,20 @@ struct [[gnu::packed]] msif_auth_mac1_data {
 	uint8_t challenge[0x8];
 	uint8_t session_id[8];
 };
+static_assert(sizeof(struct msif_auth_mac1_data) == 0x28);
 
 struct [[gnu::packed]] msif_auth_mac2_data {
 	uint8_t session_id[0x8];
 	uint8_t challenge[0x8];
 };
+static_assert(sizeof(struct msif_auth_mac2_data) == 0x10);
 
 struct [[gnu::packed]] msif_auth_tpc_cmd48_req {
 	uint8_t session_id[0x8];
 	uint8_t param;
 	uint8_t reserved[0x17];
 };
+static_assert(sizeof(struct msif_auth_tpc_cmd48_req) == 0x20);
 
 struct [[gnu::packed]] msif_auth_tpc_cmd49_resp {
 	uint8_t key_seed[0x10];
@@ -110,11 +114,13 @@ struct [[gnu::packed]] msif_auth_tpc_cmd49_resp {
 	uint8_t mac[0x08];
 	uint8_t reserved[0x18];
 };
+static_assert(sizeof(struct msif_auth_tpc_cmd49_resp) == 0x40);
 
 struct [[gnu::packed]] msif_auth_tpc_cmd4A_req {
 	uint8_t mac[0x8];
 	uint8_t reserved[0x18];
 };
+static_assert(sizeof(struct msif_auth_tpc_cmd4A_req) == 0x20);
 
 static void auth_get_random_data(uint8_t *buf, int size)
 {
