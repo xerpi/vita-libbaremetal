@@ -24,6 +24,19 @@
 #define GPIO_INT_STATUS_GATE3 0x44
 #define GPIO_INT_STATUS_GATE4 0x48
 
+#define GPIO_INT_GATES 5
+
+/* Interrupts raised and not masked, in any of the gates */
+static uint32_t gpio_pending_intr(volatile uint32_t *gpio_regs)
+{
+	uint32_t pending = 0;
+
+	for (int i = 0; i < GPIO_INT_GATES; i++)
+		pending |= gpio_regs[0x0E + i] & ~gpio_regs[0x07 + i];
+
+	return pending;
+}
+
 void gpio_set_port_mode(int bus, int port, int mode)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
@@ -77,11 +90,7 @@ int gpio_query_intr(int bus, int port)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
-	return (1 << port) & ((gpio_regs[0x0E] & ~gpio_regs[0x07]) |
-			      (gpio_regs[0x0F] & ~gpio_regs[0x08]) |
-			      (gpio_regs[0x10] & ~gpio_regs[0x09]) |
-			      (gpio_regs[0x11] & ~gpio_regs[0x0A]) |
-			      (gpio_regs[0x12] & ~gpio_regs[0x0B]));
+	return (1 << port) & gpio_pending_intr(gpio_regs);
 }
 
 int gpio_acquire_intr(int bus, int port)
@@ -90,17 +99,10 @@ int gpio_acquire_intr(int bus, int port)
 	uint32_t mask = 1 << port;
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
-	ret = mask & ((gpio_regs[0x0E] & ~gpio_regs[0x07]) |
-		      (gpio_regs[0x0F] & ~gpio_regs[0x08]) |
-		      (gpio_regs[0x10] & ~gpio_regs[0x09]) |
-		      (gpio_regs[0x11] & ~gpio_regs[0x0A]) |
-		      (gpio_regs[0x12] & ~gpio_regs[0x0B]));
+	ret = mask & gpio_pending_intr(gpio_regs);
 
-	gpio_regs[0x0E] = mask;
-	gpio_regs[0x0F] = mask;
-	gpio_regs[0x10] = mask;
-	gpio_regs[0x11] = mask;
-	gpio_regs[0x12] = mask;
+	for (int i = 0; i < GPIO_INT_GATES; i++)
+		gpio_regs[0x0E + i] = mask;
 	dsb();
 
 	return ret;
