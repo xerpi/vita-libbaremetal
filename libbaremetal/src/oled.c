@@ -1,4 +1,5 @@
 #include "oled.h"
+#include "mipi_dcs.h"
 #include "pervasive.h"
 #include "spi.h"
 #include "gpio.h"
@@ -45,17 +46,17 @@ static const uint8_t oled_init_cmdlist3[] = {
 
 static const uint8_t oled_disp_on_cmdlist[] = {
 	DELAY, 4,
-	0x11, 0,
+	MIPI_DCS_EXIT_SLEEP_MODE, 0,
 	DELAY, 0x0D,
-	0x29, 0,
+	MIPI_DCS_SET_DISPLAY_ON, 0,
 	DELAY, 1,
 	END, END
 };
 
 static const uint8_t oled_disp_off_cmdlist[] = {
-	0x28, 0,
+	MIPI_DCS_SET_DISPLAY_OFF, 0,
 	DELAY, 1,
-	0x10, 0,
+	MIPI_DCS_ENTER_SLEEP_MODE, 0,
 	DELAY, 6,
 	END, END
 };
@@ -73,7 +74,7 @@ static const uint8_t oled_color_space_mode_1_cmdlist[] = {
 static const uint8_t oled_brightness_cmdlist[] = {
 	0xF9, 0x16, 1, 0x79, 0x78, 0x8D, 0xD9, 0xDF, 0xD5, 0xCB, 0xCF, 0xC5, 0xE5, 0xE0, 0xE4, 0xDC, 0xB8, 0xD4, 0xFA, 0xED, 0xE6, 0x2F, 0, 0x2F,
 	0xF9, 1, 0,
-	0x26, 1, 0,
+	MIPI_DCS_SET_GAMMA_CURVE, 1, 0,
 	0xB2, 1, 0x15,
 	END, END
 };
