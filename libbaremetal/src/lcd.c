@@ -11,18 +11,13 @@
 #define LCD_BACKLIGHT_I2C_BUS  1
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
 
-struct lcd_i2c_bl_cmd {
-	uint8_t reg;
-	uint8_t data;
-};
-
-static inline void lcd_i2c_bl_write_cmd(const struct lcd_i2c_bl_cmd *cmd)
+static inline void lcd_i2c_bl_write_cmd(const struct lcd_bl_cmd *cmd)
 {
 	i2c_transfer_write(LCD_BACKLIGHT_I2C_BUS, LCD_BACKLIGHT_I2C_ADDR, cmd,
 			   sizeof(*cmd));
 }
 
-static void lcd_i2c_bl_write_cmdlist(const struct lcd_i2c_bl_cmd *cmdlist)
+static void lcd_i2c_bl_write_cmdlist(const struct lcd_bl_cmd *cmdlist)
 {
 	while (cmdlist->reg != LCD_BL_END)
 		lcd_i2c_bl_write_cmd(cmdlist++);
@@ -31,7 +26,7 @@ static void lcd_i2c_bl_write_cmdlist(const struct lcd_i2c_bl_cmd *cmdlist)
 static void lcd_bl_set_brightness(uint32_t brightness)
 {
 	uint32_t pwm;
-	struct lcd_i2c_bl_cmd cmd;
+	struct lcd_bl_cmd cmd;
 
 	if (brightness == 0) {
 		spi_dbi_write_cmdlist(LCD_SPI_BUS, lcd_cmd_disp_off);
@@ -61,12 +56,12 @@ static void lcd_bl_set_brightness(uint32_t brightness)
 
 static void lcd_bl_reset(void)
 {
-	struct lcd_i2c_bl_cmd *cmdlist;
+	const struct lcd_bl_cmd *cmdlist;
 	uint32_t hw_info = sysroot_get_hw_info() & 0xffff00;
 	uint32_t hw_rev = hw_info - 0x804000;
 
 	if (sysroot_is_au_codec_ic_conexant()) {
-		cmdlist = (struct lcd_i2c_bl_cmd *)lcd_bl_reset_cmd_3;
+		cmdlist = lcd_bl_reset_cmd_3;
 	} else {
 		if (hw_rev != 0)
 			hw_rev = 1;
@@ -76,13 +71,11 @@ static void lcd_bl_reset(void)
 
 		if (hw_rev == 0) {
 			if (hw_info < 0x901000)
-				cmdlist = (struct lcd_i2c_bl_cmd *)
-					lcd_bl_reset_cmd_2;
+				cmdlist = lcd_bl_reset_cmd_2;
 			else
-				cmdlist = (struct lcd_i2c_bl_cmd *)
-					lcd_bl_reset_cmd_1;
+				cmdlist = lcd_bl_reset_cmd_1;
 		} else {
-			cmdlist = (struct lcd_i2c_bl_cmd *)lcd_bl_reset_cmd_4;
+			cmdlist = lcd_bl_reset_cmd_4;
 		}
 	}
 
