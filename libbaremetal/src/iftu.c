@@ -68,21 +68,28 @@
 	(IFTU_PLANE_REGS(bus, plane) + 0x200 + (cfg) * 0x100)
 
 #define IFTU_PLANE_CONFIG_FB_PADDR	  0x00
-#define IFTU_PLANE_CONFIG_SRC_X		  0x24
-#define IFTU_PLANE_CONFIG_SRC_Y		  0x28
+#define IFTU_PLANE_CONFIG_UNK24		  0x24
+#define IFTU_PLANE_CONFIG_UNK28		  0x28
 #define IFTU_PLANE_CONFIG_SRC_PIXELFMT	  0x40
-#define IFTU_PLANE_CONFIG_SRC_FB_WIDTH	  0x44
-#define IFTU_PLANE_CONFIG_SRC_FB_HEIGHT	  0x48
+#define IFTU_PLANE_CONFIG_SRC_WIDTH	  0x44 /* Aligned to 16 pixels */
+#define IFTU_PLANE_CONFIG_SRC_HEIGHT	  0x48 /* Aligned to 8 rows */
 #define IFTU_PLANE_CONFIG_CONTROL	  0x4C
 #define IFTU_PLANE_CONFIG_CONTROL_DISABLE BIT(0)
+#define IFTU_PLANE_CONFIG_SRC_ROW_PAD	  0x54 /* Bytes after each row */
+#define IFTU_PLANE_CONFIG_SRC_CROP_TOP	  0x60
+#define IFTU_PLANE_CONFIG_SRC_CROP_BOTTOM 0x64
+#define IFTU_PLANE_CONFIG_SRC_CROP_LEFT	  0x68
+#define IFTU_PLANE_CONFIG_SRC_CROP_RIGHT  0x6C
 #define IFTU_PLANE_CONFIG_DST_PIXELFMT	  0xA0
 #define IFTU_PLANE_CONFIG_DST_WIDTH	  0xA4
 #define IFTU_PLANE_CONFIG_DST_HEIGHT	  0xA8
-#define IFTU_PLANE_CONFIG_SRC_W		  0xC0	  /* Inverse horizontal scale */
-#define IFTU_PLANE_CONFIG_SRC_H		  0xC4	  /* Inverse vertical scale */
-#define IFTU_PLANE_CONFIG_SCALE_1_0	  0x10000 /* 1.0 in 16.16 fixed point */
+#define IFTU_PLANE_CONFIG_SCALE_X_INV	  0xC0 /* 16.16 fixed point */
+#define IFTU_PLANE_CONFIG_SCALE_Y_INV	  0xC4 /* 16.16 fixed point */
+#define IFTU_PLANE_CONFIG_SCALE_1_0	  0x10000
 #define IFTU_PLANE_CONFIG_DST_X		  0xC8
 #define IFTU_PLANE_CONFIG_DST_Y		  0xCC
+#define IFTU_PLANE_CONFIG_SRC_X		  0xD0
+#define IFTU_PLANE_CONFIG_SRC_Y		  0xD4
 
 void iftu_bus_enable(enum iftu_bus bus)
 {
@@ -197,18 +204,20 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 	/* TODO: Properly use pitch instead of width */
 
 	write32(fb->paddr, regs + IFTU_PLANE_CONFIG_FB_PADDR);
-	write32(0, regs + IFTU_PLANE_CONFIG_SRC_X);
-	write32(0, regs + IFTU_PLANE_CONFIG_SRC_Y);
+	write32(0, regs + IFTU_PLANE_CONFIG_UNK24);
+	write32(0, regs + IFTU_PLANE_CONFIG_UNK28);
 	write32(fb->pixelformat, regs + IFTU_PLANE_CONFIG_SRC_PIXELFMT);
-	write32(fb->width, regs + IFTU_PLANE_CONFIG_SRC_FB_WIDTH);
-	write32(fb->height, regs + IFTU_PLANE_CONFIG_SRC_FB_HEIGHT);
+	write32(fb->width, regs + IFTU_PLANE_CONFIG_SRC_WIDTH);
+	write32(fb->height, regs + IFTU_PLANE_CONFIG_SRC_HEIGHT);
 	write32(0, regs + IFTU_PLANE_CONFIG_CONTROL);
 	write32(IFTU_FB_PIXELFORMAT_BGRX8888_MULT,
 		regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
 	write32(dst_w, regs + IFTU_PLANE_CONFIG_DST_WIDTH);
 	write32(dst_h, regs + IFTU_PLANE_CONFIG_DST_HEIGHT);
-	write32(IFTU_PLANE_CONFIG_SCALE_1_0, regs + IFTU_PLANE_CONFIG_SRC_W);
-	write32(IFTU_PLANE_CONFIG_SCALE_1_0, regs + IFTU_PLANE_CONFIG_SRC_H);
+	write32(IFTU_PLANE_CONFIG_SCALE_1_0,
+		regs + IFTU_PLANE_CONFIG_SCALE_X_INV);
+	write32(IFTU_PLANE_CONFIG_SCALE_1_0,
+		regs + IFTU_PLANE_CONFIG_SCALE_Y_INV);
 	write32(dst_x, regs + IFTU_PLANE_CONFIG_DST_X);
 	write32(dst_y, regs + IFTU_PLANE_CONFIG_DST_Y);
 
