@@ -180,7 +180,7 @@ struct dsi_phy_timing {
 	uint32_t hstxvregcnt;
 };
 
-enum dsi_mode_flags {
+enum dsi_mode_flags : uint32_t {
 	DSI_MODE_HFP_BLANKING	= BIT(0), /* Send the front porch as a blanking packet */
 	DSI_MODE_HSW_BLANKING	= BIT(1), /* Send the sync width as a blanking packet */
 	DSI_MODE_HBP_BLANKING	= BIT(2), /* Send the back porch as a blanking packet */
@@ -188,7 +188,7 @@ enum dsi_mode_flags {
 };
 
 struct dsi_mode {
-	uint32_t flags; /* enum dsi_mode_flags */
+	enum dsi_mode_flags flags;
 	uint32_t pixelclock_24bpp;
 	const struct dsi_phy_timing *phy_24bpp;
 	uint32_t pixelclock_30bpp;

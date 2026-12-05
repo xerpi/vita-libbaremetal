@@ -21,7 +21,7 @@ enum iftu_plane_config {
 };
 
 /* Pixel format names as in the vitasdk SceIftuPixelformat */
-enum iftu_fb_pixelformat {
+enum iftu_fb_pixelformat : uint32_t {
 	IFTU_FB_PIXELFORMAT_BGR565		= 0x01,
 	IFTU_FB_PIXELFORMAT_RGB565		= 0x02,
 	IFTU_FB_PIXELFORMAT_BGRA5551		= 0x04,
