@@ -7,7 +7,7 @@ PREFIX	= arm-vita-eabi
 CC	= $(PREFIX)-gcc
 AS	= $(PREFIX)-as
 OBJCOPY	= $(PREFIX)-objcopy
-CFLAGS	= -I$(INCDIR) -mcpu=cortex-a9 -mthumb-interwork -mno-unaligned-access \
+CFLAGS	= -std=c23 -I$(INCDIR) -mcpu=cortex-a9 -mthumb-interwork -mno-unaligned-access \
 	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding
 LDFLAGS	= -T linker.ld -nostartfiles -nostdlib -lgcc -lm -lbaremetal
 ASFLAGS	=

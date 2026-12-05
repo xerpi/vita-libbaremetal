@@ -11,7 +11,7 @@ VITASDK_PREFIX  ?= $(VITASDK)/arm-vita-eabi
 PREFIX	= arm-vita-eabi
 CC	= $(PREFIX)-gcc
 AR	= $(PREFIX)-ar
-CFLAGS	= -I$(INCDIR) -I$(MBEDTLS)/include -mcpu=cortex-a9 -mthumb-interwork \
+CFLAGS	= -std=c23 -I$(INCDIR) -I$(MBEDTLS)/include -mcpu=cortex-a9 -mthumb-interwork \
 	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding
 ASFLAGS	=
 DEPS	= $(OBJS:.o=.d)
