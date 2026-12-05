@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include "lcd.h"
+#include "lcd_data.h"
 #include "mipi_dcs.h"
 #include "pervasive.h"
 #include "spi.h"
@@ -12,18 +13,11 @@
 #define LCD_BACKLIGHT_I2C_BUS  1
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
 
-/* Command list entries that are not commands */
-#define LCD_CMD_DELAY 0x0D /* Wait size - 1 more steps */
-#define LCD_CMD_END   0xFF
-
 /*
  * 9 bit SPI words: the D/CX bit goes out first, followed by the byte MSB
  * first. The controller shifts LSB first, so the byte is bit reversed.
  */
 #define LCD_SPI_DCX_DATA 1
-
-/* Ends a backlight register list */
-#define LCD_BL_END 0xFF
 
 struct lcd_spi_cmd {
 	uint8_t cmd;
@@ -35,133 +29,6 @@ struct lcd_i2c_bl_cmd {
 	uint8_t reg;
 	uint8_t data;
 };
-
-static const uint8_t lcd_bl_reset_cmd_1[] = { 0x01,	  0x01,	     0x03, 0x05,
-					      0x05,	  0xFF,	     0x07, 0x72,
-					      LCD_BL_END, LCD_BL_END };
-
-static const uint8_t lcd_bl_reset_cmd_2[] = { 0x01,	  0x11,	     0x03, 0x01,
-					      0x05,	  0xFF,	     0x07, 0x72,
-					      LCD_BL_END, LCD_BL_END };
-
-static const uint8_t lcd_bl_reset_cmd_3[] = { 0x01,	  0x11,	     0x03, 0x01,
-					      0x04,	  0x00,	     0x05, 0xFF,
-					      0x06,	  0x06,	     0x07, 0x72,
-					      LCD_BL_END, LCD_BL_END };
-
-static const uint8_t lcd_bl_reset_cmd_4[] = { 0x01,	  0x11,	     0x03, 0x05,
-					      0x05,	  0xFF,	     0x07, 0x72,
-					      LCD_BL_END, LCD_BL_END };
-
-static const uint8_t lcd_cmd_disp_on_1[] = { LCD_CMD_DELAY,
-					     0x04,
-					     MIPI_DCS_EXIT_SLEEP_MODE,
-					     0x00,
-					     LCD_CMD_DELAY,
-					     0x0D,
-					     0xB0,
-					     0x01,
-					     0x00,
-					     0xC0,
-					     0x07,
-					     0x03,
-					     0x21,
-					     0x02,
-					     0x23,
-					     0x02,
-					     0x07,
-					     0x07,
-					     0xB0,
-					     0x01,
-					     0x03,
-					     MIPI_DCS_SET_DISPLAY_ON,
-					     0x00,
-					     LCD_CMD_DELAY,
-					     0x01,
-					     LCD_CMD_END };
-
-static const uint8_t lcd_cmd_disp_on_2[] = { LCD_CMD_DELAY,
-					     0x04,
-					     MIPI_DCS_EXIT_SLEEP_MODE,
-					     0x00,
-					     LCD_CMD_DELAY,
-					     0x0D,
-					     0xB0,
-					     0x01,
-					     0x00,
-					     0xC0,
-					     0x07,
-					     0x03,
-					     0x1F,
-					     0x02,
-					     0x23,
-					     0x02,
-					     0x07,
-					     0x07,
-					     0xB0,
-					     0x01,
-					     0x03,
-					     MIPI_DCS_SET_DISPLAY_ON,
-					     0x00,
-					     LCD_CMD_DELAY,
-					     0x01,
-					     LCD_CMD_END };
-
-static const uint8_t lcd_cmd_disp_on_3[] = { LCD_CMD_DELAY,
-					     0x04,
-					     MIPI_DCS_EXIT_SLEEP_MODE,
-					     0x00,
-					     LCD_CMD_DELAY,
-					     0x0D,
-					     0xB0,
-					     0x01,
-					     0x00,
-					     0xBB,
-					     0x03,
-					     0x08,
-					     0xFF,
-					     0x01,
-					     0xB0,
-					     0x01,
-					     0x03,
-					     LCD_CMD_DELAY,
-					     0x04,
-					     MIPI_DCS_SET_DISPLAY_ON,
-					     0x00,
-					     LCD_CMD_DELAY,
-					     0x01,
-					     LCD_CMD_END };
-
-static const uint8_t lcd_cmd_disp_off[] = { MIPI_DCS_SET_DISPLAY_OFF,
-					    0x00,
-					    LCD_CMD_DELAY,
-					    0x08,
-					    MIPI_DCS_ENTER_SLEEP_MODE,
-					    0x00,
-					    LCD_CMD_DELAY,
-					    0x06,
-					    LCD_CMD_END };
-
-static const uint8_t lcd_cmd_colormode_0[] = { 0xB0, 0x01,	 0x04, 0xC9,
-					       0x01, 0x00,	 0xB0, 0x01,
-					       0x03, LCD_CMD_END };
-
-static const uint8_t lcd_cmd_colormode_1[] = { 0xB0, 0x01,	 0x04, 0xC9,
-					       0x01, 0x01,	 0xB0, 0x01,
-					       0x03, LCD_CMD_END };
-
-static const uint8_t lcd_cmd_unk_0[] = { 0xB0, 0x01, 0x00, 0xB8,       0x05,
-					 0x00, 0x1A, 0x18, 0x02,       0x40,
-					 0xB0, 0x01, 0x03, LCD_CMD_END };
-
-static const uint8_t lcd_cmd_unk_1[] = { 0xB0, 0x01, 0x00, 0xB8,       0x05,
-					 0x01, 0x1A, 0x18, 0x02,       0x40,
-					 0xB0, 0x01, 0x03, LCD_CMD_END };
-
-static const uint8_t brightness_lut[] = { 0x1F, 0x25, 0x2B, 0x32, 0x3A, 0x43,
-					  0x4D, 0x58, 0x64, 0x72, 0x81, 0x93,
-					  0xA6, 0xB6, 0xCB, 0xE3, 0xFF, 0x00,
-					  0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
 
 /*
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
@@ -310,7 +177,7 @@ static void lcd_bl_set_brightness(uint32_t brightness)
 	} else if (brightness == 1) {
 		pwm = 0x19;
 	} else { /* brightness >= 2 */
-		pwm = brightness_lut[((brightness - 2) * 16) / 65534];
+		pwm = lcd_brightness_lut[((brightness - 2) * 16) / 65534];
 	}
 
 	if (pwm == 0) {
