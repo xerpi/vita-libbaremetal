@@ -119,8 +119,8 @@ void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane, const struct 
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
-	write32(csc->unk00, regs + IFTU_PLANE_CSC_UNK_104);
-	write32(csc->unk04, regs + IFTU_PLANE_CSC_UNK_108);
+	write32(csc->post_add_0, regs + IFTU_PLANE_CSC_UNK_104);
+	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC_UNK_108);
 	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC_RR_0);
 	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC_RG_0);
 	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC_RB_0);
@@ -138,8 +138,8 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane, const struct 
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
-	write32(csc->unk00, regs + IFTU_PLANE_CSC_UNK_130);
-	write32(csc->unk04, regs + IFTU_PLANE_CSC_UNK_134);
+	write32(csc->post_add_0, regs + IFTU_PLANE_CSC_UNK_130);
+	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC_UNK_134);
 	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC_RR_1);
 	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC_RG_1);
 	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC_RB_1);
@@ -149,10 +149,10 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane, const struct 
 	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC_BR_1);
 	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC_BG_1);
 	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC_BB_1);
-	write32(csc->unk08, regs + IFTU_PLANE_CSC_UNK_15C);
-	write32(csc->unk0C, regs + IFTU_PLANE_CSC_UNK_160);
-	write32(csc->unk10, regs + IFTU_PLANE_CSC_UNK_164);
-	write32(csc->unk14, regs + IFTU_PLANE_CSC_UNK_168);
+	write32(csc->post_clamp_max_0, regs + IFTU_PLANE_CSC_UNK_15C);
+	write32(csc->post_clamp_min_0, regs + IFTU_PLANE_CSC_UNK_160);
+	write32(csc->post_clamp_max_1_2, regs + IFTU_PLANE_CSC_UNK_164);
+	write32(csc->post_clamp_min_1_2, regs + IFTU_PLANE_CSC_UNK_168);
 
 	dmb();
 }

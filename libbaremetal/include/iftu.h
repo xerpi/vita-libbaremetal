@@ -32,14 +32,15 @@ struct iftu_plane_fb_config {
 	uint32_t height;
 };
 
+/* Field names as in the vitasdk SceIftuCscParams */
 struct iftu_csc_params {
-	uint32_t unk00;
-	uint32_t unk04;
-	uint32_t unk08;
-	uint32_t unk0C;
-	uint32_t unk10;
-	uint32_t unk14;
-	uint32_t ctm[3][3]; /* S3.9 fixed point format */
+	uint32_t post_add_0;		/* 10-bit integer, plane 0 */
+	uint32_t post_add_1_2;		/* 10-bit integer, planes 1 and 2 */
+	uint32_t post_clamp_max_0;	/* 10-bit integer, plane 0 */
+	uint32_t post_clamp_min_0;	/* 10-bit integer, plane 0 */
+	uint32_t post_clamp_max_1_2;	/* 10-bit integer, planes 1 and 2 */
+	uint32_t post_clamp_min_1_2;	/* 10-bit integer, planes 1 and 2 */
+	uint32_t ctm[3][3];		/* S3.9 fixed point format */
 };
 
 void iftu_bus_enable(enum iftu_bus bus);
