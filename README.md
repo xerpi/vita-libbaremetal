@@ -13,6 +13,16 @@ Simultaneously, I have also been updating and documenting [wiki.henkaku.xyz](htt
 **Compilation**:
 
 * [vitasdk](https://vitasdk.org/) is needed.
+* Clone with the [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) submodule:
+  ```
+  git clone --recurse-submodules https://github.com/xerpi/vita-libbaremetal.git
+  ```
+  In an existing clone, run `git submodule update --init --depth 1`.
+* Build and install the library, then build the sample:
+  ```
+  make -C libbaremetal install
+  make -C sample
+  ```
 
 **Installation**:
 
