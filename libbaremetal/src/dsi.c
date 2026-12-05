@@ -222,22 +222,22 @@ static const struct dsi_phy_timing dsi_phy_50hz_30bpp = {0x488A, 9, 0x1F09, 5, 0
 #define HBP	DSI_MODE_HBP_BLANKING
 #define NARROW	DSI_MODE_NARROW
 
-/*                                                  flags                   pixelclk24 phy_24bpp            pixelclk30 phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
-static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
-static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
-static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
-static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2653427, &dsi_phy_720p_alt,   0,       nullptr,             1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
-static const struct dsi_mode dsi_mode_480p60     = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 858,   525,   0,   16,  62,  60,  9,  6,  30}; /* 720x480 (VIC 2/3) */
-static const struct dsi_mode dsi_mode_480p60_526 = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 858,   526,   0,   16,  62,  60,  10, 6,  30}; /* 720x480, 526 lines */
-static const struct dsi_mode dsi_mode_576p50     = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 864,   625,   0,   12,  64,  68,  5,  5,  39}; /* 720x576 (VIC 17/18) */
-static const struct dsi_mode dsi_mode_576p50_626 = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 864,   626,   0,   12,  64,  68,  6,  5,  40}; /* 720x575, 626 lines */
-static const struct dsi_mode dsi_mode_1080i60    = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 2200,  1125,  1,   88,  44,  148, 2,  5,  16}; /* 1920x1080i (VIC 5) */
-static const struct dsi_mode dsi_mode_1080i50    = {0,                        2970000, &dsi_phy_50hz_24bpp, 3712500, &dsi_phy_50hz_30bpp, 2640,  1125,  1,   528, 44,  148, 2,  5,  16}; /* 1920x1080i (VIC 20) */
-static const struct dsi_mode dsi_mode_720p60     = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 1650,  750,   0,   110, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 4) */
-static const struct dsi_mode dsi_mode_720p50     = {0,                        2970000, &dsi_phy_50hz_24bpp, 3712500, &dsi_phy_50hz_30bpp, 1980,  750,   0,   440, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 19) */
-static const struct dsi_mode dsi_mode_1080p60    = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 2200,  1125,  0,   88,  44,  148, 4,  5,  36}; /* 1920x1080 (VIC 16) */
-static const struct dsi_mode dsi_mode_1080p50    = {0,                        2970000, &dsi_phy_50hz_24bpp, 3712500, &dsi_phy_50hz_30bpp, 2640,  1125,  0,   528, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 31) */
-static const struct dsi_mode dsi_mode_1080p24    = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 2750,  1125,  0,   638, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 32) */
+/*                                                  flags                   pixelclk24   phy_24bpp            pixelclk30   phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
+static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
+static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
+static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
+static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2'653'427, &dsi_phy_720p_alt,   0,         nullptr,             1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
+static const struct dsi_mode dsi_mode_480p60     = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 858,   525,   0,   16,  62,  60,  9,  6,  30}; /* 720x480 (VIC 2/3) */
+static const struct dsi_mode dsi_mode_480p60_526 = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 858,   526,   0,   16,  62,  60,  10, 6,  30}; /* 720x480, 526 lines */
+static const struct dsi_mode dsi_mode_576p50     = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 864,   625,   0,   12,  64,  68,  5,  5,  39}; /* 720x576 (VIC 17/18) */
+static const struct dsi_mode dsi_mode_576p50_626 = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 864,   626,   0,   12,  64,  68,  6,  5,  40}; /* 720x575, 626 lines */
+static const struct dsi_mode dsi_mode_1080i60    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2200,  1125,  1,   88,  44,  148, 2,  5,  16}; /* 1920x1080i (VIC 5) */
+static const struct dsi_mode dsi_mode_1080i50    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  1,   528, 44,  148, 2,  5,  16}; /* 1920x1080i (VIC 20) */
+static const struct dsi_mode dsi_mode_720p60     = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 1650,  750,   0,   110, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 4) */
+static const struct dsi_mode dsi_mode_720p50     = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 1980,  750,   0,   440, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 19) */
+static const struct dsi_mode dsi_mode_1080p60    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2200,  1125,  0,   88,  44,  148, 4,  5,  36}; /* 1920x1080 (VIC 16) */
+static const struct dsi_mode dsi_mode_1080p50    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  0,   528, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 31) */
+static const struct dsi_mode dsi_mode_1080p24    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2750,  1125,  0,   638, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 32) */
 
 #undef HFP
 #undef HSW
