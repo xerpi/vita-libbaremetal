@@ -150,6 +150,28 @@ static const uint8_t brightness_lut[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
+/*
+ * Append a 9 bit word to the bit buffer and push every complete 16 bit
+ * half word to the TX FIFO.
+ */
+static inline void lcd_spi_push_word(volatile uint32_t *spi_regs,
+				     uint32_t *tmpbuff, uint32_t *tmpbuff_size,
+				     uint32_t word)
+{
+	*tmpbuff |= word << *tmpbuff_size;
+	*tmpbuff_size += 9;
+
+	while (*tmpbuff_size > 15) {
+		while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
+			;
+
+		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, *tmpbuff);
+
+		*tmpbuff >>= 16;
+		*tmpbuff_size -= 16;
+	}
+}
+
 static void lcd_spi_write_cmd(const struct lcd_spi_cmd *cmd)
 {
 	uint32_t i;
@@ -165,50 +187,19 @@ static void lcd_spi_write_cmd(const struct lcd_spi_cmd *cmd)
 	spi_reg_write(spi_regs, SPI_REG_CONTROL, 0x30001);
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
-	tmpbuff |= ((rbit(cmd->cmd) >> 24) << 1) << tmpbuff_size;
-	tmpbuff_size += 9;
-
-	while (tmpbuff_size > 15) {
-		while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
-			;
-
-		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, tmpbuff);
-
-		tmpbuff >>= 16;
-		tmpbuff_size -= 16;
-	}
+	lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
+			  (rbit(cmd->cmd) >> 24) << 1);
 
 	for (i = 0; i < cmd->size; i++) {
 		uint8_t data = rbit(cmd->data[i]) >> 24;
 
-		tmpbuff |= ((data << 1) | 1) << tmpbuff_size;
-		tmpbuff_size += 9;
-
-		while (tmpbuff_size > 15) {
-			while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
-				;
-
-			spi_reg_write(spi_regs, SPI_REG_TX_FIFO, tmpbuff);
-
-			tmpbuff >>= 16;
-			tmpbuff_size -= 16;
-		}
+		lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
+				  (data << 1) | 1);
 	}
 
-	while (tmpbuff_size > 0) {
-		tmpbuff |= ((rbit(0) >> 24) << 1) << tmpbuff_size;
-		tmpbuff_size += 9;
-
-		while (tmpbuff_size > 15) {
-			while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) == SPI_TX_FIFO_FULL)
-				;
-
-			spi_reg_write(spi_regs, SPI_REG_TX_FIFO, tmpbuff);
-
-			tmpbuff >>= 16;
-			tmpbuff_size -= 16;
-		};
-	}
+	while (tmpbuff_size > 0)
+		lcd_spi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
+				  (rbit(0) >> 24) << 1);
 
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
