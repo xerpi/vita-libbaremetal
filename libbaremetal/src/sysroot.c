@@ -71,13 +71,8 @@ bool sysroot_model_is_vita2k(void)
 	const uint32_t hw_info_mask =
 		sysroot->hw_info & SYSROOT_HW_INFO_MODEL_MASK;
 
-	if (sysroot_model_is_dolce())
-		return false;
-
-	if (hw_info_mask == SYSROOT_HW_INFO_MODEL_VITA2K)
-		return true;
-
-	return false;
+	return !sysroot_model_is_dolce() &&
+	       hw_info_mask == SYSROOT_HW_INFO_MODEL_VITA2K;
 }
 
 bool sysroot_model_is_diag(void)
@@ -86,14 +81,9 @@ bool sysroot_model_is_diag(void)
 	const uint16_t device_type = bswap16(sysroot->device_type);
 	const uint16_t type = bswap16(sysroot->type);
 
-	if (device_type != SYSROOT_DIAG_DEVICE_TYPE ||
-	    device_config != SYSROOT_DIAG_DEVICE_CONFIG)
-		return false;
-
-	if (type == SYSROOT_DIAG_TYPE)
-		return true;
-
-	return false;
+	return device_type == SYSROOT_DIAG_DEVICE_TYPE &&
+	       device_config == SYSROOT_DIAG_DEVICE_CONFIG &&
+	       type == SYSROOT_DIAG_TYPE;
 }
 
 bool sysroot_is_au_codec_ic_conexant(void)
