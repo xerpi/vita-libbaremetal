@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+/* The SoC revision is in these bits of pervasive_get_soc_revision() */
+#define PERVASIVE_SOC_REVISION_MASK 0x1FF00
+
 uint32_t pervasive_get_soc_revision(void);
 
 void pervasive_clock_enable_uart(int bus);

@@ -7,6 +7,16 @@
 
 #define udelay(x) delay((x) / 100)
 
+#define SDIF_EMMC_BASE_ADDR	0xE0B00000
+#define SDIF_GC_BASE_ADDR	0xE0C00000
+#define SDIF_WLAN_BT_BASE_ADDR	0xE0C10000
+#define SDIF_MICRO_SD_BASE_ADDR 0xE0C20000
+
+#define SDIF_SMC_EMMC_UNK 0x13C
+
+/* Check pattern echoed back by SD_CMD_SEND_IF_COND */
+#define SDIF_IF_COND_CHECK 0xAA
+
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
@@ -19,13 +29,13 @@ static inline uintptr_t sdif_registers(enum sdif_host host)
 {
 	switch (host) {
 	case SDIF_HOST_EMMC:
-		return 0xE0B00000;
+		return SDIF_EMMC_BASE_ADDR;
 	case SDIF_HOST_GC:
-		return 0xE0C00000;
+		return SDIF_GC_BASE_ADDR;
 	case SDIF_HOST_WLAN_BT:
-		return 0xE0C10000;
+		return SDIF_WLAN_BT_BASE_ADDR;
 	case SDIF_HOST_MICRO_SD:
-		return 0xE0C20000;
+		return SDIF_MICRO_SD_BASE_ADDR;
 	default:
 		return 0;
 	}
@@ -76,9 +86,10 @@ static void sdif_wait_card_stable(enum sdif_host host)
 /* Per SoC revision and model setup before the host is put into reset */
 static void sdif_misc_setup(enum sdif_host host)
 {
-	uint32_t soc = pervasive_get_soc_revision();
+	uint32_t soc =
+		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
 
-	if ((soc & 0x1ff00) == 0) {
+	if (soc == 0) {
 		if (!sysroot_model_is_dolce()) {
 			if (host < SDIF_HOST_WLAN_BT)
 				pervasive_sdif_misc_0x110_0x11C(host, 0x200);
@@ -88,7 +99,7 @@ static void sdif_misc_setup(enum sdif_host host)
 			else
 				pervasive_sdif_misc_0x110_0x11C(0, 0x200);
 		}
-	} else if ((soc & 0x1ff00) == 0x100) {
+	} else if (soc == 0x100) {
 		if ((syscon_get_hardware_info() & 0xff0000) < 0x800000) {
 			if (host == SDIF_HOST_EMMC)
 				pervasive_sdif_misc_0x310(0, 4);
@@ -111,7 +122,7 @@ static void sdif_reset_enter(enum sdif_host host)
 		pervasive_reset_enter_sdif(host);
 	} else {
 		pervasive_reset_enter_sdif(0);
-		smc(0x13C, 3, 0, 0, 0);
+		smc(SDIF_SMC_EMMC_UNK, 3, 0, 0, 0);
 	}
 }
 
@@ -195,7 +206,7 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 
 	if (sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT) {
 		tmp8 = sdhci_readb(host, SDHCI_POWER_CONTROL);
-		tmp8 &= 0xfe;
+		tmp8 &= ~SDHCI_POWER_ON;
 		sdhci_writeb(host, tmp8, SDHCI_POWER_CONTROL);
 
 		tmp8 = sdhci_readb(host, SDHCI_POWER_CONTROL);
@@ -355,16 +366,19 @@ static int sdif_mmc_send_if_cond(enum sdif_host host)
 
 	cmd.cmdidx = SD_CMD_SEND_IF_COND;
 	/* We set the bit if the host supports voltages between 2.7 and 3.6 V */
-	cmd.cmdarg = ((g_sdif_host_status[host].voltages & 0xff8000) != 0)
-			     << 8 |
-		     0xaa;
+	cmd.cmdarg = ((g_sdif_host_status[host].voltages &
+		       (MMC_VDD_27_28 | MMC_VDD_28_29 | MMC_VDD_29_30 |
+			MMC_VDD_30_31 | MMC_VDD_31_32 | MMC_VDD_32_33 |
+			MMC_VDD_33_34 | MMC_VDD_34_35 | MMC_VDD_35_36)) !=
+		      0) << 8 |
+		     SDIF_IF_COND_CHECK;
 	cmd.resp_type = MMC_RSP_R7;
 
 	err = sdif_send_cmd(host, &cmd, nullptr);
 	if (err)
 		return err;
 
-	if ((cmd.response[0] & 0xff) != 0xaa)
+	if ((cmd.response[0] & 0xff) != SDIF_IF_COND_CHECK)
 		return SDIF_ERROR_NOTSUPP;
 	else
 		g_sdif_host_status[host].version = SD_VERSION_2;

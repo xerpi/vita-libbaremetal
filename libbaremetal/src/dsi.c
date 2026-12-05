@@ -198,7 +198,8 @@ static const struct dsi_mode *dsi_get_mode_for_vic(uint32_t vic)
 /* SoC revision 1 and later: bits 8 to 16 of the revision are not all 0 */
 static int dsi_soc_rev1_or_later(void)
 {
-	return (pervasive_get_soc_revision() & 0x1FF00) > 0xFF;
+	return (pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK) >
+	       0xFF;
 }
 
 static void dsi_set_lane_config_rev1(volatile uint32_t *regs, int lane)
