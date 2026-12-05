@@ -14,7 +14,7 @@ void ctrl_read(struct ctrl_data *data)
 	syscon_cmd(SYSCON_CMD_CTRL_READ, nullptr, 0, reply, sizeof(reply));
 
 	data->buttons = (reply[0] | (reply[1] << 8) | (reply[2] << 16) |
-			 (reply[2] << 24)) ^
+			 (reply[3] << 24)) ^
 			0x4037fcf9;
 	data->lx = reply[4];
 	data->ly = reply[5];
