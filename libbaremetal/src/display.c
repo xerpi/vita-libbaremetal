@@ -8,60 +8,59 @@
 
 #define FB_ADDR	0x20000000
 
-static const struct iftu_csc_params csc_identity_matrix_C01724 = {
-	0,     0, 0x3FF,
-	0, 0x3FF,     0,
-	{
+static const struct iftu_csc_params csc_identity = {
+	.post_add_0		= 0,
+	.post_add_1_2		= 0,
+	.post_clamp_max_0	= 0x3FF,
+	.post_clamp_min_0	= 0,
+	.post_clamp_max_1_2	= 0x3FF,
+	.post_clamp_min_1_2	= 0,
+	.ctm = {
 		{0x200,     0,     0},
 		{    0, 0x200,     0},
 		{    0,     0, 0x200}
 	}
 };
 
-static const struct iftu_csc_params csc_identity_matrix_C019AC = {
-	0,     0, 0x3FF,
-	0, 0x3FF,     0,
-	{
-		{0x200,     0,     0},
-		{    0, 0x200,     0},
-		{    0,     0, 0x200}
-	}
-};
-
-static const struct iftu_csc_params YCbCr_to_RGB_HDTV_C0177C = {
-	0x40, 0x202, 0x3FF,
-	   0,     0,     0,
-	{
+/* BT.709 limited range YCbCr to RGB */
+static const struct iftu_csc_params csc_bt709_ycbcr_to_rgb = {
+	.post_add_0		= 0x40,
+	.post_add_1_2		= 0x202,
+	.post_clamp_max_0	= 0x3FF,
+	.post_clamp_min_0	= 0,
+	.post_clamp_max_1_2	= 0,
+	.post_clamp_min_1_2	= 0,
+	.ctm = {
 		{0x254,     0, 0x395},
 		{0x254, 0xF93, 0xEF0},
 		{0x254, 0x439,     0}
 	}
 };
 
-static const struct iftu_csc_params YCbCr_to_RGB_HDTV_C0180C = {
-	0x40, 0x202, 0x3FF,
-	   0,     0,     0,
-	{
-		{0x254,     0, 0x395},
-		{0x254, 0xF93, 0xEF0},
-		{0x254, 0x439,     0}
-	}
-};
-
-static const struct iftu_csc_params YPbPr_to_RGB_HDTV_C017D0 = {
-	0, 0x202, 0x3FF,
-	0,     0,     0,
-	{
+/* BT.709 full range YPbPr to RGB */
+static const struct iftu_csc_params csc_bt709_ypbpr_to_rgb = {
+	.post_add_0		= 0,
+	.post_add_1_2		= 0x202,
+	.post_clamp_max_0	= 0x3FF,
+	.post_clamp_min_0	= 0,
+	.post_clamp_max_1_2	= 0,
+	.post_clamp_min_1_2	= 0,
+	.ctm = {
 		{0x200,     0, 0x326},
 		{0x200, 0xFA1, 0xF11},
 		{0x200, 0x3B6,     0}
 	}
 };
 
-static const struct iftu_csc_params stru_C01970 = {
-	0x40,  0x40, 0x3AC,
-	0x40, 0x3AC,  0x40,
-	{
+/* Full range RGB to limited range RGB (64 to 940) */
+static const struct iftu_csc_params csc_rgb_full_to_limited = {
+	.post_add_0		= 0x40,
+	.post_add_1_2		= 0x40,
+	.post_clamp_max_0	= 0x3AC,
+	.post_clamp_min_0	= 0x40,
+	.post_clamp_max_1_2	= 0x3AC,
+	.post_clamp_min_1_2	= 0x40,
+	.ctm = {
 		{0x1B7,     0,     0},
 		{    0, 0x1B7,     0},
 		{    0,     0, 0x1B7}
@@ -88,8 +87,8 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 	struct iftu_plane_fb_config fb_cfg;
 
 	iftu_plane_set_alpha(bus, plane, 256);
-	iftu_plane_set_csc0(bus, plane, &YCbCr_to_RGB_HDTV_C0180C);
-	iftu_plane_set_csc1(bus, plane, &stru_C01970);
+	iftu_plane_set_csc0(bus, plane, &csc_bt709_ycbcr_to_rgb);
+	iftu_plane_set_csc1(bus, plane, &csc_rgb_full_to_limited);
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
 	fb_cfg.paddr = dispcfg->addr;
