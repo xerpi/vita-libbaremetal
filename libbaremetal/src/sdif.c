@@ -375,7 +375,7 @@ static int sdif_mmc_go_idle(enum sdif_host host)
 	cmd.cmdarg = 0;
 	cmd.resp_type = MMC_RSP_NONE;
 
-	return sdif_send_cmd(host, &cmd, NULL);
+	return sdif_send_cmd(host, &cmd, nullptr);
 }
 
 static int sdif_mmc_send_if_cond(enum sdif_host host)
@@ -388,7 +388,7 @@ static int sdif_mmc_send_if_cond(enum sdif_host host)
 	cmd.cmdarg = ((g_sdif_host_status[host].voltages & 0xff8000) != 0) << 8 | 0xaa;
 	cmd.resp_type = MMC_RSP_R7;
 
-	err = sdif_send_cmd(host, &cmd, NULL);
+	err = sdif_send_cmd(host, &cmd, nullptr);
 	if (err)
 		return err;
 

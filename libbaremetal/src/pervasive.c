@@ -137,7 +137,7 @@ pervasive_get_dsi_timing_info_for_pixelclock(uint32_t pixelclock)
 			return pervasive_dsi_timing_info_lookup[i].timing_info;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 uint32_t pervasive_get_soc_revision(void)

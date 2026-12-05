@@ -404,7 +404,7 @@ int lcd_init(void)
 	gpio_port_set(0, GPIO_PORT_OLED_LCD);
 	gpio_port_set(1, 7);
 
-	lcd_read_ddb(NULL, &supplier_elective_data);
+	lcd_read_ddb(nullptr, &supplier_elective_data);
 
 	lcd_display_on(supplier_elective_data);
 

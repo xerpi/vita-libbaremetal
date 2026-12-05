@@ -223,10 +223,10 @@ static const struct dsi_phy_timing dsi_phy_50hz_30bpp = {0x488A, 9, 0x1F09, 5, 0
 #define NARROW	DSI_MODE_NARROW
 
 /*                                                  flags                   pixelclk24 phy_24bpp            pixelclk30 phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
-static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       NULL,                1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
-static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       NULL,                1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
-static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       NULL,                1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
-static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2653427, &dsi_phy_720p_alt,   0,       NULL,                1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
+static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
+static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
+static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
+static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2653427, &dsi_phy_720p_alt,   0,       nullptr,             1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
 static const struct dsi_mode dsi_mode_480p60     = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 858,   525,   0,   16,  62,  60,  9,  6,  30}; /* 720x480 (VIC 2/3) */
 static const struct dsi_mode dsi_mode_480p60_526 = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 858,   526,   0,   16,  62,  60,  10, 6,  30}; /* 720x480, 526 lines */
 static const struct dsi_mode dsi_mode_576p50     = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 864,   625,   0,   12,  64,  68,  5,  5,  39}; /* 720x576 (VIC 17/18) */
@@ -289,7 +289,7 @@ dsi_get_mode_for_vic(uint32_t vic)
 			return dsi_vic_modes[i].mode;
 	}
 
-	return NULL;
+	return nullptr;
 }
 
 /* SoC revision 1 and later: bits 8 to 16 of the revision are not all 0 */
