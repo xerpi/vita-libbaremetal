@@ -4,8 +4,25 @@
 #include "libc.h"
 #include "utils.h"
 
-#define TOUCH_REPORT_DATA_SIZE	  (0x7a - 2)
-#define TOUCH_REPORT_PORT_ENTRIES 10
+/* SYSCON_CMD_TOUCH_READ reply */
+struct touch_raw_report {
+	uint8_t id; /* TOUCH_RAW_ID_NONE when the slot is empty */
+	uint8_t x_lo;
+	uint8_t x_hi; /* bits 0 to 2 */
+	uint8_t y_lo;
+	uint8_t y_hi; /* bits 0 to 2 */
+	uint8_t force;
+};
+static_assert(sizeof(struct touch_raw_report) == 6);
+
+#define TOUCH_RAW_ID_NONE      BIT(7)
+#define TOUCH_RAW_PORT_REPORTS 10
+
+struct touch_raw_data {
+	struct touch_raw_report front[TOUCH_RAW_PORT_REPORTS];
+	struct touch_raw_report back[TOUCH_RAW_PORT_REPORTS];
+};
+static_assert(sizeof(struct touch_raw_data) == 120);
 
 static uint16_t g_front_vendor_id;
 static uint16_t g_front_fw_version;
@@ -167,63 +184,46 @@ void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
 		   nullptr, 0);
 }
 
+static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
+				    int count, struct touch_report *reports)
+{
+	uint32_t num = 0;
+	int i;
+
+	for (i = 0; i < count; i++) {
+		if (raw[i].id & TOUCH_RAW_ID_NONE)
+			continue;
+
+		reports[num].id = raw[i].id;
+		reports[num].force = raw[i].force;
+		reports[num].x = raw[i].x_lo | ((raw[i].x_hi & 7) << 8);
+		reports[num].y = raw[i].y_lo | ((raw[i].y_hi & 7) << 8);
+		num++;
+	}
+
+	return num;
+}
+
 void touch_read(int port_mask, struct touch_data *data)
 {
-	static uint8_t raw_data[TOUCH_REPORT_DATA_SIZE];
-	int i, offset;
-	uint8_t cmd_lo, id;
+	static struct touch_raw_data raw;
+	uint8_t ports;
 
 	if ((port_mask & 3) == 3)
-		cmd_lo = 0;
+		ports = 0;
 	else
-		cmd_lo = port_mask & 3;
+		ports = port_mask & 3;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_READ + cmd_lo, nullptr, 0, raw_data,
-		   sizeof(raw_data));
+	syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, &raw,
+		   sizeof(raw));
 
 	data->num_front = 0;
-	if (port_mask & TOUCH_PORT_FRONT) {
-		offset = 0;
-		for (i = 0; i < TOUCH_MAX_REPORT_FRONT; i++) {
-			id = raw_data[offset];
-			if (!(id & 0x80)) {
-				struct touch_report *report =
-					&data->front[data->num_front++];
-				report->id = id;
-				report->force = raw_data[offset + 5];
-				report->x =
-					raw_data[offset + 1] |
-					(((uint16_t)raw_data[offset + 2] & 7)
-					 << 8);
-				report->y =
-					raw_data[offset + 3] |
-					(((uint16_t)raw_data[offset + 4] & 7)
-					 << 8);
-			}
-			offset += 6;
-		}
-	}
+	if (port_mask & TOUCH_PORT_FRONT)
+		data->num_front = touch_parse_reports(
+			raw.front, TOUCH_MAX_REPORT_FRONT, data->front);
 
 	data->num_back = 0;
-	if (port_mask & TOUCH_PORT_BACK) {
-		offset = TOUCH_REPORT_PORT_ENTRIES * 6;
-		for (i = 0; i < TOUCH_MAX_REPORT_BACK; i++) {
-			id = raw_data[offset];
-			if (!(id & 0x80)) {
-				struct touch_report *report =
-					&data->back[data->num_back++];
-				report->id = id;
-				report->force = raw_data[offset + 5];
-				report->x =
-					raw_data[offset + 1] |
-					(((uint16_t)raw_data[offset + 2] & 7)
-					 << 8);
-				report->y =
-					raw_data[offset + 3] |
-					(((uint16_t)raw_data[offset + 4] & 7)
-					 << 8);
-			}
-			offset += 6;
-		}
-	}
+	if (port_mask & TOUCH_PORT_BACK)
+		data->num_back = touch_parse_reports(
+			raw.back, TOUCH_MAX_REPORT_BACK, data->back);
 }
