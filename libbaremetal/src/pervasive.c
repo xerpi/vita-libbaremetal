@@ -226,7 +226,7 @@ void pervasive_reset_exit_sdif(int bus)
 
 void pervasive_reset_enter_sdif(int bus)
 {
-	pervasive_gate_set(PERVASIVE_DEV_SDIF(bus), 1);
+	pervasive_reset_set(PERVASIVE_DEV_SDIF(bus), 1);
 }
 
 void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
