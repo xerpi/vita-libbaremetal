@@ -63,6 +63,18 @@ static inline void sdhci_writel(enum sdif_host host, uint32_t val, uint32_t reg)
 	write32(val, sdif_registers(host) + reg);
 }
 
+/* The game card slot gives up after a while, the other hosts wait forever */
+static void sdif_wait_card_stable(enum sdif_host host)
+{
+	uint32_t tries = 102;
+
+	do {
+		if (sdhci_readl(host, SDHCI_PRESENT_STATE) &
+		    SDHCI_CARD_STATE_STABLE)
+			break;
+	} while ((host != SDIF_HOST_GC) || (tries--, tries != 0));
+}
+
 /* Per SoC revision and model setup before the host is put into reset */
 static void sdif_misc_setup(enum sdif_host host)
 {
@@ -107,7 +119,7 @@ static void sdif_reset_enter(enum sdif_host host)
 
 static int sdif_reset(enum sdif_host host, int flags)
 {
-	uint32_t delay, enable;
+	uint32_t enable;
 
 	if (flags & SDIF_RESET_HW) {
 		sdif_misc_setup(host);
@@ -145,12 +157,7 @@ static int sdif_reset(enum sdif_host host, int flags)
 
 		sdhci_writeb(host, 14, SDHCI_TIMEOUT_CONTROL);
 
-		delay = 102;
-		do {
-			if (sdhci_readl(host, SDHCI_PRESENT_STATE) &
-			    SDHCI_CARD_STATE_STABLE)
-				break;
-		} while ((host != SDIF_HOST_GC) || (delay--, delay != 0));
+		sdif_wait_card_stable(host);
 
 		sdhci_writel(host, 0, SDHCI_INT_ENABLE);
 		sdhci_writel(host, 0, SDHCI_SIGNAL_ENABLE);
@@ -186,12 +193,7 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 	uint16_t clockctrl, tmp16;
 	const uint16_t sdclk_freq = 128;
 
-	uint32_t delay = 102;
-	do {
-		if (sdhci_readl(host, SDHCI_PRESENT_STATE) &
-		    SDHCI_CARD_STATE_STABLE)
-			break;
-	} while ((host != SDIF_HOST_GC) || (delay--, delay != 0));
+	sdif_wait_card_stable(host);
 
 	if (sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT) {
 		tmp8 = sdhci_readb(host, SDHCI_POWER_CONTROL);
