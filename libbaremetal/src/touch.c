@@ -125,7 +125,8 @@ void touch_configure(int port_mask, uint8_t max_report_front,
 	params[2] = (port_mask >> 1) & 1;
 	params[3] = back_cfg | max_report_back;
 
-	syscon_cmd(0x381, params, sizeof(params), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_TOUCH_CONFIGURE, params, sizeof(params), nullptr,
+		   0);
 }
 
 void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
@@ -138,7 +139,8 @@ void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
 	params[4] = (port_mask >> 1) & 1;
 	params[5] = cycles_back;
 
-	syscon_cmd(0x387, params, sizeof(params), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_TOUCH_SET_SAMPLING_CYCLE, params, sizeof(params),
+		   nullptr, 0);
 }
 
 void touch_read(int port_mask, struct touch_data *data)
@@ -152,7 +154,8 @@ void touch_read(int port_mask, struct touch_data *data)
 	else
 		cmd_lo = port_mask & 3;
 
-	syscon_cmd(0x300 + cmd_lo, nullptr, 0, raw_data, sizeof(raw_data));
+	syscon_cmd(SYSCON_CMD_TOUCH_READ + cmd_lo, nullptr, 0, raw_data,
+		   sizeof(raw_data));
 
 	data->num_front = 0;
 	if (port_mask & TOUCH_PORT_FRONT) {

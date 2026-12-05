@@ -89,17 +89,21 @@ int syscon_init(void)
 	gpio_set_port_mode(0, GPIO_PORT_SYSCON_IN, GPIO_PORT_MODE_INPUT);
 	gpio_set_intr_mode(0, GPIO_PORT_SYSCON_IN, GPIO_INT_MODE_FALLING_EDGE);
 
-	syscon_cmd(1, nullptr, 0, &g_baryon_version, sizeof(g_baryon_version));
+	syscon_cmd(SYSCON_CMD_GET_BARYON_VERSION, nullptr, 0, &g_baryon_version,
+		   sizeof(g_baryon_version));
 
 	if (g_baryon_version > 0x1000003)
 		config[0] = 0x12;
 	else if (g_baryon_version > 0x70501)
 		config[0] = 2;
 	if (config[0])
-		syscon_cmd(0x80, config, sizeof(config), nullptr, 0);
+		syscon_cmd(SYSCON_CMD_SET_UNK_080, config, sizeof(config),
+			   nullptr, 0);
 
-	syscon_cmd(5, nullptr, 0, &g_hardware_info, sizeof(g_hardware_info));
-	syscon_cmd(6, nullptr, 0, g_hardware_flags, sizeof(g_hardware_flags));
+	syscon_cmd(SYSCON_CMD_GET_HARDWARE_INFO, nullptr, 0, &g_hardware_info,
+		   sizeof(g_hardware_info));
+	syscon_cmd(SYSCON_CMD_GET_HARDWARE_FLAGS, nullptr, 0, g_hardware_flags,
+		   sizeof(g_hardware_flags));
 
 	return 0;
 }
@@ -115,7 +119,8 @@ int syscon_scratchpad_read(uint16_t offset, void *buffer, int size)
 	params[1] = offset >> 8;
 	params[2] = size;
 
-	syscon_cmd(0x90, params, sizeof(params), buffer, size);
+	syscon_cmd(SYSCON_CMD_SCRATCHPAD_READ, params, sizeof(params), buffer,
+		   size);
 
 	return 0;
 }
@@ -132,7 +137,7 @@ int syscon_scratchpad_write(uint16_t offset, const void *buffer, int size)
 	params[2] = size;
 	memcpy(&params[3], buffer, size);
 
-	syscon_cmd(0x91, params, 3 + size, nullptr, 0);
+	syscon_cmd(SYSCON_CMD_SCRATCHPAD_WRITE, params, 3 + size, nullptr, 0);
 
 	return 0;
 }
@@ -156,21 +161,24 @@ void syscon_set_hdmi_cdc_hpd(int enable)
 {
 	uint8_t param = enable;
 
-	syscon_cmd(0x886, &param, sizeof(param), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_SET_HDMI_CDC_HPD, &param, sizeof(param), nullptr,
+		   0);
 }
 
 void syscon_msif_set_power(int enable)
 {
 	uint8_t param = enable;
 
-	syscon_cmd(0x89B, &param, sizeof(param), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_MSIF_SET_POWER, &param, sizeof(param), nullptr,
+		   0);
 }
 
 void syscon_ctrl_device_reset(uint32_t param_1, uint32_t param_2)
 {
 	uint8_t params[2] = { param_2, param_1 };
 
-	syscon_cmd(0x88F, params, sizeof(params), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_CTRL_DEVICE_RESET, params, sizeof(params),
+		   nullptr, 0);
 }
 
 void syscon_get_touchpanel_device_info(
@@ -178,7 +186,8 @@ void syscon_get_touchpanel_device_info(
 {
 	uint8_t data[sizeof(*info)];
 
-	syscon_cmd(0x380, nullptr, 0, data, sizeof(data));
+	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, data,
+		   sizeof(data));
 
 	info->front_vendor_id = (data[0] << 8) | data[1];
 	info->front_fw_version = (data[2] << 8) | data[3];
@@ -191,7 +200,8 @@ void syscon_get_touchpanel_device_info_ext(
 {
 	uint8_t data[sizeof(*info)];
 
-	syscon_cmd(0x390, nullptr, 0, data, sizeof(data));
+	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0, data,
+		   sizeof(data));
 
 	info->front_vendor_id = (data[0] << 8) | data[1];
 	info->front_fw_version = (data[2] << 8) | data[3];
@@ -211,7 +221,8 @@ void syscon_get_touchpanel_unk_info_front(uint16_t *data)
 {
 	uint8_t buff[2];
 
-	syscon_cmd(0x3a7, nullptr, 0, buff, sizeof(buff));
+	syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_UNK, nullptr, 0, buff,
+		   sizeof(buff));
 	*data = buff[0] | (buff[1] << 8);
 }
 
@@ -219,7 +230,8 @@ void syscon_get_touchpanel_unk_info_back(uint16_t *data)
 {
 	uint8_t buff[2];
 
-	syscon_cmd(0x3b7, nullptr, 0, buff, sizeof(buff));
+	syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_UNK, nullptr, 0, buff,
+		   sizeof(buff));
 	*data = buff[0] | (buff[1] << 8);
 }
 
@@ -236,5 +248,6 @@ void syscon_touch_set_sampling_cycle(int cycles_front, int cycles_back)
 		params[5] = cycles_back;
 	}
 
-	syscon_cmd(0x387, params, sizeof(params), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_TOUCH_SET_SAMPLING_CYCLE, params, sizeof(params),
+		   nullptr, 0);
 }

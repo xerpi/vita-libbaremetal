@@ -11,7 +11,7 @@ void ctrl_read(struct ctrl_data *data)
 {
 	uint8_t reply[10];
 
-	syscon_cmd(0x101, nullptr, 0, reply, sizeof(reply));
+	syscon_cmd(SYSCON_CMD_CTRL_READ, nullptr, 0, reply, sizeof(reply));
 
 	data->buttons = (reply[0] | (reply[1] << 8) | (reply[2] << 16) |
 			 (reply[2] << 24)) ^
@@ -35,5 +35,6 @@ void ctrl_set_analog_sampling(int enable)
 		param = 0;
 	}
 
-	syscon_cmd(0x180, &param, sizeof(param), nullptr, 0);
+	syscon_cmd(SYSCON_CMD_CTRL_SET_ANALOG_SAMPLING, &param, sizeof(param),
+		   nullptr, 0);
 }
