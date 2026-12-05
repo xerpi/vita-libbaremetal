@@ -63,19 +63,21 @@
 #define MSPRO_CMD_READ_ATRB	0x24
 #define MSPRO_CMD_STOP		0x25
 
-#define MS_STATUS_WP		0x01
+#define MS_STATUS0_WP		0x01
 
+#define MS_SYS_PAM		0x08
 #define MS_SYS_PAR4		0x00
 #define MS_SYS_PAR8		0x40
 #define MS_SYS_SERIAL		0x80
 
+/* Status and ID registers, named as in Linux include/linux/memstick.h */
 struct ms_status_registers {
-	uint8_t reserved0;
+	uint8_t reserved;
 	uint8_t interrupt;
-	uint8_t status;
-	uint8_t reserved1;
+	uint8_t status0;
+	uint8_t status1;
 	uint8_t type;
-	uint8_t reserved2;
+	uint8_t if_mode;
 	uint8_t category;
 	uint8_t class;
 } __attribute__((packed));
@@ -360,7 +362,7 @@ static void ms_set_bus_mode(uint32_t bus_mode)
 		sys_param = MS_SYS_SERIAL;
 		break;
 	case 3:
-		sys_param = MS_SYS_SERIAL | 8;
+		sys_param = MS_SYS_SERIAL | MS_SYS_PAM;
 		break;
 	case 4:
 		sys_param = MS_SYS_PAR4;
@@ -440,7 +442,7 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *unkC20,
 
 	ms_read_reg(0, &status, sizeof(status));
 
-	if (status.status & MS_STATUS_WP) {
+	if (status.status0 & MS_STATUS0_WP) {
 		*write_protected = 1;
 		*unkC20 = 0;
 	}
@@ -468,9 +470,9 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *unkC20,
 	} else if (status.type == 1) {
 		if (status.category == 0) {
 			if (status.class <= 3) {
-				if (status.reserved2 == 0) {
+				if (status.if_mode == 0) {
 					type = (1 << status.class) | 0x2020;
-				} else if (status.reserved2 == 7) {
+				} else if (status.if_mode == 7) {
 					uint32_t v16 = 0xA820;
 					if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & 0x400))
 						v16 = 0xE820;
@@ -480,12 +482,12 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *unkC20,
 				type = 0;
 			}
 		} else if (status.category == 0x10) {
-			if (status.reserved2)
+			if (status.if_mode)
 				type = 0;
 			else
 				type = 0x2080;
 
-			if (status.reserved2 == 7) {
+			if (status.if_mode == 7) {
 				type = 0xA880;
 				if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & 0x400))
 					type = 0xE880;
