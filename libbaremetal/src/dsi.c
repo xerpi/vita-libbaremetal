@@ -9,95 +9,105 @@
 
 #define DSI_PIXEL_SIZE	24
 
-struct dsi_timing_subsubinfo {
-	uint32_t unk00;
-	uint32_t unk04;
-	uint32_t unk08;
-	uint32_t unk0C;
-	uint32_t unk10;
+/*
+ * The D-PHY timing of a link rate, written to 0x810..0x830. These are the
+ * PPI timing registers of the TC358768 (0x210..0x230).
+ */
+struct dsi_phy_timing {
+	uint32_t lineinitcnt;
+	uint32_t lptxtimecnt;
+	uint32_t tclk_headercnt;
+	uint32_t tclk_trailcnt;
+	uint32_t ths_headercnt;
+	uint32_t twakeup;
+	uint32_t tclk_postcnt;
+	uint32_t ths_trailcnt;
+	uint32_t hstxvregcnt;
 };
 
-struct dsi_timing_subinfo {
-	uint32_t unk00;
-	uint32_t unk04;
-	uint32_t unk08;
-	uint32_t unk0C;
-	struct dsi_timing_subsubinfo subsubinfo;
+enum dsi_mode_flags {
+	DSI_MODE_HFP_BLANKING	= BIT(0), /* Send the front porch as a blanking packet */
+	DSI_MODE_HSW_BLANKING	= BIT(1), /* Send the sync width as a blanking packet */
+	DSI_MODE_HBP_BLANKING	= BIT(2), /* Send the back porch as a blanking packet */
+	DSI_MODE_NARROW		= BIT(3), /* The active width is two pixels narrower */
 };
 
-enum dsi_timing_info_flags {
-	DSI_TIMING_INFO_POL_POS	= 0 << 0,
-	DSI_TIMING_INFO_POL_NEG	= 1 << 0,
-};
-
-struct dsi_timing_info {
-	uint32_t flags; /* enum dsi_timing_info_flags */
+struct dsi_mode {
+	uint32_t flags; /* enum dsi_mode_flags */
 	uint32_t pixelclock_24bpp;
-	const struct dsi_timing_subinfo *subinfo_24bpp;
+	const struct dsi_phy_timing *phy_24bpp;
 	uint32_t pixelclock_30bpp;
-	const struct dsi_timing_subinfo *subinfo_30bpp;
+	const struct dsi_phy_timing *phy_30bpp;
 	uint32_t htotal;
 	uint32_t vtotal;
-	uint32_t mode; // 1 = interlaced, 0 = progressive
-	uint32_t HFP;
-	uint32_t HSW;
-	uint32_t HBP;
-	uint32_t VFP;
-	uint32_t VSW;
-	uint32_t VBP;
+	uint32_t interlaced;
+	uint32_t hfp;
+	uint32_t hsw;
+	uint32_t hbp;
+	uint32_t vfp;
+	uint32_t vsw;
+	uint32_t vbp;
 };
 
-static struct dsi_timing_subinfo stru_A19358;
+/* The OLED timing, copied from the one of the SoC revision by dsi_init() */
+static struct dsi_phy_timing dsi_phy_oled;
 
-/* subinfo_24bpp */
-static const struct dsi_timing_subinfo stru_BD0F08 = {0x2BCF, 6, 0xF05,  1, {0x806, 0x4906, 0x16, 3, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0FA0 = {0x2BCF, 6, 0x1007, 1, {0x808, 0x4906, 0x16, 3, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0C5C = {0x33E0, 7, 0x150A, 2, {0x40B, 0x40CA, 8,    4, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0E04 = {0x1519, 3, 0x703,  3, {3,     0x34BD, 7,    0, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0C00 = {0x39F5, 7, 0x1507, 5, {0x507, 0x4871, 0xB,  0, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0B34 = {0x3A03, 7, 0x1507, 5, {0x507, 0x4884, 0xB,  0, 0x20}};
+static const struct dsi_phy_timing dsi_phy_oled_rev0  = {0x2BCF, 6, 0xF05,  1, 0x806, 0x4906, 0x16, 3, 0x20};
+static const struct dsi_phy_timing dsi_phy_oled_rev1  = {0x2BCF, 6, 0x1007, 1, 0x808, 0x4906, 0x16, 3, 0x20};
+static const struct dsi_phy_timing dsi_phy_720p_alt   = {0x33E0, 7, 0x150A, 2, 0x40B, 0x40CA, 8,    4, 0x20};
+static const struct dsi_phy_timing dsi_phy_480p_24bpp = {0x1519, 3, 0x703,  3, 3,     0x34BD, 7,    0, 0x20};
+static const struct dsi_phy_timing dsi_phy_60hz_24bpp = {0x39F5, 7, 0x1507, 5, 0x507, 0x4871, 0xB,  0, 0x20};
+static const struct dsi_phy_timing dsi_phy_50hz_24bpp = {0x3A03, 7, 0x1507, 5, 0x507, 0x4884, 0xB,  0, 0x20};
+static const struct dsi_phy_timing dsi_phy_480p_30bpp = {0x1A60, 3, 0xB03,  3, 3,     0x41EC, 7,    0, 0x20};
+static const struct dsi_phy_timing dsi_phy_60hz_30bpp = {0x4876, 9, 0x1F09, 5, 0x709, 0x4871, 0xB,  1, 0x20};
+static const struct dsi_phy_timing dsi_phy_50hz_30bpp = {0x488A, 9, 0x1F09, 5, 0x709, 0x4890, 0xB,  1, 0x20};
 
-/* subinfo_30bpp */
-static const struct dsi_timing_subinfo stru_BD0AC4 = {0x1A60, 3, 0xB03,  3, {3,     0x41EC, 7,    0, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0CF0 = {0x4876, 9, 0x1F09, 5, {0x709, 0x4871, 0xB,  1, 0x20}};
-static const struct dsi_timing_subinfo stru_BD0D4C = {0x488A, 9, 0x1F09, 5, {0x709, 0x4890, 0xB,  1, 0x20}};
+#define HFP	DSI_MODE_HFP_BLANKING
+#define HSW	DSI_MODE_HSW_BLANKING
+#define HBP	DSI_MODE_HBP_BLANKING
+#define NARROW	DSI_MODE_NARROW
 
-/*                                               flags pixelclk24 subinfo_24  pixelclk30 subinfo_30  hline vline mode HFP  HSW HBP  VFP VSW VBP */
-static const struct dsi_timing_info stru_BD0D14 = {5,   2243100, &stru_A19358, 0,       0,            1050, 594,  0,  20,  66,  4,   4,  4, 42}; /* 960x544p */
-static const struct dsi_timing_info stru_BD0BC8 = {5,   2243100, &stru_A19358, 0,       0,            1250, 594,  0,  20,  266, 4,   4,  4, 46}; /* 960x540p */
-static const struct dsi_timing_info stru_BD0ED0 = {5,   2243100, &stru_A19358, 0,       0,            1375, 567,  0,  20,  391, 4,   4,  4, 15}; /* 960x544p */
-static const struct dsi_timing_info stru_BD0E60 = {0xF, 2653427, &stru_BD0C5C, 0,       0,            1428, 775,  0,  114, 8,   24,  4,  4, 47}; /* 1280x720p */
-static const struct dsi_timing_info stru_BD0E98 = {1,   1080000, &stru_BD0E04, 1350000, &stru_BD0AC4, 858,  525,  0,  16,  62,  60,  9,  6, 30}; /* 720x480p @ 60Hz (VIC 2/3) */
-static const struct dsi_timing_info stru_BD0E28 = {1,   1080000, &stru_BD0E04, 1350000, &stru_BD0AC4, 858,  526,  0,  16,  62,  60,  10, 6, 30}; /* 720x480p */
-static const struct dsi_timing_info stru_BD0DCC = {1,   1080000, &stru_BD0E04, 1350000, &stru_BD0AC4, 864,  625,  0,  12,  64,  68,  5,  5, 39}; /* 720x576p @ 50Hz (VIC 17/18)*/
-static const struct dsi_timing_info stru_BD0B90 = {1,   1080000, &stru_BD0E04, 1350000, &stru_BD0AC4, 864,  626,  0,  12,  64,  68,  6,  5, 40}; /* 720x575p */
-static const struct dsi_timing_info stru_BD0CB8 = {0,   2967033, &stru_BD0C00, 3708791, &stru_BD0CF0, 2200, 1125, 1,  88,  44,  148, 2,  5, 16}; /* 1920x1080i @ 60Hz (VIC 5) */
-static const struct dsi_timing_info stru_BD0B58 = {0,   2970000, &stru_BD0B34, 3712500, &stru_BD0D4C, 2640, 1125, 1,  528, 44,  148, 2,  5, 16}; /* 1920x1080i @ 50Hz (VIC 20) */
-static const struct dsi_timing_info stru_BD0F68 = {0,   2967033, &stru_BD0C00, 3708791, &stru_BD0CF0, 1650, 750,  0,  110, 40,  220, 5,  5, 20}; /* 1280x720p @ 60Hz (VIC 4) */
-static const struct dsi_timing_info stru_BD0D70 = {0,   2970000, &stru_BD0B34, 3712500, &stru_BD0D4C, 1980, 750,  0,  440, 40,  220, 5,  5, 20}; /* 1280x720p @ 50Hz (VIC 19) */
-static const struct dsi_timing_info stru_BD0C80 = {0,   2967033, &stru_BD0C00, 3708791, &stru_BD0CF0, 2200, 1125, 0,  88,  44,  148, 4,  5, 36}; /* 1920x1080p @ 60Hz (VIC 16) */
-static const struct dsi_timing_info stru_BD0A8C = {0,   2970000, &stru_BD0B34, 3712500, &stru_BD0D4C, 2640, 1125, 0,  528, 44,  148, 4,  5, 36}; /* 1920x1080p @ 50Hz (VIC 31) */
-static const struct dsi_timing_info stru_BD0AE8 = {0,   2967033, &stru_BD0C00, 3708791, &stru_BD0CF0, 2750, 1125, 0,  638, 44,  148, 4,  5, 36}; /* 1920x1080p @ 24Hz (VIC 32) */
+/*                                                  flags                   pixelclk24 phy_24bpp            pixelclk30 phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
+static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       NULL,                1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
+static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       NULL,                1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
+static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2243100, &dsi_phy_oled,       0,       NULL,                1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
+static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2653427, &dsi_phy_720p_alt,   0,       NULL,                1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
+static const struct dsi_mode dsi_mode_480p60     = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 858,   525,   0,   16,  62,  60,  9,  6,  30}; /* 720x480 (VIC 2/3) */
+static const struct dsi_mode dsi_mode_480p60_526 = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 858,   526,   0,   16,  62,  60,  10, 6,  30}; /* 720x480, 526 lines */
+static const struct dsi_mode dsi_mode_576p50     = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 864,   625,   0,   12,  64,  68,  5,  5,  39}; /* 720x576 (VIC 17/18) */
+static const struct dsi_mode dsi_mode_576p50_626 = {HFP,                      1080000, &dsi_phy_480p_24bpp, 1350000, &dsi_phy_480p_30bpp, 864,   626,   0,   12,  64,  68,  6,  5,  40}; /* 720x575, 626 lines */
+static const struct dsi_mode dsi_mode_1080i60    = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 2200,  1125,  1,   88,  44,  148, 2,  5,  16}; /* 1920x1080i (VIC 5) */
+static const struct dsi_mode dsi_mode_1080i50    = {0,                        2970000, &dsi_phy_50hz_24bpp, 3712500, &dsi_phy_50hz_30bpp, 2640,  1125,  1,   528, 44,  148, 2,  5,  16}; /* 1920x1080i (VIC 20) */
+static const struct dsi_mode dsi_mode_720p60     = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 1650,  750,   0,   110, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 4) */
+static const struct dsi_mode dsi_mode_720p50     = {0,                        2970000, &dsi_phy_50hz_24bpp, 3712500, &dsi_phy_50hz_30bpp, 1980,  750,   0,   440, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 19) */
+static const struct dsi_mode dsi_mode_1080p60    = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 2200,  1125,  0,   88,  44,  148, 4,  5,  36}; /* 1920x1080 (VIC 16) */
+static const struct dsi_mode dsi_mode_1080p50    = {0,                        2970000, &dsi_phy_50hz_24bpp, 3712500, &dsi_phy_50hz_30bpp, 2640,  1125,  0,   528, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 31) */
+static const struct dsi_mode dsi_mode_1080p24    = {0,                        2967033, &dsi_phy_60hz_24bpp, 3708791, &dsi_phy_60hz_30bpp, 2750,  1125,  0,   638, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 32) */
+
+#undef HFP
+#undef HSW
+#undef HBP
+#undef NARROW
 
 static struct {
 	uint32_t vic;
-	const struct dsi_timing_info *timing_info;
-} dsi_timing_info_lookup[] = {
-	{0, &stru_BD0D14},
-	{0x80, &stru_BD0BC8},
-	{0x20, &stru_BD0ED0},
-	{0x8900, &stru_BD0E60},
-	{0x8300, &stru_BD0E98},
-	{0x8370, &stru_BD0E28},
-	{0x8480, &stru_BD0DCC},
-	{0x84F0, &stru_BD0B90},
-	{0x8500, &stru_BD0CB8},
-	{0x8580, &stru_BD0B58},
-	{0x8600, &stru_BD0F68},
-	{0x8680, &stru_BD0D70},
-	{0x8710, &stru_BD0C80},
-	{0x8790, &stru_BD0A8C},
-	{0x8730, &stru_BD0AE8},
+	const struct dsi_mode *mode;
+} dsi_vic_modes[] = {
+	{0,      &dsi_mode_oled_60hz},
+	{0x80,   &dsi_mode_oled_50hz},
+	{0x20,   &dsi_mode_oled_48hz},
+	{0x8900, &dsi_mode_720p60_alt},
+	{0x8300, &dsi_mode_480p60},
+	{0x8370, &dsi_mode_480p60_526},
+	{0x8480, &dsi_mode_576p50},
+	{0x84F0, &dsi_mode_576p50_626},
+	{0x8500, &dsi_mode_1080i60},
+	{0x8580, &dsi_mode_1080i50},
+	{0x8600, &dsi_mode_720p60},
+	{0x8680, &dsi_mode_720p50},
+	{0x8710, &dsi_mode_1080p60},
+	{0x8790, &dsi_mode_1080p50},
+	{0x8730, &dsi_mode_1080p24},
 };
 
 static int dsi_lanes_for_bus[] = {
@@ -105,19 +115,23 @@ static int dsi_lanes_for_bus[] = {
 	[DSI_BUS_1] = 3
 };
 
-static int dsi_unk07_for_bus[] = {
+/*
+ * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
+ * Head 1: 1 selects the program with fixed blanking packets.
+ */
+static int dsi_output_for_bus[] = {
 	[DSI_BUS_0] = 0,
 	[DSI_BUS_1] = 2
 };
 
-static const struct dsi_timing_info *
-dsi_get_timing_info_for_vic(uint32_t vic)
+static const struct dsi_mode *
+dsi_get_mode_for_vic(uint32_t vic)
 {
 	int i;
 
-	for (i = 0; i < ARRAY_SIZE(dsi_timing_info_lookup); i++) {
-		if (dsi_timing_info_lookup[i].vic == vic)
-			return dsi_timing_info_lookup[i].timing_info;
+	for (i = 0; i < ARRAY_SIZE(dsi_vic_modes); i++) {
+		if (dsi_vic_modes[i].vic == vic)
+			return dsi_vic_modes[i].mode;
 	}
 
 	return NULL;
@@ -126,28 +140,28 @@ dsi_get_timing_info_for_vic(uint32_t vic)
 void dsi_init(void)
 {
 	if ((pervasive_get_soc_revision() & 0x1FF00) > 0xFF)
-		memcpy(&stru_A19358, &stru_BD0FA0, sizeof(stru_A19358));
+		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev1, sizeof(dsi_phy_oled));
 	else
-		memcpy(&stru_A19358, &stru_BD0F08, sizeof(stru_A19358));
+		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev0, sizeof(dsi_phy_oled));
 }
 
 int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
 {
-	const struct dsi_timing_info *info = dsi_get_timing_info_for_vic(vic);
-	if (!info)
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+	if (!mode)
 		return -1;
 
 	if (width) {
-		*width = info->htotal - (info->HBP + info->HFP) - info->HSW;
-		if (info->flags & (1 << 3))
+		*width = mode->htotal - (mode->hbp + mode->hfp) - mode->hsw;
+		if (mode->flags & DSI_MODE_NARROW)
 			*width -= 2;
 	}
 
 	if (height) {
-		if (info->mode == 1)
-			*height = info->vtotal + 1 - 2 * (info->VFP + info->VSW + info->VBP);
+		if (mode->interlaced == 1)
+			*height = mode->vtotal + 1 - 2 * (mode->vfp + mode->vsw + mode->vbp);
 		else
-			*height = info->vtotal - (info->VBP + info->VSW) - info->VFP;
+			*height = mode->vtotal - (mode->vbp + mode->vsw) - mode->vfp;
 	}
 
 	return 0;
@@ -155,15 +169,15 @@ int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
 
 int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 {
-	const struct dsi_timing_info *info = dsi_get_timing_info_for_vic(vic);
-	if (!info)
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+	if (!mode)
 		return -1;
 
 	if (pixelclock) {
 		if (bpp == 24)
-			*pixelclock = info->pixelclock_24bpp;
+			*pixelclock = mode->pixelclock_24bpp;
 		else
-			*pixelclock = info->pixelclock_30bpp;
+			*pixelclock = mode->pixelclock_30bpp;
 	}
 
 	return 0;
@@ -171,28 +185,28 @@ int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 
 /* Head 0: the panel video program. */
 static uint32_t dsi_build_panel_program(uint32_t *program,
-					const struct dsi_timing_info *info,
+					const struct dsi_mode *mode,
 					int output)
 {
 	uint32_t *p = program;
 	uint32_t blank = output == 0 ? 0x400b4019 : 0x400b7819;
-	uint32_t width = info->htotal - (info->HFP + info->HSW);
+	uint32_t width = mode->htotal - (mode->hfp + mode->hsw);
 
 	*p++ = 0x407ffff;
 	*p++ = 0xa3000082;
 	*p++ = 0x28000004;
 	*p++ = 0x10000001;
 	*p++ = blank;
-	*p++ = ((info->VSW + info->VBP - 2) & 0xffff) | 0x4020000;
+	*p++ = ((mode->vsw + mode->vbp - 2) & 0xffff) | 0x4020000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
 	*p++ = blank;
-	*p++ = ((info->vtotal - 1 - info->VSW - info->VBP - info->VFP) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vtotal - 1 - mode->vsw - mode->vbp - mode->vfp) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
-	*p++ = ((info->HBP * 768 - 0xa00) & 0xffffff) | 0x40000019;
-	*p++ = (((width - info->HBP) * 768) & 0xffffff) | 0x4000003e;
-	*p++ = ((info->VFP - 1) & 0xffff) | 0x4020000;
+	*p++ = ((mode->hbp * 768 - 0xa00) & 0xffffff) | 0x40000019;
+	*p++ = (((width - mode->hbp) * 768) & 0xffffff) | 0x4000003e;
+	*p++ = ((mode->vfp - 1) & 0xffff) | 0x4020000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
 	*p++ = blank;
@@ -203,14 +217,14 @@ static uint32_t dsi_build_panel_program(uint32_t *program,
 
 /* Head 1, output 1: a program with fixed blanking packets. */
 static uint32_t dsi_build_fixed_program(uint32_t *program,
-					const struct dsi_timing_info *info,
+					const struct dsi_mode *mode,
 					int lanes)
 {
 	uint32_t *p = program;
-	uint32_t width = info->htotal - (info->HFP + info->HSW + info->HBP);
+	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
 	uint32_t pixels;
 
-	if (info->flags & (1 << 3))
+	if (mode->flags & DSI_MODE_NARROW)
 		width -= 2;
 
 	pixels = ((width * 768) & 0xffffff) | 0x4000003e;
@@ -221,7 +235,7 @@ static uint32_t dsi_build_fixed_program(uint32_t *program,
 	*p++ = 0x10000001;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
-	*p++ = ((info->VBP + info->VSW - 3) & 0xffff) | 0x4010000;
+	*p++ = ((mode->vbp + mode->vsw - 3) & 0xffff) | 0x4010000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
 	*p++ = 0x28000001;
@@ -229,13 +243,13 @@ static uint32_t dsi_build_fixed_program(uint32_t *program,
 	*p++ = 0x40005619;
 	*p++ = pixels;
 	*p++ = 0x40015019;
-	*p++ = ((info->vtotal - 2 - info->VSW - info->VBP - info->VFP) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vtotal - 2 - mode->vsw - mode->vbp - mode->vfp) & 0xffff) | 0x4030000;
 	*p++ = 0x10000021;
 	*p++ = 0x40005619;
 	*p++ = pixels;
 	*p++ = 0x40015019;
 	*p++ = 0x10000021;
-	*p++ = ((info->VFP - 2) & 0xffff) | 0x4010000;
+	*p++ = ((mode->vfp - 2) & 0xffff) | 0x4010000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
 	*p++ = 0xc000000;
@@ -264,25 +278,25 @@ static uint32_t dsi_pixels(uint32_t width, uint32_t pixel_size, uint32_t vc)
 
 /* Head 1: a progressive HDMI video program. */
 static uint32_t dsi_build_progressive_program(uint32_t *program,
-					      const struct dsi_timing_info *info,
+					      const struct dsi_mode *mode,
 					      int lanes, uint32_t pixel_size)
 {
 	uint32_t *p = program;
-	uint32_t flags = info->flags;
-	uint32_t width = info->htotal - (info->HFP + info->HSW + info->HBP);
-	uint32_t lines = info->vtotal - (info->VFP + info->VSW + info->VBP);
-	uint32_t hfp = dsi_blank(1, (info->HFP * pixel_size >> 3) - 12, 0, 0);
-	uint32_t hsw = dsi_blank(flags & 2, (info->HSW * pixel_size >> 3) - 10, 0x28000002, 0);
-	uint32_t hbp = dsi_blank(flags & 4, (info->HBP * pixel_size >> 3) - 10, 0x28000010, 0);
+	uint32_t flags = mode->flags;
+	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
+	uint32_t lines = mode->vtotal - (mode->vfp + mode->vsw + mode->vbp);
+	uint32_t hfp = dsi_blank(1, (mode->hfp * pixel_size >> 3) - 12, 0, 0);
+	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10, 0x28000002, 0);
+	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10, 0x28000010, 0);
 	uint32_t pixels = dsi_pixels(width, pixel_size, 0);
 
-	*p++ = (flags & 1) ? 0x417ffff : 0x40dffff;
+	*p++ = (flags & DSI_MODE_HFP_BLANKING) ? 0x417ffff : 0x40dffff;
 	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
 	*p++ = 0x28000004;
 	*p++ = 0x10000001;
 	*p++ = hsw;
 	*p++ = 0x10000031;
-	*p++ = ((info->VSW - 2) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vsw - 2) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
 	*p++ = hsw;
@@ -291,13 +305,13 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 	*p++ = 0x10000011;
 	*p++ = hsw;
 	*p++ = 0x10000031;
-	*p++ = ((info->VBP - 2) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vbp - 2) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x10000021;
 	*p++ = hsw;
 	*p++ = 0x10000031;
 
-	if (flags & 1) {
+	if (flags & DSI_MODE_HFP_BLANKING) {
 		*p++ = 0x28000001;
 		*p++ = 0x10000021;
 		*p++ = hsw;
@@ -315,7 +329,7 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 		*p++ = 0x10000021;
 		*p++ = hsw;
 		*p++ = 0x10000031;
-		*p++ = ((info->VFP - 2) & 0xffff) | 0x4030000;
+		*p++ = ((mode->vfp - 2) & 0xffff) | 0x4030000;
 	} else {
 		*p++ = ((lines - 1) & 0xffff) | 0x4050000;
 		*p++ = 0x28000001;
@@ -324,7 +338,7 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 		*p++ = 0x10000031;
 		*p++ = hbp;
 		*p++ = pixels;
-		*p++ = ((info->VFP - 1) & 0xffff) | 0x4030000;
+		*p++ = ((mode->vfp - 1) & 0xffff) | 0x4030000;
 	}
 
 	*p++ = 0x28000001;
@@ -341,15 +355,15 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
  * virtual channel 2, the vertical sync of the second field on channel 3.
  */
 static uint32_t dsi_build_interlaced_program(uint32_t *program,
-					     const struct dsi_timing_info *info,
+					     const struct dsi_mode *mode,
 					     int lanes, uint32_t pixel_size)
 {
 	uint32_t *p = program;
-	uint32_t flags = info->flags;
-	uint32_t width = info->htotal - (info->HFP + info->HSW + info->HBP);
-	uint32_t lines = (info->vtotal + 1 - 2 * (info->VSW + info->VFP + info->VBP)) >> 1;
-	uint32_t hsw = dsi_blank(flags & 2, (info->HSW * pixel_size >> 3) - 10, 0x28000002, 0x80);
-	uint32_t hbp = dsi_blank(flags & 4, (info->HBP * pixel_size >> 3) - 10, 0x28000010, 0x80);
+	uint32_t flags = mode->flags;
+	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
+	uint32_t lines = (mode->vtotal + 1 - 2 * (mode->vsw + mode->vfp + mode->vbp)) >> 1;
+	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10, 0x28000002, 0x80);
+	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10, 0x28000010, 0x80);
 	uint32_t pixels = dsi_pixels(width, pixel_size, 0x80);
 	uint32_t active = ((lines - 1) & 0xffff) | 0x4050000;
 
@@ -361,7 +375,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	*p++ = 0x10000081;
 	*p++ = hsw;
 	*p++ = 0x100000b1;
-	*p++ = ((info->VSW - 2) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vsw - 2) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x100000a1;
 	*p++ = hsw;
@@ -370,7 +384,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	*p++ = 0x10000091;
 	*p++ = hsw;
 	*p++ = 0x100000b1;
-	*p++ = ((info->VBP - 3) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vbp - 3) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x100000a1;
 	*p++ = hsw;
@@ -382,7 +396,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	*p++ = 0x100000b1;
 	*p++ = hbp;
 	*p++ = pixels;
-	*p++ = (info->VFP & 0xffff) | 0x4030000;
+	*p++ = (mode->vfp & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x100000a1;
 	*p++ = hsw;
@@ -391,14 +405,14 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	/* Second field */
 	*p++ = 0x28000004;
 	*p++ = 0x100000c1;
-	*p++ = ((info->VSW - 1) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vsw - 1) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x100000a1;
 	*p++ = hsw;
 	*p++ = 0x100000b1;
 	*p++ = 0x28000008;
 	*p++ = 0x100000d1;
-	*p++ = ((info->VBP - 2) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vbp - 2) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x100000a1;
 	*p++ = hsw;
@@ -410,7 +424,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	*p++ = 0x100000b1;
 	*p++ = hbp;
 	*p++ = pixels;
-	*p++ = ((info->VFP - 1) & 0xffff) | 0x4030000;
+	*p++ = ((mode->vfp - 1) & 0xffff) | 0x4030000;
 	*p++ = 0x28000001;
 	*p++ = 0x100000a1;
 	*p++ = hsw;
@@ -426,11 +440,11 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 
 	uint32_t program[64];
 	uint32_t program_length;
-	const struct dsi_timing_subinfo *subinfo;
-	const struct dsi_timing_info *timing_info = dsi_get_timing_info_for_vic(vic);
+	const struct dsi_phy_timing *phy;
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	volatile uint32_t *dsi_regs = DSI_REGS(bus);
 	int lanes = dsi_lanes_for_bus[bus];
-	int output = dsi_unk07_for_bus[bus];
+	int output = dsi_output_for_bus[bus];
 	uint32_t i;
 
 	pervasive_dsi_misc_unk_enable(bus);
@@ -453,21 +467,21 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		dsi_regs[0x253] = 0x200;
 
 	if (pixel_size == 24)
-		subinfo = timing_info->subinfo_24bpp;
+		phy = mode->phy_24bpp;
 	else
-		subinfo = timing_info->subinfo_30bpp;
+		phy = mode->phy_30bpp;
 
-	if (subinfo) {
-		dsi_regs[0x204] = subinfo->unk00;
-		dsi_regs[0x205] = subinfo->unk04;
-		dsi_regs[0x206] = subinfo->unk08;
-		dsi_regs[0x207] = subinfo->unk0C;
-		dsi_regs[0x208] = subinfo->subsubinfo.unk00;
-		dsi_regs[0x209] = subinfo->subsubinfo.unk04;
-		dsi_regs[0x20A] = subinfo->subsubinfo.unk08;
-		dsi_regs[0x20B] = subinfo->subsubinfo.unk0C;
-		dsi_regs[0x20C] = subinfo->subsubinfo.unk10;
-		dsi_regs[0x20F] = subinfo->unk04 | (subinfo->unk04 << 16);
+	if (phy) {
+		dsi_regs[0x204] = phy->lineinitcnt;
+		dsi_regs[0x205] = phy->lptxtimecnt;
+		dsi_regs[0x206] = phy->tclk_headercnt;
+		dsi_regs[0x207] = phy->tclk_trailcnt;
+		dsi_regs[0x208] = phy->ths_headercnt;
+		dsi_regs[0x209] = phy->twakeup;
+		dsi_regs[0x20A] = phy->tclk_postcnt;
+		dsi_regs[0x20B] = phy->ths_trailcnt;
+		dsi_regs[0x20C] = phy->hstxvregcnt;
+		dsi_regs[0x20F] = phy->lptxtimecnt | (phy->lptxtimecnt << 16);
 	}
 
 	if (bus == DSI_BUS_1) {
@@ -477,12 +491,12 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		dsi_regs[0x145] = 0xFFFFFFFF;
 
 		if (output == 1)
-			program_length = dsi_build_fixed_program(program, timing_info, lanes);
-		else if (timing_info->mode == 0)
-			program_length = dsi_build_progressive_program(program, timing_info,
+			program_length = dsi_build_fixed_program(program, mode, lanes);
+		else if (mode->interlaced == 0)
+			program_length = dsi_build_progressive_program(program, mode,
 								       lanes, pixel_size);
 		else
-			program_length = dsi_build_interlaced_program(program, timing_info,
+			program_length = dsi_build_interlaced_program(program, mode,
 								      lanes, pixel_size);
 	} else {
 		dsi_regs[0x20D] = 7;
@@ -490,7 +504,7 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		dsi_regs[0x201] = 1;
 		dsi_regs[0x145] = 0xFFFFFFFF;
 
-		program_length = dsi_build_panel_program(program, timing_info, output);
+		program_length = dsi_build_panel_program(program, mode, output);
 	}
 
 	for (i = 0; i < program_length; i++)
@@ -520,34 +534,34 @@ void dsi_stop_master(enum dsi_bus bus)
 	pervasive_dsi_misc_unk_disable(bus);
 }
 
-void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t unk)
+void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 {
 	static const uint32_t pixel_size = DSI_PIXEL_SIZE;
 	static const uint32_t intr_mask = 2;
 
 	static const uint32_t lookup[] = {2, 2, 3, 4};
 
-	const struct dsi_timing_info *timing_info = dsi_get_timing_info_for_vic(vic);
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	volatile uint32_t *dsi_regs = DSI_REGS(bus);
 	int lanes = dsi_lanes_for_bus[bus];
 
-	uint32_t flags = timing_info->flags;
-	uint32_t htotal = timing_info->htotal;
-	uint32_t vtotal = timing_info->vtotal;
-	uint32_t HFP = timing_info->HFP;
-	uint32_t HBP = timing_info->HBP;
-	uint32_t HSW = timing_info->HSW;
-	uint32_t VFP = timing_info->VFP;
-	uint32_t VSW = timing_info->VSW;
-	uint32_t VBP = timing_info->VBP;
-	uint32_t mode = timing_info->mode;
+	uint32_t flags = mode->flags;
+	uint32_t htotal = mode->htotal;
+	uint32_t vtotal = mode->vtotal;
+	uint32_t HFP = mode->hfp;
+	uint32_t HBP = mode->hbp;
+	uint32_t HSW = mode->hsw;
+	uint32_t VFP = mode->vfp;
+	uint32_t VSW = mode->vsw;
+	uint32_t VBP = mode->vbp;
+	uint32_t interlaced = mode->interlaced;
 
 	uint32_t hsync_end = HBP + HSW;
 	uint32_t hact = htotal - (HBP + HSW) - HFP;
-	if (flags & (1 << 3))
+	if (flags & DSI_MODE_NARROW)
 		hact -= 2;
 
-	if (mode == 1)
+	if (interlaced == 1)
 		dsi_regs[1] = 3;
 	else
 		dsi_regs[1] = 0;
@@ -570,7 +584,7 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t unk)
 	uint32_t v20;
 	uint32_t v21;
 
-	if (mode == 1) { // Interlaced
+	if (interlaced == 1) {
 		uint32_t v36 = HFP_start * clocks_per_pixel;
 		uint32_t v37 = htotal * clocks_per_pixel >> 2;
 
@@ -587,7 +601,7 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t unk)
 		dsi_regs[0xC] = ((VSW << 16) & 0x1FFF0000) | (htotal_clocks & 0xFFFF);
 		dsi_regs[0xD] = ((v21 << 16) & 0x1FFF0000) | (v37 + 1);
 		dsi_regs[0xE] = (((VSW + v21) << 16) & 0x1FFF0000) | v37;
-	} else { // Progressive
+	} else {
 		v20 = vtotal + 1;
 		v21 = (vtotal + 1) >> 1;
 
@@ -631,7 +645,7 @@ skip:
 	dsi_regs[0xF] = 1;
 	uint32_t vact_start = VBP + VSW;
 	dsi_regs[0x10] = (((v21 + vact_start - 8) << 16) & 0x1FFF0000) | ((vact_start - 8) & 0x1FFF);
-	if (mode == 1) {
+	if (interlaced == 1) {
 		dsi_regs[0x17] = ((v21 << 16) & 0x1FFF0000) | 1;
 		dsi_regs[0x18] = (((VBP + VSW + ((vtotal - 1) >> 1)) << 16) & 0x1FFF0000) | 1;
 		dsi_regs[0x1B] = ((v20 << 0xE) & 0x1FFF0000) | 0x40000001;
@@ -653,18 +667,18 @@ skip:
 		dsi_regs[0x20E] = 0;
 
 	uint32_t v30;
-	if (unk == 1)
+	if (start_mode == 1)
 		v30 = (bus ^ 1) & 1;
 	else
 		v30 = 0;
 
 	dsi_regs[0x142] = 0xFFFFFFFF;
 
-	uint32_t v31 = (unk == 2) ? (bus & 1) : 0;
-	if (v30 || v31 || (unk - 1 > 3))
+	uint32_t v31 = (start_mode == 2) ? (bus & 1) : 0;
+	if (v30 || v31 || (start_mode - 1 > 3))
 		dsi_regs[0] = 1;
 	else
-		dsi_regs[0] = lookup[unk - 1];
+		dsi_regs[0] = lookup[start_mode - 1];
 
 	dmb();
 }
