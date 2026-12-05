@@ -11,7 +11,8 @@ static uint8_t g_hardware_flags[16];
 
 int syscon_init(void)
 {
-	uint8_t baryon_version[SYSCON_RX_HEADER_SIZE + sizeof(g_baryon_version)];
+	uint8_t baryon_version[SYSCON_RX_HEADER_SIZE +
+			       sizeof(g_baryon_version)];
 	uint8_t hw_info[SYSCON_RX_HEADER_SIZE + sizeof(g_hardware_info)];
 	uint8_t hw_flags[SYSCON_RX_HEADER_SIZE + sizeof(g_hardware_flags)];
 
@@ -22,7 +23,8 @@ int syscon_init(void)
 	gpio_set_intr_mode(0, GPIO_PORT_SYSCON_IN, GPIO_INT_MODE_FALLING_EDGE);
 
 	syscon_command_read(1, baryon_version, sizeof(baryon_version));
-	memcpy(&g_baryon_version, &baryon_version[SYSCON_RX_DATA], sizeof(g_baryon_version));
+	memcpy(&g_baryon_version, &baryon_version[SYSCON_RX_DATA],
+	       sizeof(g_baryon_version));
 
 	if (g_baryon_version > 0x1000003)
 		syscon_short_command_write(0x80, 0x12, 2);
@@ -30,10 +32,12 @@ int syscon_init(void)
 		syscon_short_command_write(0x80, 2, 2);
 
 	syscon_command_read(5, hw_info, sizeof(hw_info));
-	memcpy(&g_hardware_info, &hw_info[SYSCON_RX_DATA], sizeof(g_hardware_info));
+	memcpy(&g_hardware_info, &hw_info[SYSCON_RX_DATA],
+	       sizeof(g_hardware_info));
 
 	syscon_command_read(6, hw_flags, sizeof(hw_flags));
-	memcpy(g_hardware_flags, &hw_flags[SYSCON_RX_DATA], sizeof(g_hardware_flags));
+	memcpy(g_hardware_flags, &hw_flags[SYSCON_RX_DATA],
+	       sizeof(g_hardware_flags));
 
 	return 0;
 }
@@ -88,7 +92,8 @@ static void syscon_raw_read(uint8_t *buffer, int max_length)
 	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
 }
 
-void syscon_transfer(const uint8_t *tx, int tx_size, uint8_t *rx, int max_rx_size)
+void syscon_transfer(const uint8_t *tx, int tx_size, uint8_t *rx,
+		     int max_rx_size)
 {
 	uint8_t ret;
 
@@ -202,52 +207,56 @@ void syscon_ctrl_device_reset(uint32_t param_1, uint32_t param_2)
 	syscon_short_command_write(0x88F, param_2 | (param_1 << 8), 2);
 }
 
-void syscon_get_touchpanel_device_info(struct syscon_touchpanel_device_info *info)
+void syscon_get_touchpanel_device_info(
+	struct syscon_touchpanel_device_info *info)
 {
 	uint8_t buffer[SYSCON_RX_HEADER_SIZE + sizeof(*info)];
 	uint8_t *data = &buffer[SYSCON_RX_DATA];
 
 	syscon_command_read(0x380, buffer, sizeof(buffer));
 
-	info->front_vendor_id  = (data[0] << 8) | data[1];
+	info->front_vendor_id = (data[0] << 8) | data[1];
 	info->front_fw_version = (data[2] << 8) | data[3];
-	info->back_vendor_id   = (data[4] << 8) | data[5];
-	info->back_fw_version  = (data[6] << 8) | data[7];
+	info->back_vendor_id = (data[4] << 8) | data[5];
+	info->back_fw_version = (data[6] << 8) | data[7];
 }
 
-void syscon_get_touchpanel_device_info_ext(struct syscon_touchpanel_device_info_ext *info)
+void syscon_get_touchpanel_device_info_ext(
+	struct syscon_touchpanel_device_info_ext *info)
 {
 	uint8_t buffer[SYSCON_RX_HEADER_SIZE + sizeof(*info)];
 	uint8_t *data = &buffer[SYSCON_RX_DATA];
 
 	syscon_command_read(0x390, buffer, sizeof(buffer));
 
-	info->front_vendor_id  = (data[0] << 8) | data[1];
+	info->front_vendor_id = (data[0] << 8) | data[1];
 	info->front_fw_version = (data[2] << 8) | data[3];
-	info->front_unk1       = (data[4] << 8) | data[5];
-	info->front_unk2       = data[6];
-	info->front_unk3       = data[7];
-	info->unused1          = (data[9] << 8) | data[8];
-	info->back_vendor_id   = (data[10] << 8) | data[11];
-	info->back_fw_version  = (data[12] << 8) | data[13];
-	info->back_unk1        = (data[14] << 8) | data[15];
-	info->back_unk2        = data[16];
-	info->back_unk3        = data[17];
-	info->unused2          = (data[19] << 8) | data[18];
+	info->front_unk1 = (data[4] << 8) | data[5];
+	info->front_unk2 = data[6];
+	info->front_unk3 = data[7];
+	info->unused1 = (data[9] << 8) | data[8];
+	info->back_vendor_id = (data[10] << 8) | data[11];
+	info->back_fw_version = (data[12] << 8) | data[13];
+	info->back_unk1 = (data[14] << 8) | data[15];
+	info->back_unk2 = data[16];
+	info->back_unk3 = data[17];
+	info->unused2 = (data[19] << 8) | data[18];
 }
 
 void syscon_get_touchpanel_unk_info_front(uint16_t *data)
 {
 	uint8_t buff[SYSCON_RX_HEADER_SIZE + 2];
 	syscon_command_read(0x3a7, buff, sizeof(buff));
-	*data = buff[SYSCON_RX_DATA] | ((uint16_t)buff[SYSCON_RX_DATA + 1] << 8);
+	*data = buff[SYSCON_RX_DATA] |
+		((uint16_t)buff[SYSCON_RX_DATA + 1] << 8);
 }
 
 void syscon_get_touchpanel_unk_info_back(uint16_t *data)
 {
 	uint8_t buff[SYSCON_RX_HEADER_SIZE + 2];
 	syscon_command_read(0x3b7, buff, sizeof(buff));
-	*data = buff[SYSCON_RX_DATA] | ((uint16_t)buff[SYSCON_RX_DATA + 1] << 8);
+	*data = buff[SYSCON_RX_DATA] |
+		((uint16_t)buff[SYSCON_RX_DATA + 1] << 8);
 }
 
 void syscon_touch_set_sampling_cycle(int cycles_front, int cycles_back)

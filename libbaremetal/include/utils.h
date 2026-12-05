@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 
-#define BIT(x)		(1 << (x))
-#define ARRAY_SIZE(x)	(sizeof(x) / sizeof((x)[0]))
+#define BIT(x)	      (1 << (x))
+#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
 #define dmb() __asm__ volatile("dmb\n\t" ::: "memory")
 #define dsb() __asm__ volatile("dsb\n\t" ::: "memory")
@@ -72,9 +72,8 @@ static inline void be_uint64_t_store(void *addr, uint64_t val)
 #endif
 }
 
-static inline uint32_t smc(uint32_t cmd, uint32_t arg1,
-			   uint32_t arg2, uint32_t arg3,
-			   uint32_t arg4)
+static inline uint32_t smc(uint32_t cmd, uint32_t arg1, uint32_t arg2,
+			   uint32_t arg3, uint32_t arg4)
 {
 	register uint32_t r0 __asm__("r0") = arg1;
 	register uint32_t r1 __asm__("r1") = arg1;
@@ -82,11 +81,9 @@ static inline uint32_t smc(uint32_t cmd, uint32_t arg1,
 	register uint32_t r3 __asm__("r3") = arg1;
 	register uint32_t r12 __asm__("r12") = cmd;
 
-	__asm__ volatile(
-		"smc #0\n\t"
-		: "+r"(r0), "+r"(r1), "+r"(r2), "+r"(r3)
-		: "r"(r12)
-	);
+	__asm__ volatile("smc #0\n\t"
+			 : "+r"(r0), "+r"(r1), "+r"(r2), "+r"(r3)
+			 : "r"(r12));
 
 	return r0;
 }

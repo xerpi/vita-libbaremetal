@@ -4,8 +4,8 @@
 #include "libc.h"
 #include "utils.h"
 
-#define TOUCH_REPORT_DATA_SIZE      (0x7a - 2)
-#define TOUCH_REPORT_PORT_ENTRIES   10
+#define TOUCH_REPORT_DATA_SIZE	  (0x7a - 2)
+#define TOUCH_REPORT_PORT_ENTRIES 10
 
 static uint16_t g_front_vendor_id;
 static uint16_t g_front_fw_version;
@@ -90,7 +90,8 @@ void touch_init(void)
 		g_syscon_hw_version_dependant = 1;
 }
 
-void touch_configure(int port_mask, uint8_t max_report_front, uint8_t max_report_back)
+void touch_configure(int port_mask, uint8_t max_report_front,
+		     uint8_t max_report_back)
 {
 	uint8_t buffer[SYSCON_TX_HEADER_SIZE + 4];
 	uint8_t rx[16];
@@ -131,7 +132,8 @@ void touch_configure(int port_mask, uint8_t max_report_front, uint8_t max_report
 	syscon_transfer(buffer, sizeof(buffer), rx, sizeof(rx));
 }
 
-void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front, uint8_t cycles_back)
+void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
+			      uint8_t cycles_back)
 {
 	uint8_t buffer[SYSCON_TX_HEADER_SIZE + 8];
 	uint8_t rx[16];
@@ -171,11 +173,18 @@ void touch_read(int port_mask, struct touch_data *data)
 		for (i = 0; i < TOUCH_MAX_REPORT_FRONT; i++) {
 			id = raw_data[offset];
 			if (!(id & 0x80)) {
-				struct touch_report *report = &data->front[data->num_front++];
+				struct touch_report *report =
+					&data->front[data->num_front++];
 				report->id = id;
 				report->force = raw_data[offset + 5];
-				report->x = raw_data[offset + 1] | (((uint16_t)raw_data[offset + 2] & 7) << 8);
-				report->y = raw_data[offset + 3] | (((uint16_t)raw_data[offset + 4] & 7) << 8);
+				report->x =
+					raw_data[offset + 1] |
+					(((uint16_t)raw_data[offset + 2] & 7)
+					 << 8);
+				report->y =
+					raw_data[offset + 3] |
+					(((uint16_t)raw_data[offset + 4] & 7)
+					 << 8);
 			}
 			offset += 6;
 		}
@@ -187,11 +196,18 @@ void touch_read(int port_mask, struct touch_data *data)
 		for (i = 0; i < TOUCH_MAX_REPORT_BACK; i++) {
 			id = raw_data[offset];
 			if (!(id & 0x80)) {
-				struct touch_report *report = &data->back[data->num_back++];
+				struct touch_report *report =
+					&data->back[data->num_back++];
 				report->id = id;
 				report->force = raw_data[offset + 5];
-				report->x = raw_data[offset + 1] | (((uint16_t)raw_data[offset + 2] & 7) << 8);
-				report->y = raw_data[offset + 3] | (((uint16_t)raw_data[offset + 4] & 7) << 8);
+				report->x =
+					raw_data[offset + 1] |
+					(((uint16_t)raw_data[offset + 2] & 7)
+					 << 8);
+				report->y =
+					raw_data[offset + 3] |
+					(((uint16_t)raw_data[offset + 4] & 7)
+					 << 8);
 			}
 			offset += 6;
 		}

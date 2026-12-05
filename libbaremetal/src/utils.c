@@ -16,4 +16,3 @@ uint32_t get_cpu_id(void)
 	__asm__ volatile("mrc p15, 0, %0, c0, c0, 5\n\t" : "=r"(mpidr));
 	return mpidr & 0xF;
 }
-

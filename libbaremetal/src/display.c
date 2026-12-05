@@ -6,65 +6,53 @@
 #include "hdmi.h"
 #include "libc.h"
 
-#define FB_ADDR	0x20000000
+#define FB_ADDR 0x20000000
 
 static const struct iftu_csc_params csc_identity = {
-	.post_add_0		= 0,
-	.post_add_1_2		= 0,
-	.post_clamp_max_0	= 0x3FF,
-	.post_clamp_min_0	= 0,
-	.post_clamp_max_1_2	= 0x3FF,
-	.post_clamp_min_1_2	= 0,
-	.ctm = {
-		{0x200,     0,     0},
-		{    0, 0x200,     0},
-		{    0,     0, 0x200}
-	}
+	.post_add_0 = 0,
+	.post_add_1_2 = 0,
+	.post_clamp_max_0 = 0x3FF,
+	.post_clamp_min_0 = 0,
+	.post_clamp_max_1_2 = 0x3FF,
+	.post_clamp_min_1_2 = 0,
+	.ctm = { { 0x200, 0, 0 }, { 0, 0x200, 0 }, { 0, 0, 0x200 } }
 };
 
 /* BT.709 limited range YCbCr to RGB */
 static const struct iftu_csc_params csc_bt709_ycbcr_to_rgb = {
-	.post_add_0		= 0x40,
-	.post_add_1_2		= 0x202,
-	.post_clamp_max_0	= 0x3FF,
-	.post_clamp_min_0	= 0,
-	.post_clamp_max_1_2	= 0,
-	.post_clamp_min_1_2	= 0,
-	.ctm = {
-		{0x254,     0, 0x395},
-		{0x254, 0xF93, 0xEF0},
-		{0x254, 0x439,     0}
-	}
+	.post_add_0 = 0x40,
+	.post_add_1_2 = 0x202,
+	.post_clamp_max_0 = 0x3FF,
+	.post_clamp_min_0 = 0,
+	.post_clamp_max_1_2 = 0,
+	.post_clamp_min_1_2 = 0,
+	.ctm = { { 0x254, 0, 0x395 },
+		 { 0x254, 0xF93, 0xEF0 },
+		 { 0x254, 0x439, 0 } }
 };
 
 /* BT.709 full range YPbPr to RGB */
 static const struct iftu_csc_params csc_bt709_ypbpr_to_rgb = {
-	.post_add_0		= 0,
-	.post_add_1_2		= 0x202,
-	.post_clamp_max_0	= 0x3FF,
-	.post_clamp_min_0	= 0,
-	.post_clamp_max_1_2	= 0,
-	.post_clamp_min_1_2	= 0,
-	.ctm = {
-		{0x200,     0, 0x326},
-		{0x200, 0xFA1, 0xF11},
-		{0x200, 0x3B6,     0}
-	}
+	.post_add_0 = 0,
+	.post_add_1_2 = 0x202,
+	.post_clamp_max_0 = 0x3FF,
+	.post_clamp_min_0 = 0,
+	.post_clamp_max_1_2 = 0,
+	.post_clamp_min_1_2 = 0,
+	.ctm = { { 0x200, 0, 0x326 },
+		 { 0x200, 0xFA1, 0xF11 },
+		 { 0x200, 0x3B6, 0 } }
 };
 
 /* Full range RGB to limited range RGB (64 to 940) */
 static const struct iftu_csc_params csc_rgb_full_to_limited = {
-	.post_add_0		= 0x40,
-	.post_add_1_2		= 0x40,
-	.post_clamp_max_0	= 0x3AC,
-	.post_clamp_min_0	= 0x40,
-	.post_clamp_max_1_2	= 0x3AC,
-	.post_clamp_min_1_2	= 0x40,
-	.ctm = {
-		{0x1B7,     0,     0},
-		{    0, 0x1B7,     0},
-		{    0,     0, 0x1B7}
-	}
+	.post_add_0 = 0x40,
+	.post_add_1_2 = 0x40,
+	.post_clamp_max_0 = 0x3AC,
+	.post_clamp_min_0 = 0x40,
+	.post_clamp_max_1_2 = 0x3AC,
+	.post_clamp_min_1_2 = 0x40,
+	.ctm = { { 0x1B7, 0, 0 }, { 0, 0x1B7, 0 }, { 0, 0, 0x1B7 } }
 };
 
 static struct display_config current_config;
@@ -82,7 +70,8 @@ static inline enum iftu_bus iftu_bus_for_display_type(enum display_type type)
 }
 
 static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
-	enum iftu_plane_config config, const struct display_config *dispcfg)
+				    enum iftu_plane_config config,
+				    const struct display_config *dispcfg)
 {
 	struct iftu_plane_fb_config fb_cfg;
 
@@ -102,10 +91,14 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 
 static void display_iftu_setup(enum iftu_bus bus)
 {
-	display_init_iftu_plane(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_0, &current_config);
-	display_init_iftu_plane(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_1, &current_config);
-	display_init_iftu_plane(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_0, &current_config);
-	display_init_iftu_plane(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1, &current_config);
+	display_init_iftu_plane(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_0,
+				&current_config);
+	display_init_iftu_plane(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_1,
+				&current_config);
+	display_init_iftu_plane(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_0,
+				&current_config);
+	display_init_iftu_plane(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1,
+				&current_config);
 
 	/*
 	 * Enable the first plane and select the first plane config.
@@ -115,8 +108,10 @@ static void display_iftu_setup(enum iftu_bus bus)
 	/*
 	 * Disable the second plane.
 	 */
-	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_0, false);
-	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1, false);
+	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_0,
+				      false);
+	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1,
+				      false);
 
 	iftu_bus_alpha_blending_control(bus, 0);
 

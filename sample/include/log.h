@@ -3,8 +3,8 @@
 
 #include <baremetal/uart.h>
 
-#define LOG(...)	uart_printf(0, __VA_ARGS__)
-#define LOG_HEX(x)	uart_printf(0, "0x%08X\n", x)
+#define LOG(...)   uart_printf(0, __VA_ARGS__)
+#define LOG_HEX(x) uart_printf(0, "0x%08X\n", x)
 
 static inline void LOG_BUFFER(const char *name, const void *buff, int size)
 {

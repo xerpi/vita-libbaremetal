@@ -4,91 +4,95 @@
 #include "libc.h"
 #include "utils.h"
 
-#define DSI_BASE_ADDR			0xE5050000
-#define DSI_REGS(bus)			((volatile uint32_t *)(DSI_BASE_ADDR + (bus) * 0x10000))
+#define DSI_BASE_ADDR 0xE5050000
+#define DSI_REGS(bus) ((volatile uint32_t *)(DSI_BASE_ADDR + (bus) * 0x10000))
 
 /* Timing generator */
-#define DSI_REG_CONTROL			0x000 /* Start mode, 0 stops the output */
-#define DSI_REG_VIDEO_MODE		0x004
-#define DSI_VIDEO_MODE_PROGRESSIVE	0
-#define DSI_VIDEO_MODE_INTERLACED	3
-#define DSI_VIDEO_MODE_PHASE_ADJUST	BIT(8)
-#define DSI_REG_H_TOTAL			0x008
-#define DSI_REG_V_TOTAL			0x00C
-#define DSI_REG_H_START			0x010
-#define DSI_REG_H_ACTIVE		0x014
-#define DSI_REG_H_ACTIVE_ADJUST		0x018
-#define DSI_REG_V_ACTIVE		0x01C
-#define DSI_REG_V_ACTIVE_EVEN		0x020
-#define DSI_REG_H_SYNC			0x024
-#define DSI_REG_H_SYNC_ADJUST		0x028
-#define DSI_REG_V_START			0x02C
-#define DSI_REG_V_SYNC			0x030
-#define DSI_REG_V_SYNC_EVEN		0x034
-#define DSI_REG_V_SYNC_EVEN_END		0x038
-#define DSI_REG_TIMING_ENABLE		0x03C
-#define DSI_REG_LINE_INTERRUPT		0x040
-#define DSI_REG_PENDING			0x048 /* bits[3:0]: video program words still queued */
-#define DSI_PENDING_MASK		0xF
-#define DSI_REG_POSITION		0x04C
-#define DSI_REG_INTERRUPT_STATUS	0x050
-#define DSI_REG_INTERRUPT_ENABLE	0x054
-#define DSI_INTERRUPT_FRAME		BIT(1)
-#define DSI_REG_FIELD_START		0x05C
-#define DSI_REG_ACTIVE_START		0x060
-#define DSI_REG_FIELD_START_EVEN	0x064
-#define DSI_REG_ACTIVE_START_EVEN	0x068
-#define DSI_REG_FIELD_CONTROL		0x06C
-#define DSI_REG_FIELD_CONTROL_EVEN	0x070
-#define DSI_REG_PHASE_ADJUST_0		0x074
-#define DSI_REG_PHASE_ADJUST_1		0x078
+#define DSI_REG_CONTROL		    0x000 /* Start mode, 0 stops the output */
+#define DSI_REG_VIDEO_MODE	    0x004
+#define DSI_VIDEO_MODE_PROGRESSIVE  0
+#define DSI_VIDEO_MODE_INTERLACED   3
+#define DSI_VIDEO_MODE_PHASE_ADJUST BIT(8)
+#define DSI_REG_H_TOTAL		    0x008
+#define DSI_REG_V_TOTAL		    0x00C
+#define DSI_REG_H_START		    0x010
+#define DSI_REG_H_ACTIVE	    0x014
+#define DSI_REG_H_ACTIVE_ADJUST	    0x018
+#define DSI_REG_V_ACTIVE	    0x01C
+#define DSI_REG_V_ACTIVE_EVEN	    0x020
+#define DSI_REG_H_SYNC		    0x024
+#define DSI_REG_H_SYNC_ADJUST	    0x028
+#define DSI_REG_V_START		    0x02C
+#define DSI_REG_V_SYNC		    0x030
+#define DSI_REG_V_SYNC_EVEN	    0x034
+#define DSI_REG_V_SYNC_EVEN_END	    0x038
+#define DSI_REG_TIMING_ENABLE	    0x03C
+#define DSI_REG_LINE_INTERRUPT	    0x040
+#define DSI_REG_PENDING	 0x048 /* bits[3:0]: video program words still queued */
+#define DSI_PENDING_MASK 0xF
+#define DSI_REG_POSITION 0x04C
+#define DSI_REG_INTERRUPT_STATUS   0x050
+#define DSI_REG_INTERRUPT_ENABLE   0x054
+#define DSI_INTERRUPT_FRAME	   BIT(1)
+#define DSI_REG_FIELD_START	   0x05C
+#define DSI_REG_ACTIVE_START	   0x060
+#define DSI_REG_FIELD_START_EVEN   0x064
+#define DSI_REG_ACTIVE_START_EVEN  0x068
+#define DSI_REG_FIELD_CONTROL	   0x06C
+#define DSI_REG_FIELD_CONTROL_EVEN 0x070
+#define DSI_REG_PHASE_ADJUST_0	   0x074
+#define DSI_REG_PHASE_ADJUST_1	   0x078
 
 /* DSI-TX status and configuration (TC358768 DSI-TX block) */
-#define DSI_REG_DSI_CONTROL		0x40C /* Read only, written with DSI_CONFW */
-#define DSI_REG_DSI_STATUS		0x410
-#define DSI_REG_DSI_INT			0x414
-#define DSI_REG_DSI_INT_ENA		0x418
-#define DSI_REG_DSICMD_RXFIFO		0x430
-#define DSI_REG_DSI_ACKERR_INTENA	0x438
-#define DSI_REG_DSI_ACKERR_HALT		0x43C
-#define DSI_REG_DSI_RXERR_INTENA	0x444
-#define DSI_REG_DSI_RXERR_HALT		0x448
-#define DSI_REG_DSI_ERR_INTENA		0x450
-#define DSI_REG_DSI_ERR_HALT		0x454
+#define DSI_REG_DSI_CONTROL	  0x40C /* Read only, written with DSI_CONFW */
+#define DSI_REG_DSI_STATUS	  0x410
+#define DSI_REG_DSI_INT		  0x414
+#define DSI_REG_DSI_INT_ENA	  0x418
+#define DSI_REG_DSICMD_RXFIFO	  0x430
+#define DSI_REG_DSI_ACKERR_INTENA 0x438
+#define DSI_REG_DSI_ACKERR_HALT	  0x43C
+#define DSI_REG_DSI_RXERR_INTENA  0x444
+#define DSI_REG_DSI_RXERR_HALT	  0x448
+#define DSI_REG_DSI_ERR_INTENA	  0x450
+#define DSI_REG_DSI_ERR_HALT	  0x454
 
 /* Program engine */
-#define DSI_REG_DSI_CONFW		0x500 /* Configuration words, also the video program queue */
-#define DSI_REG_DSI_RESET		0x504
-#define DSI_REG_VIDEO_PROGRAM_START	0x508 /* Write all ones to run the video program */
-#define DSI_REG_DSI_INT_CLR		0x50C
-#define DSI_REG_COMMAND_PROGRAM		0x510
-#define DSI_REG_PROGRAM_RESET		0x514 /* Write all ones to drop the queued program words */
-#define DSI_REG_DSI_START		0x518
-#define DSI_REG_COMMAND_MODE		0x51C
+#define DSI_REG_DSI_CONFW \
+	0x500 /* Configuration words, also the video program queue */
+#define DSI_REG_DSI_RESET 0x504
+#define DSI_REG_VIDEO_PROGRAM_START \
+	0x508 /* Write all ones to run the video program */
+#define DSI_REG_DSI_INT_CLR	0x50C
+#define DSI_REG_COMMAND_PROGRAM 0x510
+#define DSI_REG_PROGRAM_RESET \
+	0x514 /* Write all ones to drop the queued program words */
+#define DSI_REG_DSI_START    0x518
+#define DSI_REG_COMMAND_MODE 0x51C
 
 /* D-PHY (TC358768 PPI block, at +0x600) */
-#define DSI_REG_PHY_RESET		0x804
-#define DSI_REG_LINEINITCNT		0x810
-#define DSI_REG_LPTXTIMECNT		0x814
-#define DSI_REG_TCLK_HEADERCNT		0x818
-#define DSI_REG_TCLK_TRAILCNT		0x81C
-#define DSI_REG_THS_HEADERCNT		0x820
-#define DSI_REG_TWAKEUP			0x824
-#define DSI_REG_TCLK_POSTCNT		0x828
-#define DSI_REG_THS_TRAILCNT		0x82C
-#define DSI_REG_HSTXVREGCNT		0x830
-#define DSI_REG_LANE_ENABLE		0x834
-#define DSI_LANE_ENABLE(lanes)		((1 << ((lanes) + 1)) - 1) /* Clock and data lanes */
-#define DSI_REG_CONTINUOUS_CLOCK	0x838
-#define DSI_REG_CLOCK_LANE_TIMING	0x83C
+#define DSI_REG_PHY_RESET      0x804
+#define DSI_REG_LINEINITCNT    0x810
+#define DSI_REG_LPTXTIMECNT    0x814
+#define DSI_REG_TCLK_HEADERCNT 0x818
+#define DSI_REG_TCLK_TRAILCNT  0x81C
+#define DSI_REG_THS_HEADERCNT  0x820
+#define DSI_REG_TWAKEUP	       0x824
+#define DSI_REG_TCLK_POSTCNT   0x828
+#define DSI_REG_THS_TRAILCNT   0x82C
+#define DSI_REG_HSTXVREGCNT    0x830
+#define DSI_REG_LANE_ENABLE    0x834
+#define DSI_LANE_ENABLE(lanes) \
+	((1 << ((lanes) + 1)) - 1) /* Clock and data lanes */
+#define DSI_REG_CONTINUOUS_CLOCK  0x838
+#define DSI_REG_CLOCK_LANE_TIMING 0x83C
 
 /* D-PHY lanes (TC358768 D-PHY block, at +0x800) */
-#define DSI_REG_LANE_CONFIG(n)		(0x900 + (n) * 4)
-#define DSI_LANE_CONFIG_MASK		0x3
-#define DSI_LANE_CONFIG_REV1		0x2 /* Set on SoC revision 1 and later */
-#define DSI_REG_LANE_POWER(n)		(0x940 + (n) * 4)
-#define DSI_LANE_POWER_ON		0x200
-#define DSI_LANE_POWER_OFF		0x1
+#define DSI_REG_LANE_CONFIG(n) (0x900 + (n) * 4)
+#define DSI_LANE_CONFIG_MASK   0x3
+#define DSI_LANE_CONFIG_REV1   0x2 /* Set on SoC revision 1 and later */
+#define DSI_REG_LANE_POWER(n)  (0x940 + (n) * 4)
+#define DSI_LANE_POWER_ON      0x200
+#define DSI_LANE_POWER_OFF     0x1
 
 /*
  * Program words, written to DSI_CONFW (the video program) or COMMAND_PROGRAM.
@@ -96,48 +100,53 @@
  * repeat with its items is one item. A count of 0xFFFF repeats forever, which
  * is how the video program loops every frame.
  */
-#define DSI_PROG_REPEAT(words, count)	(0x04000000 | ((words) << 16) | ((count) & 0xFFFF))
-#define DSI_PROG_REPEAT_FOREVER(words)	DSI_PROG_REPEAT(words, 0xFFFF)
-#define DSI_PROG_END			0x0C000000
-#define DSI_PROG_SHORT(header)		(0x10000000 | ((header) & 0xFFFFFF))
-#define DSI_PROG_WAIT(events)		(0x28000000 | (events))
-#define DSI_PROG_LONG(type, bytes)	(0x40000000 | (((bytes) & 0xFFFF) << 8) | ((type) & 0xFF))
-#define DSI_PROG_CFG_WRITE(addr, data)	(0x80000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
-#define DSI_PROG_CFG_SET(addr, data)	(0xA0000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
-#define DSI_PROG_CFG_CLEAR(addr, data)	(0xC0000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
+#define DSI_PROG_REPEAT(words, count) \
+	(0x04000000 | ((words) << 16) | ((count) & 0xFFFF))
+#define DSI_PROG_REPEAT_FOREVER(words) DSI_PROG_REPEAT(words, 0xFFFF)
+#define DSI_PROG_END		       0x0C000000
+#define DSI_PROG_SHORT(header)	       (0x10000000 | ((header) & 0xFFFFFF))
+#define DSI_PROG_WAIT(events)	       (0x28000000 | (events))
+#define DSI_PROG_LONG(type, bytes) \
+	(0x40000000 | (((bytes) & 0xFFFF) << 8) | ((type) & 0xFF))
+#define DSI_PROG_CFG_WRITE(addr, data) \
+	(0x80000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
+#define DSI_PROG_CFG_SET(addr, data) \
+	(0xA0000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
+#define DSI_PROG_CFG_CLEAR(addr, data) \
+	(0xC0000000 | (((addr) & 0x1F) << 24) | ((data) & 0xFFFFFF))
 
 /* Wait events of the timing generator */
-#define DSI_WAIT_HSYNC_START		0x000001
-#define DSI_WAIT_HSYNC_END		0x000002
-#define DSI_WAIT_VSYNC_START		0x000004
-#define DSI_WAIT_VSYNC_END		0x000008
-#define DSI_WAIT_ACTIVE_END		0x000010
-#define DSI_WAIT_SECOND_FIELD		0x800000
+#define DSI_WAIT_HSYNC_START  0x000001
+#define DSI_WAIT_HSYNC_END    0x000002
+#define DSI_WAIT_VSYNC_START  0x000004
+#define DSI_WAIT_VSYNC_END    0x000008
+#define DSI_WAIT_ACTIVE_END   0x000010
+#define DSI_WAIT_SECOND_FIELD 0x800000
 
 /* MIPI DSI data types and virtual channel */
-#define DSI_DT_VSYNC_START		0x01
-#define DSI_DT_VSYNC_END		0x11
-#define DSI_DT_HSYNC_START		0x21
-#define DSI_DT_HSYNC_END		0x31
-#define DSI_DT_BLANKING			0x19
-#define DSI_DT_PIXELS_RGB101010		0x29
-#define DSI_DT_PIXELS_RGB888		0x3E
-#define DSI_VC(channel)			(((channel) & 3) << 6)
+#define DSI_DT_VSYNC_START	0x01
+#define DSI_DT_VSYNC_END	0x11
+#define DSI_DT_HSYNC_START	0x21
+#define DSI_DT_HSYNC_END	0x31
+#define DSI_DT_BLANKING		0x19
+#define DSI_DT_PIXELS_RGB101010 0x29
+#define DSI_DT_PIXELS_RGB888	0x3E
+#define DSI_VC(channel)		(((channel) & 3) << 6)
 
 /* Indirect registers of the configuration words, at 0x400 + addr * 4 */
-#define DSI_CFG_CONTROL			0x03
-#define DSI_CFG_INT_ENA			0x06
-#define DSI_CFG_ACKERR_INTENA		0x0E
-#define DSI_CFG_ACKERR_HALT		0x0F
-#define DSI_CFG_RXERR_INTENA		0x11
-#define DSI_CFG_RXERR_HALT		0x12
-#define DSI_CFG_ERR_INTENA		0x14
-#define DSI_CFG_ERR_HALT		0x15
+#define DSI_CFG_CONTROL	      0x03
+#define DSI_CFG_INT_ENA	      0x06
+#define DSI_CFG_ACKERR_INTENA 0x0E
+#define DSI_CFG_ACKERR_HALT   0x0F
+#define DSI_CFG_RXERR_INTENA  0x11
+#define DSI_CFG_RXERR_HALT    0x12
+#define DSI_CFG_ERR_INTENA    0x14
+#define DSI_CFG_ERR_HALT      0x15
 
 /* DSI_CONTROL */
 #define DSI_CONTROL_EOT_DISABLE		BIT(0)
 #define DSI_CONTROL_NOL(lanes)		((((lanes) - 1) & 3) << 1)
-#define DSI_CONTROL_HS_CLOCK_CONTINUOUS	BIT(5)
+#define DSI_CONTROL_HS_CLOCK_CONTINUOUS BIT(5)
 #define DSI_CONTROL_CRC_DISABLE		BIT(6)
 #define DSI_CONTROL_TX_HS		BIT(7)
 #define DSI_CONTROL_ECC_DISABLE		BIT(8)
@@ -147,22 +156,23 @@
 #define DSI_CONTROL_TA_TO_EN		BIT(12)
 #define DSI_CONTROL_PR_TO_EN		BIT(13)
 
-#define DSI_CONTROL_PANEL_VIDEO \
-	(DSI_CONTROL_TX_HS | DSI_CONTROL_NOL(2))
-#define DSI_CONTROL_HDMI_VIDEO(lanes) \
-	(DSI_CONTROL_TX_HS | DSI_CONTROL_HS_CLOCK_CONTINUOUS | DSI_CONTROL_NOL(lanes))
+#define DSI_CONTROL_PANEL_VIDEO (DSI_CONTROL_TX_HS | DSI_CONTROL_NOL(2))
+#define DSI_CONTROL_HDMI_VIDEO(lanes)                          \
+	(DSI_CONTROL_TX_HS | DSI_CONTROL_HS_CLOCK_CONTINUOUS | \
+	 DSI_CONTROL_NOL(lanes))
 
 static inline uint32_t dsi_read(volatile uint32_t *regs, uint32_t reg)
 {
 	return regs[reg / 4];
 }
 
-static inline void dsi_write(volatile uint32_t *regs, uint32_t reg, uint32_t val)
+static inline void dsi_write(volatile uint32_t *regs, uint32_t reg,
+			     uint32_t val)
 {
 	regs[reg / 4] = val;
 }
 
-#define DSI_PIXEL_SIZE	24
+#define DSI_PIXEL_SIZE 24
 
 /*
  * The D-PHY timing of a link rate, written to 0x810..0x830. These are the
@@ -181,10 +191,13 @@ struct dsi_phy_timing {
 };
 
 enum dsi_mode_flags : uint32_t {
-	DSI_MODE_HFP_BLANKING	= BIT(0), /* Send the front porch as a blanking packet */
-	DSI_MODE_HSW_BLANKING	= BIT(1), /* Send the sync width as a blanking packet */
-	DSI_MODE_HBP_BLANKING	= BIT(2), /* Send the back porch as a blanking packet */
-	DSI_MODE_NARROW		= BIT(3), /* The active width is two pixels narrower */
+	DSI_MODE_HFP_BLANKING =
+		BIT(0), /* Send the front porch as a blanking packet */
+	DSI_MODE_HSW_BLANKING =
+		BIT(1), /* Send the sync width as a blanking packet */
+	DSI_MODE_HBP_BLANKING =
+		BIT(2),		  /* Send the back porch as a blanking packet */
+	DSI_MODE_NARROW = BIT(3), /* The active width is two pixels narrower */
 };
 
 struct dsi_mode {
@@ -207,37 +220,231 @@ struct dsi_mode {
 /* The OLED timing, copied from the one of the SoC revision by dsi_init() */
 static struct dsi_phy_timing dsi_phy_oled;
 
-static const struct dsi_phy_timing dsi_phy_oled_rev0  = {0x2BCF, 6, 0xF05,  1, 0x806, 0x4906, 0x16, 3, 0x20};
-static const struct dsi_phy_timing dsi_phy_oled_rev1  = {0x2BCF, 6, 0x1007, 1, 0x808, 0x4906, 0x16, 3, 0x20};
-static const struct dsi_phy_timing dsi_phy_720p_alt   = {0x33E0, 7, 0x150A, 2, 0x40B, 0x40CA, 8,    4, 0x20};
-static const struct dsi_phy_timing dsi_phy_480p_24bpp = {0x1519, 3, 0x703,  3, 3,     0x34BD, 7,    0, 0x20};
-static const struct dsi_phy_timing dsi_phy_60hz_24bpp = {0x39F5, 7, 0x1507, 5, 0x507, 0x4871, 0xB,  0, 0x20};
-static const struct dsi_phy_timing dsi_phy_50hz_24bpp = {0x3A03, 7, 0x1507, 5, 0x507, 0x4884, 0xB,  0, 0x20};
-static const struct dsi_phy_timing dsi_phy_480p_30bpp = {0x1A60, 3, 0xB03,  3, 3,     0x41EC, 7,    0, 0x20};
-static const struct dsi_phy_timing dsi_phy_60hz_30bpp = {0x4876, 9, 0x1F09, 5, 0x709, 0x4871, 0xB,  1, 0x20};
-static const struct dsi_phy_timing dsi_phy_50hz_30bpp = {0x488A, 9, 0x1F09, 5, 0x709, 0x4890, 0xB,  1, 0x20};
+static const struct dsi_phy_timing dsi_phy_oled_rev0 = { 0x2BCF, 6,	0xF05,
+							 1,	 0x806, 0x4906,
+							 0x16,	 3,	0x20 };
+static const struct dsi_phy_timing dsi_phy_oled_rev1 = { 0x2BCF, 6,	0x1007,
+							 1,	 0x808, 0x4906,
+							 0x16,	 3,	0x20 };
+static const struct dsi_phy_timing dsi_phy_720p_alt = { 0x33E0, 7,     0x150A,
+							2,	0x40B, 0x40CA,
+							8,	4,     0x20 };
+static const struct dsi_phy_timing dsi_phy_480p_24bpp = { 0x1519, 3, 0x703,
+							  3,	  3, 0x34BD,
+							  7,	  0, 0x20 };
+static const struct dsi_phy_timing dsi_phy_60hz_24bpp = { 0x39F5, 7,	 0x1507,
+							  5,	  0x507, 0x4871,
+							  0xB,	  0,	 0x20 };
+static const struct dsi_phy_timing dsi_phy_50hz_24bpp = { 0x3A03, 7,	 0x1507,
+							  5,	  0x507, 0x4884,
+							  0xB,	  0,	 0x20 };
+static const struct dsi_phy_timing dsi_phy_480p_30bpp = { 0x1A60, 3, 0xB03,
+							  3,	  3, 0x41EC,
+							  7,	  0, 0x20 };
+static const struct dsi_phy_timing dsi_phy_60hz_30bpp = { 0x4876, 9,	 0x1F09,
+							  5,	  0x709, 0x4871,
+							  0xB,	  1,	 0x20 };
+static const struct dsi_phy_timing dsi_phy_50hz_30bpp = { 0x488A, 9,	 0x1F09,
+							  5,	  0x709, 0x4890,
+							  0xB,	  1,	 0x20 };
 
-#define HFP	DSI_MODE_HFP_BLANKING
-#define HSW	DSI_MODE_HSW_BLANKING
-#define HBP	DSI_MODE_HBP_BLANKING
-#define NARROW	DSI_MODE_NARROW
+#define HFP    DSI_MODE_HFP_BLANKING
+#define HSW    DSI_MODE_HSW_BLANKING
+#define HBP    DSI_MODE_HBP_BLANKING
+#define NARROW DSI_MODE_NARROW
 
 /*                                                  flags                   pixelclk24   phy_24bpp            pixelclk30   phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
-static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
-static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
-static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
-static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2'653'427, &dsi_phy_720p_alt,   0,         nullptr,             1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
-static const struct dsi_mode dsi_mode_480p60     = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 858,   525,   0,   16,  62,  60,  9,  6,  30}; /* 720x480 (VIC 2/3) */
-static const struct dsi_mode dsi_mode_480p60_526 = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 858,   526,   0,   16,  62,  60,  10, 6,  30}; /* 720x480, 526 lines */
-static const struct dsi_mode dsi_mode_576p50     = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 864,   625,   0,   12,  64,  68,  5,  5,  39}; /* 720x576 (VIC 17/18) */
-static const struct dsi_mode dsi_mode_576p50_626 = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 864,   626,   0,   12,  64,  68,  6,  5,  40}; /* 720x575, 626 lines */
-static const struct dsi_mode dsi_mode_1080i60    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2200,  1125,  1,   88,  44,  148, 2,  5,  16}; /* 1920x1080i (VIC 5) */
-static const struct dsi_mode dsi_mode_1080i50    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  1,   528, 44,  148, 2,  5,  16}; /* 1920x1080i (VIC 20) */
-static const struct dsi_mode dsi_mode_720p60     = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 1650,  750,   0,   110, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 4) */
-static const struct dsi_mode dsi_mode_720p50     = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 1980,  750,   0,   440, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 19) */
-static const struct dsi_mode dsi_mode_1080p60    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2200,  1125,  0,   88,  44,  148, 4,  5,  36}; /* 1920x1080 (VIC 16) */
-static const struct dsi_mode dsi_mode_1080p50    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  0,   528, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 31) */
-static const struct dsi_mode dsi_mode_1080p24    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2750,  1125,  0,   638, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 32) */
+static const struct dsi_mode dsi_mode_oled_60hz = {
+	HFP | HBP, 2'243'100, &dsi_phy_oled,
+	0,	   nullptr,   1050,
+	594,	   0,	      20,
+	66,	   4,	      4,
+	4,	   42
+}; /* 960x544 */
+static const struct dsi_mode dsi_mode_oled_50hz = {
+	HFP | HBP, 2'243'100, &dsi_phy_oled, 0, nullptr, 1250, 594,
+	0,	   20,	      266,	     4, 4,	 4,    46
+}; /* 960x540 */
+static const struct dsi_mode dsi_mode_oled_48hz = {
+	HFP | HBP, 2'243'100, &dsi_phy_oled, 0, nullptr, 1375, 567,
+	0,	   20,	      391,	     4, 4,	 4,    15
+}; /* 960x544 */
+static const struct dsi_mode dsi_mode_720p60_alt = {
+	HFP | HSW | HBP | NARROW,
+	2'653'427,
+	&dsi_phy_720p_alt,
+	0,
+	nullptr,
+	1428,
+	775,
+	0,
+	114,
+	8,
+	24,
+	4,
+	4,
+	47
+}; /* 1280x720, alternate timing */
+static const struct dsi_mode dsi_mode_480p60 = { HFP,
+						 1'080'000,
+						 &dsi_phy_480p_24bpp,
+						 1'350'000,
+						 &dsi_phy_480p_30bpp,
+						 858,
+						 525,
+						 0,
+						 16,
+						 62,
+						 60,
+						 9,
+						 6,
+						 30 }; /* 720x480 (VIC 2/3) */
+static const struct dsi_mode dsi_mode_480p60_526 = {
+	HFP,
+	1'080'000,
+	&dsi_phy_480p_24bpp,
+	1'350'000,
+	&dsi_phy_480p_30bpp,
+	858,
+	526,
+	0,
+	16,
+	62,
+	60,
+	10,
+	6,
+	30
+}; /* 720x480, 526 lines */
+static const struct dsi_mode dsi_mode_576p50 = { HFP,
+						 1'080'000,
+						 &dsi_phy_480p_24bpp,
+						 1'350'000,
+						 &dsi_phy_480p_30bpp,
+						 864,
+						 625,
+						 0,
+						 12,
+						 64,
+						 68,
+						 5,
+						 5,
+						 39 }; /* 720x576 (VIC 17/18) */
+static const struct dsi_mode dsi_mode_576p50_626 = {
+	HFP,
+	1'080'000,
+	&dsi_phy_480p_24bpp,
+	1'350'000,
+	&dsi_phy_480p_30bpp,
+	864,
+	626,
+	0,
+	12,
+	64,
+	68,
+	6,
+	5,
+	40
+}; /* 720x575, 626 lines */
+static const struct dsi_mode dsi_mode_1080i60 = { 0,
+						  2'967'033,
+						  &dsi_phy_60hz_24bpp,
+						  3'708'791,
+						  &dsi_phy_60hz_30bpp,
+						  2200,
+						  1125,
+						  1,
+						  88,
+						  44,
+						  148,
+						  2,
+						  5,
+						  16 }; /* 1920x1080i (VIC 5) */
+static const struct dsi_mode dsi_mode_1080i50 = {
+	0,
+	2'970'000,
+	&dsi_phy_50hz_24bpp,
+	3'712'500,
+	&dsi_phy_50hz_30bpp,
+	2640,
+	1125,
+	1,
+	528,
+	44,
+	148,
+	2,
+	5,
+	16
+}; /* 1920x1080i (VIC 20) */
+static const struct dsi_mode dsi_mode_720p60 = { 0,
+						 2'967'033,
+						 &dsi_phy_60hz_24bpp,
+						 3'708'791,
+						 &dsi_phy_60hz_30bpp,
+						 1650,
+						 750,
+						 0,
+						 110,
+						 40,
+						 220,
+						 5,
+						 5,
+						 20 }; /* 1280x720 (VIC 4) */
+static const struct dsi_mode dsi_mode_720p50 = { 0,
+						 2'970'000,
+						 &dsi_phy_50hz_24bpp,
+						 3'712'500,
+						 &dsi_phy_50hz_30bpp,
+						 1980,
+						 750,
+						 0,
+						 440,
+						 40,
+						 220,
+						 5,
+						 5,
+						 20 }; /* 1280x720 (VIC 19) */
+static const struct dsi_mode dsi_mode_1080p60 = { 0,
+						  2'967'033,
+						  &dsi_phy_60hz_24bpp,
+						  3'708'791,
+						  &dsi_phy_60hz_30bpp,
+						  2200,
+						  1125,
+						  0,
+						  88,
+						  44,
+						  148,
+						  4,
+						  5,
+						  36 }; /* 1920x1080 (VIC 16) */
+static const struct dsi_mode dsi_mode_1080p50 = { 0,
+						  2'970'000,
+						  &dsi_phy_50hz_24bpp,
+						  3'712'500,
+						  &dsi_phy_50hz_30bpp,
+						  2640,
+						  1125,
+						  0,
+						  528,
+						  44,
+						  148,
+						  4,
+						  5,
+						  36 }; /* 1920x1080 (VIC 31) */
+static const struct dsi_mode dsi_mode_1080p24 = { 0,
+						  2'967'033,
+						  &dsi_phy_60hz_24bpp,
+						  3'708'791,
+						  &dsi_phy_60hz_30bpp,
+						  2750,
+						  1125,
+						  0,
+						  638,
+						  44,
+						  148,
+						  4,
+						  5,
+						  36 }; /* 1920x1080 (VIC 32) */
 
 #undef HFP
 #undef HSW
@@ -248,39 +455,25 @@ static struct {
 	uint32_t vic;
 	const struct dsi_mode *mode;
 } dsi_vic_modes[] = {
-	{0,      &dsi_mode_oled_60hz},
-	{0x80,   &dsi_mode_oled_50hz},
-	{0x20,   &dsi_mode_oled_48hz},
-	{0x8900, &dsi_mode_720p60_alt},
-	{0x8300, &dsi_mode_480p60},
-	{0x8370, &dsi_mode_480p60_526},
-	{0x8480, &dsi_mode_576p50},
-	{0x84F0, &dsi_mode_576p50_626},
-	{0x8500, &dsi_mode_1080i60},
-	{0x8580, &dsi_mode_1080i50},
-	{0x8600, &dsi_mode_720p60},
-	{0x8680, &dsi_mode_720p50},
-	{0x8710, &dsi_mode_1080p60},
-	{0x8790, &dsi_mode_1080p50},
-	{0x8730, &dsi_mode_1080p24},
+	{ 0, &dsi_mode_oled_60hz },    { 0x80, &dsi_mode_oled_50hz },
+	{ 0x20, &dsi_mode_oled_48hz }, { 0x8900, &dsi_mode_720p60_alt },
+	{ 0x8300, &dsi_mode_480p60 },  { 0x8370, &dsi_mode_480p60_526 },
+	{ 0x8480, &dsi_mode_576p50 },  { 0x84F0, &dsi_mode_576p50_626 },
+	{ 0x8500, &dsi_mode_1080i60 }, { 0x8580, &dsi_mode_1080i50 },
+	{ 0x8600, &dsi_mode_720p60 },  { 0x8680, &dsi_mode_720p50 },
+	{ 0x8710, &dsi_mode_1080p60 }, { 0x8790, &dsi_mode_1080p50 },
+	{ 0x8730, &dsi_mode_1080p24 },
 };
 
-static int dsi_lanes_for_bus[] = {
-	[DSI_BUS_0] = 2,
-	[DSI_BUS_1] = 3
-};
+static int dsi_lanes_for_bus[] = { [DSI_BUS_0] = 2, [DSI_BUS_1] = 3 };
 
 /*
  * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
  * Head 1: 1 selects the program with fixed blanking packets.
  */
-static int dsi_output_for_bus[] = {
-	[DSI_BUS_0] = 0,
-	[DSI_BUS_1] = 2
-};
+static int dsi_output_for_bus[] = { [DSI_BUS_0] = 0, [DSI_BUS_1] = 2 };
 
-static const struct dsi_mode *
-dsi_get_mode_for_vic(uint32_t vic)
+static const struct dsi_mode *dsi_get_mode_for_vic(uint32_t vic)
 {
 	int i;
 
@@ -302,7 +495,8 @@ static void dsi_set_lane_config_rev1(volatile uint32_t *regs, int lane)
 {
 	uint32_t val = dsi_read(regs, DSI_REG_LANE_CONFIG(lane));
 
-	dsi_write(regs, DSI_REG_LANE_CONFIG(lane), (val & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
+	dsi_write(regs, DSI_REG_LANE_CONFIG(lane),
+		  (val & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
 }
 
 void dsi_init(void)
@@ -327,9 +521,11 @@ int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
 
 	if (height) {
 		if (mode->interlaced == 1)
-			*height = mode->vtotal + 1 - 2 * (mode->vfp + mode->vsw + mode->vbp);
+			*height = mode->vtotal + 1 -
+				  2 * (mode->vfp + mode->vsw + mode->vbp);
 		else
-			*height = mode->vtotal - (mode->vbp + mode->vsw) - mode->vfp;
+			*height = mode->vtotal - (mode->vbp + mode->vsw) -
+				  mode->vfp;
 	}
 
 	return 0;
@@ -353,11 +549,11 @@ int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 
 /* Head 0: the panel video program. */
 static uint32_t dsi_build_panel_program(uint32_t *program,
-					const struct dsi_mode *mode,
-					int output)
+					const struct dsi_mode *mode, int output)
 {
 	uint32_t *p = program;
-	uint32_t blank = DSI_PROG_LONG(DSI_DT_BLANKING, output == 0 ? 0xB40 : 0xB78);
+	uint32_t blank =
+		DSI_PROG_LONG(DSI_DT_BLANKING, output == 0 ? 0xB40 : 0xB78);
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw);
 
 	*p++ = DSI_PROG_REPEAT_FOREVER(7);
@@ -373,7 +569,8 @@ static uint32_t dsi_build_panel_program(uint32_t *program,
 	*p++ = blank;
 
 	/* Active lines */
-	*p++ = DSI_PROG_REPEAT(3, mode->vtotal - 1 - mode->vsw - mode->vbp - mode->vfp);
+	*p++ = DSI_PROG_REPEAT(3, mode->vtotal - 1 - mode->vsw - mode->vbp -
+					  mode->vfp);
 	*p++ = DSI_PROG_WAIT(DSI_WAIT_HSYNC_START);
 	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, mode->hbp * 3 - 10);
@@ -394,14 +591,14 @@ static uint32_t dsi_build_panel_program(uint32_t *program,
 static uint32_t dsi_hdmi_video_control(int lanes)
 {
 	if (lanes == 3)
-		return DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_HDMI_VIDEO(3));
+		return DSI_PROG_CFG_SET(DSI_CFG_CONTROL,
+					DSI_CONTROL_HDMI_VIDEO(3));
 	return DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_HDMI_VIDEO(2));
 }
 
 /* Head 1, output 1: a program with fixed blanking packets. */
 static uint32_t dsi_build_fixed_program(uint32_t *program,
-					const struct dsi_mode *mode,
-					int lanes)
+					const struct dsi_mode *mode, int lanes)
 {
 	uint32_t *p = program;
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
@@ -430,7 +627,8 @@ static uint32_t dsi_build_fixed_program(uint32_t *program,
 	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x56);
 	*p++ = pixels;
 	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x150);
-	*p++ = DSI_PROG_REPEAT(3, mode->vtotal - 2 - mode->vsw - mode->vbp - mode->vfp);
+	*p++ = DSI_PROG_REPEAT(3, mode->vtotal - 2 - mode->vsw - mode->vbp -
+					  mode->vfp);
 	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_START);
 	*p++ = DSI_PROG_LONG(DSI_DT_BLANKING, 0x56);
 	*p++ = pixels;
@@ -451,7 +649,8 @@ static uint32_t dsi_build_fixed_program(uint32_t *program,
  * A horizontal blanking period: a blanking packet of the given size when the
  * mode flag asks for one, otherwise a wait for the given event.
  */
-static uint32_t dsi_blank(int use_packet, uint32_t bytes, uint32_t wait, uint32_t vc)
+static uint32_t dsi_blank(int use_packet, uint32_t bytes, uint32_t wait,
+			  uint32_t vc)
 {
 	if (use_packet)
 		return DSI_PROG_LONG(DSI_DT_BLANKING | vc, bytes);
@@ -476,13 +675,16 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
 	uint32_t lines = mode->vtotal - (mode->vfp + mode->vsw + mode->vbp);
 	uint32_t hfp = dsi_blank(1, (mode->hfp * pixel_size >> 3) - 12, 0, 0);
-	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10,
+	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING,
+				 (mode->hsw * pixel_size >> 3) - 10,
 				 DSI_WAIT_HSYNC_END, 0);
-	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10,
+	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
+				 (mode->hbp * pixel_size >> 3) - 10,
 				 DSI_WAIT_ACTIVE_END, 0);
 	uint32_t pixels = dsi_pixels(width, pixel_size, 0);
 
-	*p++ = DSI_PROG_REPEAT_FOREVER((flags & DSI_MODE_HFP_BLANKING) ? 23 : 13);
+	*p++ = DSI_PROG_REPEAT_FOREVER((flags & DSI_MODE_HFP_BLANKING) ? 23
+								       : 13);
 	*p++ = dsi_hdmi_video_control(lanes);
 
 	/* Vertical sync */
@@ -560,10 +762,14 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	uint32_t *p = program;
 	uint32_t flags = mode->flags;
 	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
-	uint32_t lines = (mode->vtotal + 1 - 2 * (mode->vsw + mode->vfp + mode->vbp)) >> 1;
-	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING, (mode->hsw * pixel_size >> 3) - 10,
+	uint32_t lines =
+		(mode->vtotal + 1 - 2 * (mode->vsw + mode->vfp + mode->vbp)) >>
+		1;
+	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING,
+				 (mode->hsw * pixel_size >> 3) - 10,
 				 DSI_WAIT_HSYNC_END, vc);
-	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING, (mode->hbp * pixel_size >> 3) - 10,
+	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
+				 (mode->hbp * pixel_size >> 3) - 10,
 				 DSI_WAIT_ACTIVE_END, vc);
 	uint32_t pixels = dsi_pixels(width, pixel_size, vc);
 	uint32_t active = DSI_PROG_REPEAT(5, lines - 1);
@@ -572,7 +778,8 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	*p++ = dsi_hdmi_video_control(lanes);
 
 	/* First field: vertical sync */
-	*p++ = DSI_PROG_WAIT(DSI_WAIT_SECOND_FIELD | DSI_WAIT_VSYNC_START | DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_WAIT(DSI_WAIT_SECOND_FIELD | DSI_WAIT_VSYNC_START |
+			     DSI_WAIT_HSYNC_START);
 	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START | vc);
 	*p++ = hsw;
 	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
@@ -695,7 +902,8 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		dsi_write(regs, DSI_REG_TCLK_POSTCNT, phy->tclk_postcnt);
 		dsi_write(regs, DSI_REG_THS_TRAILCNT, phy->ths_trailcnt);
 		dsi_write(regs, DSI_REG_HSTXVREGCNT, phy->hstxvregcnt);
-		dsi_write(regs, DSI_REG_CLOCK_LANE_TIMING, phy->lptxtimecnt | (phy->lptxtimecnt << 16));
+		dsi_write(regs, DSI_REG_CLOCK_LANE_TIMING,
+			  phy->lptxtimecnt | (phy->lptxtimecnt << 16));
 	}
 
 	if (bus == DSI_BUS_1) {
@@ -705,13 +913,14 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		dsi_write(regs, DSI_REG_PROGRAM_RESET, 0xFFFFFFFF);
 
 		if (output == 1)
-			program_length = dsi_build_fixed_program(program, mode, lanes);
+			program_length =
+				dsi_build_fixed_program(program, mode, lanes);
 		else if (mode->interlaced == 0)
-			program_length = dsi_build_progressive_program(program, mode,
-								       lanes, pixel_size);
+			program_length = dsi_build_progressive_program(
+				program, mode, lanes, pixel_size);
 		else
-			program_length = dsi_build_interlaced_program(program, mode,
-								      lanes, pixel_size);
+			program_length = dsi_build_interlaced_program(
+				program, mode, lanes, pixel_size);
 	} else {
 		dsi_write(regs, DSI_REG_LANE_ENABLE, DSI_LANE_ENABLE(2));
 		dsi_write(regs, DSI_REG_CONTINUOUS_CLOCK, 0);
@@ -752,12 +961,13 @@ void dsi_stop_master(enum dsi_bus bus)
  * The timing generator words pack two values: two 13-bit line numbers, a
  * line number and a count of transmitter clocks, or two clock counts.
  */
-#define DSI_LINES(hi, lo)		((((hi) << 16) & 0x1FFF0000) | ((lo) & 0x1FFF))
-#define DSI_LINE_CLOCKS(line, clocks)	((((line) << 16) & 0x1FFF0000) | ((clocks) & 0xFFFF))
-#define DSI_CLOCKS(hi, lo)		(((hi) << 16) | ((lo) & 0xFFFF))
+#define DSI_LINES(hi, lo) ((((hi) << 16) & 0x1FFF0000) | ((lo) & 0x1FFF))
+#define DSI_LINE_CLOCKS(line, clocks) \
+	((((line) << 16) & 0x1FFF0000) | ((clocks) & 0xFFFF))
+#define DSI_CLOCKS(hi, lo) (((hi) << 16) | ((lo) & 0xFFFF))
 
 /* Set in FIELD_CONTROL and FIELD_CONTROL_EVEN, meaning unknown */
-#define DSI_FIELD_CONTROL_BIT30		BIT(30)
+#define DSI_FIELD_CONTROL_BIT30 BIT(30)
 
 /* The fixed horizontal timing of the 30 bit three-lane modes */
 static const struct {
@@ -769,8 +979,8 @@ static const struct {
 	uint32_t phase_adjust_0;
 	uint32_t phase_adjust_1;
 } dsi_30bpp_3lane_timings[] = {
-	{525, 0x130083A, 0x131083A, 0x9A0001, 0x9B0861, 0x440, 4},     /* 480p */
-	{750, 0x28A0F0B, 0x2890F0B, 0x640001, 0x63101D, 0,     0x444}, /* 720p */
+	{ 525, 0x130083A, 0x131083A, 0x9A0001, 0x9B0861, 0x440, 4 }, /* 480p */
+	{ 750, 0x28A0F0B, 0x2890F0B, 0x640001, 0x63101D, 0, 0x444 }, /* 720p */
 };
 
 /*
@@ -779,11 +989,10 @@ static const struct {
  */
 static uint32_t dsi_start_mode_control(enum dsi_bus bus, uint32_t start_mode)
 {
-	static const uint32_t controls[] = {2, 2, 3, 4};
+	static const uint32_t controls[] = { 2, 2, 3, 4 };
 
 	if ((start_mode == 1 && bus == DSI_BUS_0) ||
-	    (start_mode == 2 && bus == DSI_BUS_1) ||
-	    start_mode - 1 > 3)
+	    (start_mode == 2 && bus == DSI_BUS_1) || start_mode - 1 > 3)
 		return 1;
 
 	return controls[start_mode - 1];
@@ -824,25 +1033,34 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 	hhalf_clocks = htotal * clocks_per_pixel >> 2;
 
 	dsi_write(regs, DSI_REG_VIDEO_MODE,
-		  interlaced ? DSI_VIDEO_MODE_INTERLACED : DSI_VIDEO_MODE_PROGRESSIVE);
+		  interlaced ? DSI_VIDEO_MODE_INTERLACED
+			     : DSI_VIDEO_MODE_PROGRESSIVE);
 	dsi_write(regs, DSI_REG_H_TOTAL, htotal_clocks);
-	dsi_write(regs, DSI_REG_V_TOTAL, interlaced ? DSI_LINES(vtotal, field) : vtotal);
+	dsi_write(regs, DSI_REG_V_TOTAL,
+		  interlaced ? DSI_LINES(vtotal, field) : vtotal);
 	dsi_write(regs, DSI_REG_H_START, DSI_CLOCKS(1, 1));
-	dsi_write(regs, DSI_REG_H_ACTIVE, DSI_CLOCKS(hblank * clocks_per_pixel >> 1,
-						     ((width + hblank) * clocks_per_pixel >> 1) + 1));
+	dsi_write(regs, DSI_REG_H_ACTIVE,
+		  DSI_CLOCKS(hblank * clocks_per_pixel >> 1,
+			     ((width + hblank) * clocks_per_pixel >> 1) + 1));
 	if (interlaced) {
-		dsi_write(regs, DSI_REG_V_ACTIVE, DSI_LINES(vblank - 1, field - vfp));
-		dsi_write(regs, DSI_REG_V_ACTIVE_EVEN, DSI_LINES(vblank + ((vtotal - 1) >> 1),
-								 vtotal + 1 - vfp));
+		dsi_write(regs, DSI_REG_V_ACTIVE,
+			  DSI_LINES(vblank - 1, field - vfp));
+		dsi_write(regs, DSI_REG_V_ACTIVE_EVEN,
+			  DSI_LINES(vblank + ((vtotal - 1) >> 1),
+				    vtotal + 1 - vfp));
 	} else {
-		dsi_write(regs, DSI_REG_V_ACTIVE, DSI_LINES(vblank, vtotal + 1 - vfp));
+		dsi_write(regs, DSI_REG_V_ACTIVE,
+			  DSI_LINES(vblank, vtotal + 1 - vfp));
 	}
-	dsi_write(regs, DSI_REG_H_SYNC, DSI_CLOCKS(mode->hsw * clocks_per_pixel >> 1, 1));
+	dsi_write(regs, DSI_REG_H_SYNC,
+		  DSI_CLOCKS(mode->hsw * clocks_per_pixel >> 1, 1));
 	dsi_write(regs, DSI_REG_V_START, DSI_LINE_CLOCKS(1, 1));
 	dsi_write(regs, DSI_REG_V_SYNC, DSI_LINE_CLOCKS(vsw, htotal_clocks));
 	if (interlaced) {
-		dsi_write(regs, DSI_REG_V_SYNC_EVEN, DSI_LINE_CLOCKS(field, hhalf_clocks + 1));
-		dsi_write(regs, DSI_REG_V_SYNC_EVEN_END, DSI_LINE_CLOCKS(vsw + field, hhalf_clocks));
+		dsi_write(regs, DSI_REG_V_SYNC_EVEN,
+			  DSI_LINE_CLOCKS(field, hhalf_clocks + 1));
+		dsi_write(regs, DSI_REG_V_SYNC_EVEN_END,
+			  DSI_LINE_CLOCKS(vsw + field, hhalf_clocks));
 	}
 
 	if (lanes == 3 && pixel_size == 30) {
@@ -850,43 +1068,60 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 			if (dsi_30bpp_3lane_timings[i].vtotal != vtotal)
 				continue;
 
-			dsi_write(regs, DSI_REG_H_ACTIVE, dsi_30bpp_3lane_timings[i].h_active);
-			dsi_write(regs, DSI_REG_H_ACTIVE_ADJUST, dsi_30bpp_3lane_timings[i].h_active_adjust);
-			dsi_write(regs, DSI_REG_H_SYNC, dsi_30bpp_3lane_timings[i].h_sync);
-			dsi_write(regs, DSI_REG_H_SYNC_ADJUST, dsi_30bpp_3lane_timings[i].h_sync_adjust);
-			dsi_write(regs, DSI_REG_PHASE_ADJUST_0, dsi_30bpp_3lane_timings[i].phase_adjust_0);
-			dsi_write(regs, DSI_REG_PHASE_ADJUST_1, dsi_30bpp_3lane_timings[i].phase_adjust_1);
+			dsi_write(regs, DSI_REG_H_ACTIVE,
+				  dsi_30bpp_3lane_timings[i].h_active);
+			dsi_write(regs, DSI_REG_H_ACTIVE_ADJUST,
+				  dsi_30bpp_3lane_timings[i].h_active_adjust);
+			dsi_write(regs, DSI_REG_H_SYNC,
+				  dsi_30bpp_3lane_timings[i].h_sync);
+			dsi_write(regs, DSI_REG_H_SYNC_ADJUST,
+				  dsi_30bpp_3lane_timings[i].h_sync_adjust);
+			dsi_write(regs, DSI_REG_PHASE_ADJUST_0,
+				  dsi_30bpp_3lane_timings[i].phase_adjust_0);
+			dsi_write(regs, DSI_REG_PHASE_ADJUST_1,
+				  dsi_30bpp_3lane_timings[i].phase_adjust_1);
 			dsi_write(regs, DSI_REG_VIDEO_MODE,
-				  dsi_read(regs, DSI_REG_VIDEO_MODE) | DSI_VIDEO_MODE_PHASE_ADJUST);
+				  dsi_read(regs, DSI_REG_VIDEO_MODE) |
+					  DSI_VIDEO_MODE_PHASE_ADJUST);
 			break;
 		}
 	}
 
 	dsi_write(regs, DSI_REG_TIMING_ENABLE, 1);
-	dsi_write(regs, DSI_REG_LINE_INTERRUPT, DSI_LINES(field + vblank - 8, vblank - 8));
+	dsi_write(regs, DSI_REG_LINE_INTERRUPT,
+		  DSI_LINES(field + vblank - 8, vblank - 8));
 
 	if (interlaced) {
 		dsi_write(regs, DSI_REG_FIELD_START, DSI_LINE_CLOCKS(field, 1));
-		dsi_write(regs, DSI_REG_ACTIVE_START, DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1));
+		dsi_write(regs, DSI_REG_ACTIVE_START,
+			  DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1));
 		dsi_write(regs, DSI_REG_FIELD_CONTROL,
-			  DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) | DSI_FIELD_CONTROL_BIT30);
-		dsi_write(regs, DSI_REG_FIELD_START_EVEN, DSI_LINE_CLOCKS(vtotal, 1));
-		dsi_write(regs, DSI_REG_ACTIVE_START_EVEN, DSI_LINE_CLOCKS(vblank - 1, 1));
+			  DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) |
+				  DSI_FIELD_CONTROL_BIT30);
+		dsi_write(regs, DSI_REG_FIELD_START_EVEN,
+			  DSI_LINE_CLOCKS(vtotal, 1));
+		dsi_write(regs, DSI_REG_ACTIVE_START_EVEN,
+			  DSI_LINE_CLOCKS(vblank - 1, 1));
 		dsi_write(regs, DSI_REG_FIELD_CONTROL_EVEN,
-			  DSI_LINE_CLOCKS(((vtotal + 1) * 3) >> 2, 1) | DSI_FIELD_CONTROL_BIT30);
+			  DSI_LINE_CLOCKS(((vtotal + 1) * 3) >> 2, 1) |
+				  DSI_FIELD_CONTROL_BIT30);
 	} else {
 		dsi_write(regs, DSI_REG_FIELD_START, DSI_LINE_CLOCKS(1, 1));
-		dsi_write(regs, DSI_REG_ACTIVE_START, DSI_LINE_CLOCKS(vblank, 1));
+		dsi_write(regs, DSI_REG_ACTIVE_START,
+			  DSI_LINE_CLOCKS(vblank, 1));
 		dsi_write(regs, DSI_REG_FIELD_CONTROL,
-			  DSI_LINE_CLOCKS(vblank + (vtotal >> 1), 1) | DSI_FIELD_CONTROL_BIT30);
+			  DSI_LINE_CLOCKS(vblank + (vtotal >> 1), 1) |
+				  DSI_FIELD_CONTROL_BIT30);
 		dsi_write(regs, DSI_REG_FIELD_CONTROL_EVEN, 0);
 	}
 
-	dsi_write(regs, DSI_REG_INTERRUPT_STATUS, dsi_read(regs, DSI_REG_INTERRUPT_STATUS));
+	dsi_write(regs, DSI_REG_INTERRUPT_STATUS,
+		  dsi_read(regs, DSI_REG_INTERRUPT_STATUS));
 	dsi_write(regs, DSI_REG_INTERRUPT_ENABLE, DSI_INTERRUPT_FRAME);
 	dsi_write(regs, DSI_REG_CONTINUOUS_CLOCK, bus ? 1 : 0);
 	dsi_write(regs, DSI_REG_VIDEO_PROGRAM_START, 0xFFFFFFFF);
-	dsi_write(regs, DSI_REG_CONTROL, dsi_start_mode_control(bus, start_mode));
+	dsi_write(regs, DSI_REG_CONTROL,
+		  dsi_start_mode_control(bus, start_mode));
 
 	dmb();
 }

@@ -14,9 +14,9 @@
 #include "libc.h"
 
 struct printf_info {
-	char *bf;	/* Digit buffer */
-	char zs;	/* non-zero if a digit has been written */
-	char *outstr;	/* Next output position for sprintf() */
+	char *bf;     /* Digit buffer */
+	char zs;      /* non-zero if a digit has been written */
+	char *outstr; /* Next output position for sprintf() */
 
 	/* Output a character */
 	void (*putc)(struct printf_info *info, char ch);
@@ -62,8 +62,8 @@ static void string(struct printf_info *info, char *s)
 }
 
 static const char hex_asc[] = "0123456789abcdef";
-#define hex_asc_lo(x)	hex_asc[((x) & 0x0f)]
-#define hex_asc_hi(x)	hex_asc[((x) & 0xf0) >> 4]
+#define hex_asc_lo(x) hex_asc[((x) & 0x0f)]
+#define hex_asc_hi(x) hex_asc[((x) & 0xf0) >> 4]
 
 static inline char *pack_hex_byte(char *buf, u8 byte)
 {
@@ -73,7 +73,7 @@ static inline char *pack_hex_byte(char *buf, u8 byte)
 }
 
 static void mac_address_string(struct printf_info *info, u8 *addr,
-				bool separator)
+			       bool separator)
 {
 	/* (6 * 2 hex digits), 5 colons and trailing zero */
 	char mac_addr[6 * 3];
@@ -117,7 +117,7 @@ static char *put_dec_trunc(char *buf, unsigned int q)
 			if (d3 != 0) {
 				q = (d3 * 0xcd) >> 11;
 				d3 = d3 - 10 * q;
-				*buf++ = d3 + '0';  /* next digit */
+				*buf++ = d3 + '0'; /* next digit */
 				if (q != 0)
 					*buf++ = q + '0'; /* most sign. digit */
 			}
@@ -130,7 +130,7 @@ static void ip4_addr_string(struct printf_info *info, u8 *addr)
 {
 	/* (4 * 3 decimal digits), 3 dots and trailing zero */
 	char ip4_addr[4 * 4];
-	char temp[3];	/* hold each IP quad in reverse order */
+	char temp[3]; /* hold each IP quad in reverse order */
 	char *p = ip4_addr;
 	int i, digits;
 
@@ -291,7 +291,7 @@ static int _vprintf(struct printf_info *info, const char *fmt, va_list va)
 				out(info, (char)(va_arg(va, int)));
 				break;
 			case 's':
-				p = va_arg(va, char*);
+				p = va_arg(va, char *);
 				break;
 			case 'p':
 				pointer(info, fmt, va_arg(va, void *));

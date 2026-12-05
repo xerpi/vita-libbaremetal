@@ -3,8 +3,8 @@
 #include "font.h"
 #include "display.h"
 
-#define GLYPH_SIZE	16
-#define BG_COLOR	BLACK
+#define GLYPH_SIZE 16
+#define BG_COLOR   BLACK
 
 extern uint8_t msx_font[];
 

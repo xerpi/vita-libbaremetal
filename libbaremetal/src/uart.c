@@ -3,30 +3,18 @@
 #include "uart.h"
 #include "utils.h"
 
-#define UART_REG_BASE_ADDR		0xE2030000
-#define UARTCLKGEN_REG_BASE_ADDR	0xE3105000
+#define UART_REG_BASE_ADDR	 0xE2030000
+#define UARTCLKGEN_REG_BASE_ADDR 0xE3105000
 
-#define UART_REGS(i)			((void *)(UART_REG_BASE_ADDR + (i) * 0x10000))
-#define UARTCLKGEN_REGS(i)		((void *)(UARTCLKGEN_REG_BASE_ADDR + (i) * 4))
+#define UART_REGS(i)	   ((void *)(UART_REG_BASE_ADDR + (i) * 0x10000))
+#define UARTCLKGEN_REGS(i) ((void *)(UARTCLKGEN_REG_BASE_ADDR + (i) * 4))
 
 static const uint32_t baudrate_table[] = {
-	300, 0x12710,
-	600, 0x11388,
-	1200, 0x109C4,
-	2400, 0x104E2,
-	4800, 0x10271,
-	9600, 0x10139,
-	14400, 0x100D0,
-	19200, 0x1009C,
-	28800, 0x10068,
-	38400, 0x1004E,
-	57600, 0x10034,
-	115200, 0x1001A,
-	230400, 0x1000D,
-	250000, 0x1000C,
-	460800, 0x2001A,
-	921600, 0x2000D,
-	3000000, 0x10001
+	300,	 0x12710, 600,	   0x11388, 1200,    0x109C4, 2400,
+	0x104E2, 4800,	  0x10271, 9600,    0x10139, 14400,   0x100D0,
+	19200,	 0x1009C, 28800,   0x10068, 38400,   0x1004E, 57600,
+	0x10034, 115200,  0x1001A, 230400,  0x1000D, 250000,  0x1000C,
+	460800,	 0x2001A, 921600,  0x2000D, 3000000, 0x10001
 };
 
 static uint32_t value_for_baudrate(uint32_t baudrate)
@@ -74,7 +62,7 @@ void uart_wait_ready(int bus)
 {
 	volatile uint32_t *uart_regs = UART_REGS(bus);
 
-        while (!(uart_regs[0xA] & 0x200))
+	while (!(uart_regs[0xA] & 0x200))
 		dmb();
 }
 
@@ -85,7 +73,7 @@ void uart_write(int bus, uint32_t data)
 	while (!(uart_regs[0xA] & 0x100))
 		dmb();
 
-        uart_regs[0x1C] = data;
+	uart_regs[0x1C] = data;
 }
 
 uint32_t uart_read_fifo_data_available(int bus)
@@ -95,17 +83,17 @@ uint32_t uart_read_fifo_data_available(int bus)
 
 uint32_t uart_read(int bus)
 {
-        uint32_t result;
+	uint32_t result;
 
 	volatile uint32_t *uart_regs = UART_REGS(bus);
 
 	while (!(uart_regs[0x1A] << 0x1A))
 		dmb();
 
-        result = uart_regs[0x1E];
-        uart_regs[0x15] = 0x77F;
+	result = uart_regs[0x1E];
+	uart_regs[0x15] = 0x77F;
 
-        return result;
+	return result;
 }
 
 void uart_putc(int bus, char c)

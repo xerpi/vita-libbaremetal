@@ -1,10 +1,10 @@
 #include "i2c.h"
 #include "utils.h"
 
-#define I2C0_BASE_ADDR			0xE0500000
-#define I2C1_BASE_ADDR			0xE0510000
+#define I2C0_BASE_ADDR 0xE0500000
+#define I2C1_BASE_ADDR 0xE0510000
 
-#define I2C_REGS(i)			((void *)((i) == 0 ? I2C0_BASE_ADDR : I2C1_BASE_ADDR))
+#define I2C_REGS(i) ((void *)((i) == 0 ? I2C0_BASE_ADDR : I2C1_BASE_ADDR))
 
 static inline void i2c_wait_busy(volatile uint32_t *i2c_regs)
 {
@@ -71,8 +71,10 @@ void i2c_transfer_read(int bus, uint8_t addr, uint8_t *buffer, int size)
 	i2c_wait_busy(i2c_regs);
 }
 
-void i2c_transfer_write_read(int bus, uint8_t write_addr, const uint8_t *write_buffer, int write_size,
-			     uint8_t read_addr, uint8_t *read_buffer, int read_size)
+void i2c_transfer_write_read(int bus, uint8_t write_addr,
+			     const uint8_t *write_buffer, int write_size,
+			     uint8_t read_addr, uint8_t *read_buffer,
+			     int read_size)
 {
 	int i;
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);

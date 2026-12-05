@@ -1,20 +1,20 @@
 #ifndef GPIO_H
 #define GPIO_H
 
-#define GPIO_PORT_MODE_INPUT		0
-#define GPIO_PORT_MODE_OUTPUT		1
+#define GPIO_PORT_MODE_INPUT  0
+#define GPIO_PORT_MODE_OUTPUT 1
 
-#define GPIO_INT_MODE_HIGH_LEVEL_SENS	0
-#define GPIO_INT_MODE_LOW_LEVEL_SENS	1
-#define GPIO_INT_MODE_RISING_EDGE	2
-#define GPIO_INT_MODE_FALLING_EDGE	3
+#define GPIO_INT_MODE_HIGH_LEVEL_SENS 0
+#define GPIO_INT_MODE_LOW_LEVEL_SENS  1
+#define GPIO_INT_MODE_RISING_EDGE     2
+#define GPIO_INT_MODE_FALLING_EDGE    3
 
-#define GPIO_PORT_OLED_LCD	0
-#define GPIO_PORT_SYSCON_OUT	3
-#define GPIO_PORT_SYSCON_IN	4
-#define GPIO_PORT_GAMECARD_LED	6
-#define GPIO_PORT_PS_LED	7
-#define GPIO_PORT_HDMI_BRIDGE	15
+#define GPIO_PORT_OLED_LCD     0
+#define GPIO_PORT_SYSCON_OUT   3
+#define GPIO_PORT_SYSCON_IN    4
+#define GPIO_PORT_GAMECARD_LED 6
+#define GPIO_PORT_PS_LED       7
+#define GPIO_PORT_HDMI_BRIDGE  15
 
 void gpio_set_port_mode(int bus, int port, int mode);
 int gpio_port_read(int bus, int port);

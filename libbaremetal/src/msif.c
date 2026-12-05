@@ -12,28 +12,28 @@
 #include "mbedtls/aes.h"
 #include "mbedtls/des.h"
 
-#define MSIF_BASE_ADDR		0xE0900000
+#define MSIF_BASE_ADDR 0xE0900000
 
-#define MSIF_REG_CONTROL	0x04
-#define MSIF_REG_COMMAND	0x30
-#define MSIF_REG_DATA		0x34
-#define MSIF_REG_STATUS		0x38
-#define MSIF_REG_SYSTEM		0x3C
-#define MSIF_REG_CONFIG		0xA0
+#define MSIF_REG_CONTROL 0x04
+#define MSIF_REG_COMMAND 0x30
+#define MSIF_REG_DATA	 0x34
+#define MSIF_REG_STATUS	 0x38
+#define MSIF_REG_SYSTEM	 0x3C
+#define MSIF_REG_CONFIG	 0xA0
 
-#define MSIF_COMMAND_TPC_SHIFT	12
-#define MSIF_COMMAND_SIZE_MASK	0x7FF
+#define MSIF_COMMAND_TPC_SHIFT 12
+#define MSIF_COMMAND_SIZE_MASK 0x7FF
 
-#define MSIF_CONTROL_RESET	0x0001
-#define MSIF_CONTROL_UNK2	0x0004
+#define MSIF_CONTROL_RESET 0x0001
+#define MSIF_CONTROL_UNK2  0x0004
 
-#define MSIF_STATUS_TIMEOUT	0x0100
-#define MSIF_STATUS_CRC_ERROR	0x0200
-#define MSIF_STATUS_READY	0x1000
-#define MSIF_STATUS_UNK1	0x2000
-#define MSIF_STATUS_FIFO_RW	0x4000
+#define MSIF_STATUS_TIMEOUT   0x0100
+#define MSIF_STATUS_CRC_ERROR 0x0200
+#define MSIF_STATUS_READY     0x1000
+#define MSIF_STATUS_UNK1      0x2000
+#define MSIF_STATUS_FIFO_RW   0x4000
 
-#define MSIF_SYSTEM_RESET	0x8000
+#define MSIF_SYSTEM_RESET 0x8000
 
 /* TPC codes, as in Linux include/linux/memstick.h */
 #define MS_TPC_READ_LONG_DATA	0x02
@@ -43,7 +43,7 @@
 #define MS_TPC_SET_RW_REG_ADRS	0x08
 #define MS_TPC_EX_SET_CMD	0x09
 #define MS_TPC_WRITE_REG	0x0B
-#define MS_TPC_WRITE_SHORT_DATA	0x0C
+#define MS_TPC_WRITE_SHORT_DATA 0x0C
 #define MS_TPC_WRITE_LONG_DATA	0x0D
 #define MS_TPC_SET_CMD		0x0E
 
@@ -52,25 +52,25 @@
 #define MS_TPC_MSIF_AUTH_4A 0x4A
 #define MS_TPC_MSIF_AUTH_4B 0x4B
 
-#define MS_PARAM_REG_SYS_PARAM	0x10
-#define MS_PARAM_REG_TPC_PARAM	0x17
+#define MS_PARAM_REG_SYS_PARAM 0x10
+#define MS_PARAM_REG_TPC_PARAM 0x17
 
-#define MS_INT_REG_CMDNK	0x01
-#define MS_INT_REG_BREQ		0x20
-#define MS_INT_REG_ERR		0x40
-#define MS_INT_REG_CED		0x80
+#define MS_INT_REG_CMDNK 0x01
+#define MS_INT_REG_BREQ	 0x20
+#define MS_INT_REG_ERR	 0x40
+#define MS_INT_REG_CED	 0x80
 
-#define MSPRO_CMD_READ_DATA	0x20
-#define MSPRO_CMD_WRITE_DATA	0x21
-#define MSPRO_CMD_READ_ATRB	0x24
-#define MSPRO_CMD_STOP		0x25
+#define MSPRO_CMD_READ_DATA  0x20
+#define MSPRO_CMD_WRITE_DATA 0x21
+#define MSPRO_CMD_READ_ATRB  0x24
+#define MSPRO_CMD_STOP	     0x25
 
-#define MS_STATUS0_WP		0x01
+#define MS_STATUS0_WP 0x01
 
-#define MS_SYS_PAM		0x08
-#define MS_SYS_PAR4		0x00
-#define MS_SYS_PAR8		0x40
-#define MS_SYS_SERIAL		0x80
+#define MS_SYS_PAM    0x08
+#define MS_SYS_PAR4   0x00
+#define MS_SYS_PAR8   0x40
+#define MS_SYS_SERIAL 0x80
 
 /* Status and ID registers, named as in Linux include/linux/memstick.h */
 struct [[gnu::packed]] ms_status_registers {
@@ -128,7 +128,7 @@ static void auth_get_random_data(uint8_t *buf, int size)
 }
 
 static void aes_cbc_enc(void *dst, const void *src, const void *key, void *iv,
-		        uint32_t key_size, uint32_t size)
+			uint32_t key_size, uint32_t size)
 {
 	mbedtls_aes_context aes;
 
@@ -138,7 +138,8 @@ static void aes_cbc_enc(void *dst, const void *src, const void *key, void *iv,
 	mbedtls_aes_free(&aes);
 }
 
-static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key, uint32_t size)
+static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key,
+				 uint32_t size)
 {
 	uint8_t iv[8];
 	mbedtls_des3_context des3;
@@ -152,7 +153,8 @@ static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key, ui
 
 static inline void ms_tpc(uint32_t tpc, uint32_t size)
 {
-	write16((tpc << MSIF_COMMAND_TPC_SHIFT) | (size & MSIF_COMMAND_SIZE_MASK),
+	write16((tpc << MSIF_COMMAND_TPC_SHIFT) |
+			(size & MSIF_COMMAND_SIZE_MASK),
 		MSIF_BASE_ADDR + MSIF_REG_COMMAND);
 }
 
@@ -162,7 +164,8 @@ static int ms_wait_ready(void)
 
 	do {
 		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
-	} while (!(tmp & (MSIF_STATUS_READY | MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR)));
+	} while (!(tmp & (MSIF_STATUS_READY | MSIF_STATUS_TIMEOUT |
+			  MSIF_STATUS_CRC_ERROR)));
 
 	if (tmp & (MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR))
 		return -1;
@@ -249,7 +252,7 @@ static void ms_fifo_write(const void *buff, uint32_t size)
 }
 
 static int ms_set_rw_reg_adrs(uint8_t read_addr, uint32_t read_size,
-			       uint8_t write_addr, uint32_t write_size)
+			      uint8_t write_addr, uint32_t write_size)
 {
 	uint8_t buff[4];
 
@@ -461,7 +464,8 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 				type = 0;
 			else
 				type = 0x40;
-		} else if ((status.type == status.class) || (status.class - 1 <= 2)) {
+		} else if ((status.type == status.class) ||
+			   (status.class - 1 <= 2)) {
 			uint32_t v15;
 
 			if (status.type == 0) {
@@ -482,7 +486,9 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 					type = (1 << status.class) | 0x2020;
 				} else if (status.if_mode == 7) {
 					uint32_t v16 = 0xA820;
-					if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & 0x400))
+					if (!(read16(MSIF_BASE_ADDR +
+						     MSIF_REG_STATUS) &
+					      0x400))
 						v16 = 0xE820;
 					type = (1 << status.class) | v16;
 				}
@@ -497,7 +503,8 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 
 			if (status.if_mode == 7) {
 				type = 0xA880;
-				if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & 0x400))
+				if (!(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) &
+				      0x400))
 					type = 0xE880;
 			}
 		}
@@ -509,7 +516,7 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 }
 
 /* CMAC (NIST SP 800-38B) constant for 64 bit blocks */
-#define CMAC_RB_64	0x1B
+#define CMAC_RB_64 0x1B
 
 /* Derive the CMAC subkeys K1 and K2 from L, the encrypted zero block */
 static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
@@ -526,7 +533,8 @@ static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
 }
 
 /* 3DES CMAC of data. mac is left untouched when size is 8 or less. */
-static void des3_cmac(void *mac, const void *data, const void *key, uint32_t size)
+static void des3_cmac(void *mac, const void *data, const void *key,
+		      uint32_t size)
 {
 	uint8_t l[8];
 	uint8_t zero[8] = {};
@@ -584,8 +592,7 @@ static void auth_get_param(uint32_t *param)
 
 /* Encrypt the seed with each AES-128 half of key */
 static void auth_derive_session_key(const uint8_t key[32],
-				    const uint8_t seed[16],
-				    uint8_t out_key[32])
+				    const uint8_t seed[16], uint8_t out_key[32])
 {
 	uint8_t iv[MBEDTLS_AES_BLOCK_SIZE];
 	uint8_t seed_trunc[16];
@@ -614,19 +621,24 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	memcpy(cmd48_req.session_id, session_id, sizeof(session_id));
 	cmd48_req.param = param;
 	memset(cmd48_req.reserved, 0, sizeof(cmd48_req.reserved));
-	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req, sizeof(cmd48_req));
+	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req,
+			      sizeof(cmd48_req));
 
 	/* TPC 0x49: get the card's response */
 	struct msif_auth_tpc_cmd49_resp cmd49_resp = {};
-	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp, sizeof(cmd49_resp));
+	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp,
+			     sizeof(cmd49_resp));
 
 	auth_derive_session_key(key, cmd49_resp.key_seed, session_key);
 
 	/* MAC the response data and the session ID */
 	struct msif_auth_mac1_data mac1_data;
-	memcpy(mac1_data.key_seed, cmd49_resp.key_seed, sizeof(mac1_data.key_seed));
-	memcpy(mac1_data.card_info, cmd49_resp.card_info, sizeof(mac1_data.card_info));
-	memcpy(mac1_data.challenge, cmd49_resp.challenge, sizeof(mac1_data.challenge));
+	memcpy(mac1_data.key_seed, cmd49_resp.key_seed,
+	       sizeof(mac1_data.key_seed));
+	memcpy(mac1_data.card_info, cmd49_resp.card_info,
+	       sizeof(mac1_data.card_info));
+	memcpy(mac1_data.challenge, cmd49_resp.challenge,
+	       sizeof(mac1_data.challenge));
 	memcpy(mac1_data.session_id, session_id, sizeof(mac1_data.session_id));
 
 	char mac1[0x8] = {};
@@ -637,8 +649,10 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 
 	/* MAC the session ID and the card's challenge */
 	struct msif_auth_mac2_data mac2_data;
-	memcpy(mac2_data.session_id, mac1_data.session_id, sizeof(mac2_data.session_id));
-	memcpy(mac2_data.challenge, cmd49_resp.challenge, sizeof(mac2_data.challenge));
+	memcpy(mac2_data.session_id, mac1_data.session_id,
+	       sizeof(mac2_data.session_id));
+	memcpy(mac2_data.challenge, cmd49_resp.challenge,
+	       sizeof(mac2_data.challenge));
 
 	char mac2[0x8] = {};
 	des3_cmac(mac2, &mac2_data, session_key, sizeof(mac2_data));
@@ -647,7 +661,8 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	struct msif_auth_tpc_cmd4A_req cmd4A_req;
 	memcpy(cmd4A_req.mac, mac2, sizeof(cmd4A_req.mac));
 	memset(cmd4A_req.reserved, 0, sizeof(cmd4A_req.reserved));
-	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req, sizeof(cmd4A_req));
+	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req,
+			      sizeof(cmd4A_req));
 }
 
 void msif_setup(const uint8_t key[32])

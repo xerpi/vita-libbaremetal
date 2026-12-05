@@ -72,14 +72,17 @@ static int sdif_reset(enum sdif_host host, int flags)
 		if ((soc & 0x1ff00) == 0) {
 			if (!sysroot_model_is_dolce()) {
 				if (host < SDIF_HOST_WLAN_BT) {
-					pervasive_sdif_misc_0x110_0x11C(host, 0x200);
+					pervasive_sdif_misc_0x110_0x11C(host,
+									0x200);
 					if (host != SDIF_HOST_EMMC) {
-						pervasive_reset_enter_sdif(host);
+						pervasive_reset_enter_sdif(
+							host);
 					} else {
 						if (g_skip_sdif0_reset == 1) {
 							//LOG("Skip sdif port[%d] reset\n", 0);
 						} else {
-							pervasive_reset_enter_sdif(0);
+							pervasive_reset_enter_sdif(
+								0);
 							smc(0x13C, 3, 0, 0, 0);
 						}
 					}
@@ -88,10 +91,12 @@ static int sdif_reset(enum sdif_host host, int flags)
 				}
 			} else {
 				if (host != SDIF_HOST_EMMC) {
-					pervasive_sdif_misc_0x110_0x11C(host, 0);
+					pervasive_sdif_misc_0x110_0x11C(host,
+									0);
 					pervasive_reset_enter_sdif(host);
 				} else {
-					pervasive_sdif_misc_0x110_0x11C(0, 0x200);
+					pervasive_sdif_misc_0x110_0x11C(0,
+									0x200);
 					if (g_skip_sdif0_reset == 1) {
 						//LOG("Skip sdif port[%d] reset\n", 0);
 					} else {
@@ -102,39 +107,50 @@ static int sdif_reset(enum sdif_host host, int flags)
 			}
 		} else {
 			if ((soc & 0x1ff00) == 0x100) {
-				if ((syscon_get_hardware_info() & 0xff0000) < 0x800000) {
+				if ((syscon_get_hardware_info() & 0xff0000) <
+				    0x800000) {
 					if (host != SDIF_HOST_EMMC) {
 						if (host < SDIF_HOST_MICRO_SD) {
-							pervasive_sdif_misc_0x310(host, 2);
+							pervasive_sdif_misc_0x310(
+								host, 2);
 						}
-						pervasive_reset_enter_sdif(host);
+						pervasive_reset_enter_sdif(
+							host);
 					} else {
 						pervasive_sdif_misc_0x310(0, 4);
 						if (g_skip_sdif0_reset == 1) {
 							//LOG("Skip sdif port[%d] reset\n", 0);
 						} else {
-							pervasive_reset_enter_sdif(0);
+							pervasive_reset_enter_sdif(
+								0);
 							smc(0x13C, 3, 0, 0, 0);
 						}
 					}
 				} else {
 					if (host != SDIF_HOST_EMMC) {
 						if (host == SDIF_HOST_GC) {
-							if (/*sceKernelIsAllowSdCardFromMgmt()*/ 0 == 0) {
-								pervasive_sdif_misc_0x310(1, 3);
+							if (/*sceKernelIsAllowSdCardFromMgmt()*/
+							    0 == 0) {
+								pervasive_sdif_misc_0x310(
+									1, 3);
 							} else {
-								pervasive_sdif_misc_0x310(1, 6);
+								pervasive_sdif_misc_0x310(
+									1, 6);
 							}
-						} else if (host == SDIF_HOST_WLAN_BT) {
-							pervasive_sdif_misc_0x310(2, 3);
+						} else if (host ==
+							   SDIF_HOST_WLAN_BT) {
+							pervasive_sdif_misc_0x310(
+								2, 3);
 						}
-						pervasive_reset_enter_sdif(host);
+						pervasive_reset_enter_sdif(
+							host);
 					} else {
 						pervasive_sdif_misc_0x310(0, 5);
 						if (g_skip_sdif0_reset == 1) {
 							//LOG("Skip sdif port[%d] reset\n", 0);
 						} else {
-							pervasive_reset_enter_sdif(0);
+							pervasive_reset_enter_sdif(
+								0);
 							smc(0x13C, 3, 0, 0, 0);
 						}
 					}
@@ -156,14 +172,15 @@ static int sdif_reset(enum sdif_host host, int flags)
 		pervasive_reset_exit_sdif(host);
 		pervasive_clock_enable_sdif(host);
 
-		switch(host) {
+		switch (host) {
 		case SDIF_HOST_EMMC:
 			g_sdif_host_status[host].voltages = MMC_VDD_165_195;
 			pervasive_sdif_misc_0x124(0, 1);
 			break;
 		case SDIF_HOST_GC:
 		case SDIF_HOST_MICRO_SD:
-			g_sdif_host_status[host].voltages = MMC_VDD_32_33 | MMC_VDD_33_34;
+			g_sdif_host_status[host].voltages =
+				MMC_VDD_32_33 | MMC_VDD_33_34;
 			pervasive_sdif_misc_0x124(host, 0);
 			break;
 		case SDIF_HOST_WLAN_BT:
@@ -178,36 +195,39 @@ static int sdif_reset(enum sdif_host host, int flags)
 
 	if (flags & SDIF_RESET_SW) {
 		sdhci_writeb(host, SDHCI_RESET_ALL, SDHCI_SOFTWARE_RESET);
-		while (sdhci_readb(host, SDHCI_SOFTWARE_RESET) & SDHCI_RESET_ALL)
+		while (sdhci_readb(host, SDHCI_SOFTWARE_RESET) &
+		       SDHCI_RESET_ALL)
 			;
 
 		sdhci_writeb(host, 14, SDHCI_TIMEOUT_CONTROL);
 
 		delay = 102;
 		do {
-			if (sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_STATE_STABLE)
+			if (sdhci_readl(host, SDHCI_PRESENT_STATE) &
+			    SDHCI_CARD_STATE_STABLE)
 				break;
 		} while ((host != SDIF_HOST_GC) || (delay--, delay != 0));
 
 		sdhci_writel(host, 0, SDHCI_INT_ENABLE);
 		sdhci_writel(host, 0, SDHCI_SIGNAL_ENABLE);
-		sdhci_writel(host, sdhci_readl(host, SDHCI_INT_STATUS), SDHCI_INT_STATUS);
+		sdhci_writel(host, sdhci_readl(host, SDHCI_INT_STATUS),
+			     SDHCI_INT_STATUS);
 
 		while (sdhci_readl(host, SDHCI_INT_STATUS) != 0)
 			;
 
 		enable = SDHCI_INT_RESPONSE | SDHCI_INT_DATA_END |
-				SDHCI_INT_DMA_END | SDHCI_INT_SPACE_AVAIL |
-				SDHCI_INT_DATA_AVAIL | SDHCI_INT_CARD_INSERT |
-				SDHCI_INT_CARD_REMOVE;
+			 SDHCI_INT_DMA_END | SDHCI_INT_SPACE_AVAIL |
+			 SDHCI_INT_DATA_AVAIL | SDHCI_INT_CARD_INSERT |
+			 SDHCI_INT_CARD_REMOVE;
 		if (host == SDIF_HOST_WLAN_BT)
 			enable |= SDHCI_INT_CARD_INT;
 
 		enable |= SDHCI_INT_TIMEOUT | SDHCI_INT_CRC |
-			SDHCI_INT_END_BIT | SDHCI_INT_INDEX |
-			SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_DATA_CRC |
-			SDHCI_INT_DATA_END_BIT | SDHCI_INT_ACMD12ERR |
-			SDHCI_INT_ADMA_ERROR;
+			  SDHCI_INT_END_BIT | SDHCI_INT_INDEX |
+			  SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_DATA_CRC |
+			  SDHCI_INT_DATA_END_BIT | SDHCI_INT_ACMD12ERR |
+			  SDHCI_INT_ADMA_ERROR;
 
 		sdhci_writel(host, enable, SDHCI_INT_ENABLE);
 		sdhci_writel(host, enable, SDHCI_SIGNAL_ENABLE);
@@ -224,7 +244,8 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 
 	uint32_t delay = 102;
 	do {
-		if (sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_STATE_STABLE)
+		if (sdhci_readl(host, SDHCI_PRESENT_STATE) &
+		    SDHCI_CARD_STATE_STABLE)
 			break;
 	} while ((host != SDIF_HOST_GC) || (delay--, delay != 0));
 
@@ -243,14 +264,16 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 
 		sdhci_writew(host, 0, SDHCI_CLOCK_CONTROL);
 
-		clockctrl = SDHCI_CLOCK_INT_EN |
+		clockctrl =
+			SDHCI_CLOCK_INT_EN |
 			(sdclk_freq & SDHCI_DIV_MASK) << SDHCI_DIVIDER_SHIFT |
 			((sdclk_freq & SDHCI_DIV_HI_MASK) >> SDHCI_DIV_MASK_LEN)
 				<< SDHCI_DIVIDER_HI_SHIFT;
 
 		sdhci_writew(host, clockctrl, SDHCI_CLOCK_CONTROL);
 
-		while (!(sdhci_readw(host, SDHCI_CLOCK_CONTROL) & SDHCI_CLOCK_INT_STABLE))
+		while (!(sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
+			 SDHCI_CLOCK_INT_STABLE))
 			;
 
 		/* Vita OS turns this on/off if !WLAN/BT when sending commands.
@@ -273,18 +296,20 @@ static void sdhci_cmd_done(enum sdif_host host, struct mmc_cmd *cmd)
 	if (cmd->resp_type & MMC_RSP_136) {
 		/* CRC is stripped so we need to do some shifting. */
 		for (i = 0; i < 4; i++) {
-			cmd->response[i] = sdhci_readl(host,
-					SDHCI_RESPONSE + (3-i)*4) << 8;
+			cmd->response[i] =
+				sdhci_readl(host, SDHCI_RESPONSE + (3 - i) * 4)
+				<< 8;
 			if (i != 3)
-				cmd->response[i] |= sdhci_readb(host,
-						SDHCI_RESPONSE + (3-i)*4-1);
+				cmd->response[i] |= sdhci_readb(
+					host, SDHCI_RESPONSE + (3 - i) * 4 - 1);
 		}
 	} else {
 		cmd->response[0] = sdhci_readl(host, SDHCI_RESPONSE);
 	}
 }
 
-static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd, struct mmc_data *data)
+static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
+			 struct mmc_data *data)
 {
 	unsigned int stat = 0;
 	int ret = 0;
@@ -296,7 +321,8 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd, struct mmc_da
 	   though they might use busy signaling */
 	if (cmd->cmdidx == MMC_CMD_STOP_TRANSMISSION ||
 	    ((cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK ||
-	      cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK_HS200) && !data))
+	      cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK_HS200) &&
+	     !data))
 		mask &= ~SDHCI_DATA_INHIBIT;
 
 	while (sdhci_readl(host, SDHCI_PRESENT_STATE) & mask)
@@ -304,7 +330,8 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd, struct mmc_da
 
 	mask = SDHCI_INT_RESPONSE;
 	if ((cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK ||
-	     cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK_HS200) && !data)
+	     cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK_HS200) &&
+	    !data)
 		mask = SDHCI_INT_DATA_AVAIL;
 
 	if (!(cmd->resp_type & MMC_RSP_PRESENT))
@@ -321,7 +348,7 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd, struct mmc_da
 		flags |= SDHCI_CMD_CRC;
 	if (cmd->resp_type & MMC_RSP_OPCODE)
 		flags |= SDHCI_CMD_INDEX;
-	if (data || cmd->cmdidx ==  MMC_CMD_SEND_TUNING_BLOCK ||
+	if (data || cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK ||
 	    cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK_HS200)
 		flags |= SDHCI_CMD_DATA;
 
@@ -333,8 +360,10 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd, struct mmc_da
 		if (data->flags == MMC_DATA_READ)
 			mode |= SDHCI_TRNS_READ;
 
-		sdhci_writew(host, SDHCI_MAKE_BLKSZ(SDHCI_DEFAULT_BOUNDARY_ARG,
-				data->blocksize), SDHCI_BLOCK_SIZE);
+		sdhci_writew(host,
+			     SDHCI_MAKE_BLKSZ(SDHCI_DEFAULT_BOUNDARY_ARG,
+					      data->blocksize),
+			     SDHCI_BLOCK_SIZE);
 		sdhci_writew(host, data->blocks, SDHCI_BLOCK_COUNT);
 		sdhci_writew(host, mode, SDHCI_TRANSFER_MODE);
 	}
@@ -385,7 +414,9 @@ static int sdif_mmc_send_if_cond(enum sdif_host host)
 
 	cmd.cmdidx = SD_CMD_SEND_IF_COND;
 	/* We set the bit if the host supports voltages between 2.7 and 3.6 V */
-	cmd.cmdarg = ((g_sdif_host_status[host].voltages & 0xff8000) != 0) << 8 | 0xaa;
+	cmd.cmdarg = ((g_sdif_host_status[host].voltages & 0xff8000) != 0)
+			     << 8 |
+		     0xaa;
 	cmd.resp_type = MMC_RSP_R7;
 
 	err = sdif_send_cmd(host, &cmd, nullptr);
@@ -429,9 +460,11 @@ int sdif_init(enum sdif_host host)
 	if (sdif_is_card_inserted(host)) {
 		uint8_t voltage;
 
-		if (g_sdif_host_status[host].voltages & (MMC_VDD_32_33 | MMC_VDD_33_34))
+		if (g_sdif_host_status[host].voltages &
+		    (MMC_VDD_32_33 | MMC_VDD_33_34))
 			voltage = SDHCI_POWER_330;
-		else if (g_sdif_host_status[host].voltages & (MMC_VDD_29_30 | MMC_VDD_30_31))
+		else if (g_sdif_host_status[host].voltages &
+			 (MMC_VDD_29_30 | MMC_VDD_30_31))
 			voltage = SDHCI_POWER_300;
 		else if (g_sdif_host_status[host].voltages & MMC_VDD_165_195)
 			voltage = SDHCI_POWER_180;

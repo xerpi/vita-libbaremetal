@@ -1,97 +1,101 @@
 #include "iftu.h"
 #include "utils.h"
 
-#define IFTU_BASE_ADDR				0xE5020000
-#define IFTU_CREG_BASE_ADDR			0xE5022000
+#define IFTU_BASE_ADDR	    0xE5020000
+#define IFTU_CREG_BASE_ADDR 0xE5022000
 
 /* Control registers, one block per bus */
-#define IFTU_CREGS(bus)				(IFTU_CREG_BASE_ADDR + (bus) * 0x10000)
+#define IFTU_CREGS(bus) (IFTU_CREG_BASE_ADDR + (bus) * 0x10000)
 
-#define IFTU_CREG_CONTROL			0x00
-#define IFTU_CREG_CONTROL_ENABLE		BIT(0)
+#define IFTU_CREG_CONTROL	 0x00
+#define IFTU_CREG_CONTROL_ENABLE BIT(0)
 
-#define IFTU_CREG_PLANE_CONTROL			0x04
-#define IFTU_CREG_PLANE_CONTROL_ALPHA_BLENDING	BIT(0)
-#define IFTU_CREG_PLANE_CONTROL_PLANE_A		BIT(2)
-#define IFTU_CREG_PLANE_CONTROL_PLANE_B		BIT(4)
+#define IFTU_CREG_PLANE_CONTROL		       0x04
+#define IFTU_CREG_PLANE_CONTROL_ALPHA_BLENDING BIT(0)
+#define IFTU_CREG_PLANE_CONTROL_PLANE_A	       BIT(2)
+#define IFTU_CREG_PLANE_CONTROL_PLANE_B	       BIT(4)
 
 /* Selects the configuration bank of a plane */
-#define IFTU_CREG_PLANE_CONFIG_SELECT(plane)	(0x10 + (plane) * 0x08)
+#define IFTU_CREG_PLANE_CONFIG_SELECT(plane) (0x10 + (plane) * 0x08)
 
-#define IFTU_CREG_BLENDING_CONTROL		0x20
-#define IFTU_CREG_BLENDING_SUBTRACTIVE		BIT(0)
-#define IFTU_CREG_BLENDING_ADDITIVE		BIT(1)
+#define IFTU_CREG_BLENDING_CONTROL     0x20
+#define IFTU_CREG_BLENDING_SUBTRACTIVE BIT(0)
+#define IFTU_CREG_BLENDING_ADDITIVE    BIT(1)
 
 /* Plane registers, one block per plane of each bus */
-#define IFTU_PLANE_REGS(bus, plane)		(IFTU_BASE_ADDR + (bus) * 0x10000 + (plane) * 0x1000)
+#define IFTU_PLANE_REGS(bus, plane) \
+	(IFTU_BASE_ADDR + (bus) * 0x10000 + (plane) * 0x1000)
 
-#define IFTU_PLANE_ALPHA_VALUE			0x08C
-#define IFTU_PLANE_ALPHA_CONTROL		0x0A0
-#define IFTU_PLANE_ALPHA_CONTROL_DISABLE	BIT(0)
+#define IFTU_PLANE_ALPHA_VALUE		 0x08C
+#define IFTU_PLANE_ALPHA_CONTROL	 0x0A0
+#define IFTU_PLANE_ALPHA_CONTROL_DISABLE BIT(0)
 
-#define IFTU_PLANE_CSC_CONTROL			0x100
-#define IFTU_PLANE_CSC_CONTROL_ENABLE		BIT(0)
+#define IFTU_PLANE_CSC_CONTROL	      0x100
+#define IFTU_PLANE_CSC_CONTROL_ENABLE BIT(0)
 
 /* First CSC: post-multiplication add and matrix */
-#define IFTU_PLANE_CSC0_POST_ADD_0		0x104
-#define IFTU_PLANE_CSC0_POST_ADD_1_2		0x108
-#define IFTU_PLANE_CSC0_RR			0x10C
-#define IFTU_PLANE_CSC0_RG			0x110
-#define IFTU_PLANE_CSC0_RB			0x114
-#define IFTU_PLANE_CSC0_GR			0x118
-#define IFTU_PLANE_CSC0_GG			0x11C
-#define IFTU_PLANE_CSC0_GB			0x120
-#define IFTU_PLANE_CSC0_BR			0x124
-#define IFTU_PLANE_CSC0_BG			0x128
-#define IFTU_PLANE_CSC0_BB			0x12C
+#define IFTU_PLANE_CSC0_POST_ADD_0   0x104
+#define IFTU_PLANE_CSC0_POST_ADD_1_2 0x108
+#define IFTU_PLANE_CSC0_RR	     0x10C
+#define IFTU_PLANE_CSC0_RG	     0x110
+#define IFTU_PLANE_CSC0_RB	     0x114
+#define IFTU_PLANE_CSC0_GR	     0x118
+#define IFTU_PLANE_CSC0_GG	     0x11C
+#define IFTU_PLANE_CSC0_GB	     0x120
+#define IFTU_PLANE_CSC0_BR	     0x124
+#define IFTU_PLANE_CSC0_BG	     0x128
+#define IFTU_PLANE_CSC0_BB	     0x12C
 
 /* Second CSC: post-multiplication add, matrix and clamp */
-#define IFTU_PLANE_CSC1_POST_ADD_0		0x130
-#define IFTU_PLANE_CSC1_POST_ADD_1_2		0x134
-#define IFTU_PLANE_CSC1_RR			0x138
-#define IFTU_PLANE_CSC1_RG			0x13C
-#define IFTU_PLANE_CSC1_RB			0x140
-#define IFTU_PLANE_CSC1_GR			0x144
-#define IFTU_PLANE_CSC1_GG			0x148
-#define IFTU_PLANE_CSC1_GB			0x14C
-#define IFTU_PLANE_CSC1_BR			0x150
-#define IFTU_PLANE_CSC1_BG			0x154
-#define IFTU_PLANE_CSC1_BB			0x158
-#define IFTU_PLANE_CSC1_POST_CLAMP_MAX_0	0x15C
-#define IFTU_PLANE_CSC1_POST_CLAMP_MIN_0	0x160
-#define IFTU_PLANE_CSC1_POST_CLAMP_MAX_1_2	0x164
-#define IFTU_PLANE_CSC1_POST_CLAMP_MIN_1_2	0x168
+#define IFTU_PLANE_CSC1_POST_ADD_0	   0x130
+#define IFTU_PLANE_CSC1_POST_ADD_1_2	   0x134
+#define IFTU_PLANE_CSC1_RR		   0x138
+#define IFTU_PLANE_CSC1_RG		   0x13C
+#define IFTU_PLANE_CSC1_RB		   0x140
+#define IFTU_PLANE_CSC1_GR		   0x144
+#define IFTU_PLANE_CSC1_GG		   0x148
+#define IFTU_PLANE_CSC1_GB		   0x14C
+#define IFTU_PLANE_CSC1_BR		   0x150
+#define IFTU_PLANE_CSC1_BG		   0x154
+#define IFTU_PLANE_CSC1_BB		   0x158
+#define IFTU_PLANE_CSC1_POST_CLAMP_MAX_0   0x15C
+#define IFTU_PLANE_CSC1_POST_CLAMP_MIN_0   0x160
+#define IFTU_PLANE_CSC1_POST_CLAMP_MAX_1_2 0x164
+#define IFTU_PLANE_CSC1_POST_CLAMP_MIN_1_2 0x168
 
 /* Configuration banks of a plane */
-#define IFTU_PLANE_CONFIG_REGS(bus, plane, cfg)	(IFTU_PLANE_REGS(bus, plane) + 0x200 + (cfg) * 0x100)
+#define IFTU_PLANE_CONFIG_REGS(bus, plane, cfg) \
+	(IFTU_PLANE_REGS(bus, plane) + 0x200 + (cfg) * 0x100)
 
-#define IFTU_PLANE_CONFIG_FB_PADDR		0x00
-#define IFTU_PLANE_CONFIG_SRC_X			0x24
-#define IFTU_PLANE_CONFIG_SRC_Y			0x28
-#define IFTU_PLANE_CONFIG_SRC_PIXELFMT		0x40
-#define IFTU_PLANE_CONFIG_SRC_FB_WIDTH		0x44
-#define IFTU_PLANE_CONFIG_SRC_FB_HEIGHT		0x48
-#define IFTU_PLANE_CONFIG_CONTROL		0x4C
-#define IFTU_PLANE_CONFIG_CONTROL_DISABLE	BIT(0)
-#define IFTU_PLANE_CONFIG_DST_PIXELFMT		0xA0
-#define IFTU_PLANE_CONFIG_DST_WIDTH		0xA4
-#define IFTU_PLANE_CONFIG_DST_HEIGHT		0xA8
-#define IFTU_PLANE_CONFIG_SRC_W			0xC0 /* Inverse horizontal scale */
-#define IFTU_PLANE_CONFIG_SRC_H			0xC4 /* Inverse vertical scale */
-#define IFTU_PLANE_CONFIG_SCALE_1_0		0x10000 /* 1.0 in 16.16 fixed point */
-#define IFTU_PLANE_CONFIG_DST_X			0xC8
-#define IFTU_PLANE_CONFIG_DST_Y			0xCC
+#define IFTU_PLANE_CONFIG_FB_PADDR	  0x00
+#define IFTU_PLANE_CONFIG_SRC_X		  0x24
+#define IFTU_PLANE_CONFIG_SRC_Y		  0x28
+#define IFTU_PLANE_CONFIG_SRC_PIXELFMT	  0x40
+#define IFTU_PLANE_CONFIG_SRC_FB_WIDTH	  0x44
+#define IFTU_PLANE_CONFIG_SRC_FB_HEIGHT	  0x48
+#define IFTU_PLANE_CONFIG_CONTROL	  0x4C
+#define IFTU_PLANE_CONFIG_CONTROL_DISABLE BIT(0)
+#define IFTU_PLANE_CONFIG_DST_PIXELFMT	  0xA0
+#define IFTU_PLANE_CONFIG_DST_WIDTH	  0xA4
+#define IFTU_PLANE_CONFIG_DST_HEIGHT	  0xA8
+#define IFTU_PLANE_CONFIG_SRC_W		  0xC0	  /* Inverse horizontal scale */
+#define IFTU_PLANE_CONFIG_SRC_H		  0xC4	  /* Inverse vertical scale */
+#define IFTU_PLANE_CONFIG_SCALE_1_0	  0x10000 /* 1.0 in 16.16 fixed point */
+#define IFTU_PLANE_CONFIG_DST_X		  0xC8
+#define IFTU_PLANE_CONFIG_DST_Y		  0xCC
 
 void iftu_bus_enable(enum iftu_bus bus)
 {
 	uintptr_t cregs = IFTU_CREGS(bus);
 
 	write32(IFTU_CREG_CONTROL_ENABLE, cregs + IFTU_CREG_CONTROL);
-	write32(IFTU_CREG_PLANE_CONTROL_ALPHA_BLENDING, cregs + IFTU_CREG_PLANE_CONTROL);
+	write32(IFTU_CREG_PLANE_CONTROL_ALPHA_BLENDING,
+		cregs + IFTU_CREG_PLANE_CONTROL);
 	dmb();
 }
 
-void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane, enum iftu_plane_config config)
+void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
+				  enum iftu_plane_config config)
 {
 	uintptr_t cregs = IFTU_CREGS(bus);
 
@@ -107,7 +111,8 @@ void iftu_bus_alpha_blending_control(enum iftu_bus bus, int ctrl)
 	dmb();
 }
 
-void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane, uint32_t alpha)
+void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
+			  uint32_t alpha)
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
@@ -116,21 +121,27 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane, uint32_t alp
 	else
 		write32(alpha, regs + IFTU_PLANE_ALPHA_VALUE);
 
-	write32(alpha == IFTU_PLANE_ALPHA_OPAQUE ? IFTU_PLANE_ALPHA_CONTROL_DISABLE : 0, regs + IFTU_PLANE_ALPHA_CONTROL);
+	write32(alpha == IFTU_PLANE_ALPHA_OPAQUE
+			? IFTU_PLANE_ALPHA_CONTROL_DISABLE
+			: 0,
+		regs + IFTU_PLANE_ALPHA_CONTROL);
 
 	dmb();
 }
 
-void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane, bool enabled)
+void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
+				bool enabled)
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
-	write32(enabled ? IFTU_PLANE_CSC_CONTROL_ENABLE : 0, regs + IFTU_PLANE_CSC_CONTROL);
+	write32(enabled ? IFTU_PLANE_CSC_CONTROL_ENABLE : 0,
+		regs + IFTU_PLANE_CSC_CONTROL);
 
 	dmb();
 }
 
-void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane, const struct iftu_csc_params *csc)
+void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane,
+			 const struct iftu_csc_params *csc)
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
@@ -149,7 +160,8 @@ void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane, const struct 
 	dmb();
 }
 
-void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane, const struct iftu_csc_params *csc)
+void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
+			 const struct iftu_csc_params *csc)
 {
 	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
 
@@ -166,8 +178,10 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane, const struct 
 	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC1_BB);
 	write32(csc->post_clamp_max_0, regs + IFTU_PLANE_CSC1_POST_CLAMP_MAX_0);
 	write32(csc->post_clamp_min_0, regs + IFTU_PLANE_CSC1_POST_CLAMP_MIN_0);
-	write32(csc->post_clamp_max_1_2, regs + IFTU_PLANE_CSC1_POST_CLAMP_MAX_1_2);
-	write32(csc->post_clamp_min_1_2, regs + IFTU_PLANE_CSC1_POST_CLAMP_MIN_1_2);
+	write32(csc->post_clamp_max_1_2,
+		regs + IFTU_PLANE_CSC1_POST_CLAMP_MAX_1_2);
+	write32(csc->post_clamp_min_1_2,
+		regs + IFTU_PLANE_CSC1_POST_CLAMP_MIN_1_2);
 
 	dmb();
 }
@@ -189,7 +203,8 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 	write32(fb->width, regs + IFTU_PLANE_CONFIG_SRC_FB_WIDTH);
 	write32(fb->height, regs + IFTU_PLANE_CONFIG_SRC_FB_HEIGHT);
 	write32(0, regs + IFTU_PLANE_CONFIG_CONTROL);
-	write32(IFTU_FB_PIXELFORMAT_BGRX8888_MULT, regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
+	write32(IFTU_FB_PIXELFORMAT_BGRX8888_MULT,
+		regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
 	write32(dst_w, regs + IFTU_PLANE_CONFIG_DST_WIDTH);
 	write32(dst_h, regs + IFTU_PLANE_CONFIG_DST_HEIGHT);
 	write32(IFTU_PLANE_CONFIG_SCALE_1_0, regs + IFTU_PLANE_CONFIG_SRC_W);
@@ -205,7 +220,8 @@ void iftu_plane_config_set_enabled(enum iftu_bus bus, enum iftu_plane plane,
 {
 	uintptr_t regs = IFTU_PLANE_CONFIG_REGS(bus, plane, config);
 
-	write32(enabled ? 0 : IFTU_PLANE_CONFIG_CONTROL_DISABLE, regs + IFTU_PLANE_CONFIG_CONTROL);
+	write32(enabled ? 0 : IFTU_PLANE_CONFIG_CONTROL_DISABLE,
+		regs + IFTU_PLANE_CONFIG_CONTROL);
 
 	dmb();
 }

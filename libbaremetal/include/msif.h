@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#define MS_SECTOR_SIZE	512
+#define MS_SECTOR_SIZE 512
 
 struct msif_info {
 	uint32_t unk00;
