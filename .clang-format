@@ -1,0 +1,51 @@
+# Linux kernel style, as used throughout this repository
+BasedOnStyle: LLVM
+Language: Cpp
+UseTab: Always
+TabWidth: 8
+IndentWidth: 8
+ContinuationIndentWidth: 8
+ColumnLimit: 80
+
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterStruct: false
+  AfterEnum: false
+  AfterUnion: false
+  AfterControlStatement: Never
+  BeforeElse: false
+  BeforeWhile: false
+  SplitEmptyFunction: true
+
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+
+IndentCaseLabels: false
+IndentGotoLabels: false
+IndentPPDirectives: None
+PointerAlignment: Right
+SpaceBeforeParens: ControlStatementsExceptControlMacros
+SpaceAfterCStyleCast: false
+Cpp11BracedListStyle: false
+
+AlignAfterOpenBracket: Align
+AlignConsecutiveMacros: AcrossComments
+AlignEscapedNewlines: Left
+AlignOperands: true
+AlignTrailingComments: true
+BreakBeforeBinaryOperators: None
+BinPackArguments: true
+BinPackParameters: true
+PenaltyReturnTypeOnItsOwnLine: 200
+
+SortIncludes: Never
+IncludeBlocks: Preserve
+ReflowComments: false
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+InsertNewlineAtEOF: true
