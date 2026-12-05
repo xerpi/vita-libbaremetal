@@ -8,6 +8,8 @@
 #include "sysroot.h"
 #include "utils.h"
 
+#define LCD_SPI_BUS		2
+#define LCD_BACKLIGHT_I2C_BUS	1
 #define LCD_BACKLIGHT_I2C_ADDR	0xC8
 
 /* Command list entries that are not commands */
@@ -151,11 +153,11 @@ static const uint8_t brightness_lut[] = {
 static void lcd_spi_write_cmd(const struct lcd_spi_cmd *cmd)
 {
 	uint32_t i;
-	volatile uint32_t *spi_regs = SPI_REGS(2);
+	volatile uint32_t *spi_regs = SPI_REGS(LCD_SPI_BUS);
 	uint32_t tmpbuff = 0;
 	uint32_t tmpbuff_size = 0;
 
-	pervasive_clock_enable_spi(2);
+	pervasive_clock_enable_spi(LCD_SPI_BUS);
 
 	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
 		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
@@ -219,17 +221,17 @@ static void lcd_spi_write_cmd(const struct lcd_spi_cmd *cmd)
 		;
 	dsb();
 
-	pervasive_clock_disable_spi(2);
+	pervasive_clock_disable_spi(LCD_SPI_BUS);
 }
 
 static void lcd_spi_read(uint8_t *buffer, uint32_t size, int header_bits)
 {
-	volatile uint32_t *spi_regs = SPI_REGS(2);
+	volatile uint32_t *spi_regs = SPI_REGS(LCD_SPI_BUS);
 	uint32_t readcnt = 0;
 	uint32_t tmp_bits = 0;
 	uint32_t tmp = 0;
 
-	pervasive_clock_enable_spi(2);
+	pervasive_clock_enable_spi(LCD_SPI_BUS);
 
 	while (readcnt < size) {
 		while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL) == 0)
@@ -253,7 +255,7 @@ static void lcd_spi_read(uint8_t *buffer, uint32_t size, int header_bits)
 		}
 	}
 
-	pervasive_clock_disable_spi(2);
+	pervasive_clock_disable_spi(LCD_SPI_BUS);
 }
 
 static void lcd_spi_write_cmdlist(const struct lcd_spi_cmd *cmdlist)
@@ -281,7 +283,7 @@ static void lcd_spi_write_cmdlist(const struct lcd_spi_cmd *cmdlist)
 
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_i2c_bl_cmd *cmd)
 {
-	i2c_transfer_write(1, LCD_BACKLIGHT_I2C_ADDR, (void *)cmd, 2);
+	i2c_transfer_write(LCD_BACKLIGHT_I2C_BUS, LCD_BACKLIGHT_I2C_ADDR, (void *)cmd, 2);
 }
 
 static void lcd_i2c_bl_write_cmdlist(const struct lcd_i2c_bl_cmd *cmdlist)
@@ -403,8 +405,8 @@ int lcd_init(void)
 {
 	uint16_t supplier_elective_data;
 
-	spi_init(2);
-	pervasive_clock_disable_spi(2);
+	spi_init(LCD_SPI_BUS);
+	pervasive_clock_disable_spi(LCD_SPI_BUS);
 
 	gpio_set_port_mode(0, GPIO_PORT_OLED_LCD, GPIO_PORT_MODE_OUTPUT);
 	gpio_set_port_mode(1, 7, GPIO_PORT_MODE_OUTPUT);
