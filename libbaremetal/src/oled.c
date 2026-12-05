@@ -4,10 +4,6 @@
 #include "gpio.h"
 #include "utils.h"
 
-/* TODO: Remove this */
-#define SPI_BASE_ADDR	0xE0A00000
-#define SPI_REGS(i)	((void *)(SPI_BASE_ADDR + (i) * 0x10000))
-
 #define DELAY 0x0D
 #define END 0xFF
 

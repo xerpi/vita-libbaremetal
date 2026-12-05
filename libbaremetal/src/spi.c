@@ -2,9 +2,6 @@
 #include "pervasive.h"
 #include "utils.h"
 
-#define SPI_BASE_ADDR	0xE0A00000
-#define SPI_REGS(i)	((void *)(SPI_BASE_ADDR + (i) * 0x10000))
-
 int spi_init(int bus)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
@@ -13,13 +10,13 @@ int spi_init(int bus)
 	pervasive_reset_exit_spi(bus);
 
 	if (bus == 2) {
-		spi_regs[2] = 0x30001;
-		spi_regs[5] = 0xF;
-		spi_regs[3] = 3;
+		spi_reg_write(spi_regs, SPI_REG_CONTROL, 0x30001);
+		spi_reg_write(spi_regs, SPI_REG_DMA_CONTROL, 0xF);
+		spi_reg_write(spi_regs, SPI_REG_INT_CONTROL, 3);
 	}
 
-	spi_regs[8] = 0;
-	spi_regs[8];
+	spi_reg_write(spi_regs, SPI_REG_MODE, 0);
+	spi_reg_read(spi_regs, SPI_REG_MODE);
 
 	dsb();
 
@@ -33,20 +30,20 @@ void spi_write_start(int bus)
 	/*
 	 * Flush pending data to be read from the FIFO
 	 */
-	while (spi_regs[0xA])
-		spi_regs[0];
+	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
+		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
 
-	spi_regs[0xB];
-	spi_regs[9] = 0x600;
+	spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL);
+	spi_reg_write(spi_regs, SPI_REG_INT_STATUS, 0x600);
 }
 
 void spi_write_end(int bus)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 
-	spi_regs[2] = 0;
-	spi_regs[4] = 1;
-	spi_regs[4];
+	spi_reg_write(spi_regs, SPI_REG_CONTROL, 0);
+	spi_reg_write(spi_regs, SPI_REG_START, 1);
+	spi_reg_read(spi_regs, SPI_REG_START);
 	dsb();
 }
 
@@ -54,28 +51,28 @@ void spi_write(int bus, uint32_t data)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 
-	spi_regs[1] = data;
+	spi_reg_write(spi_regs, SPI_REG_TX_FIFO, data);
 }
 
 int spi_read_available(int bus)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 
-	return spi_regs[0xA];
+	return spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL);
 }
 
 int spi_read(int bus)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 
-	return spi_regs[0];
+	return spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
 }
 
 void spi_read_end(int bus)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 
-	spi_regs[4] = 0;
-	spi_regs[4];
+	spi_reg_write(spi_regs, SPI_REG_START, 0);
+	spi_reg_read(spi_regs, SPI_REG_START);
 	dsb();
 }
