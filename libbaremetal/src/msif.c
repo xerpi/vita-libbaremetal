@@ -21,6 +21,9 @@
 #define MSIF_REG_SYSTEM		0x3C
 #define MSIF_REG_CONFIG		0xA0
 
+#define MSIF_COMMAND_TPC_SHIFT	12
+#define MSIF_COMMAND_SIZE_MASK	0x7FF
+
 #define MSIF_CONTROL_RESET	0x0001
 #define MSIF_CONTROL_UNK2	0x0004
 
@@ -32,16 +35,17 @@
 
 #define MSIF_SYSTEM_RESET	0x8000
 
-#define MS_TPC_READ_LONG_DATA	0x2000
-#define MS_TPC_READ_SHORT_DATA	0x3000
-#define MS_TPC_READ_REG		0x4000
-#define MS_TPC_GET_INT		0x7000
-#define MS_TPC_SET_RW_REG_ADRS	0x8000
-#define MS_TPC_EX_SET_CMD	0x9000
-#define MS_TPC_WRITE_REG	0xB000
-#define MS_TPC_WRITE_SHORT_DATA	0xC000
-#define MS_TPC_WRITE_LONG_DATA	0xD000
-#define MS_TPC_SET_CMD		0xE000
+/* TPC codes, as in Linux include/linux/memstick.h */
+#define MS_TPC_READ_LONG_DATA	0x02
+#define MS_TPC_READ_SHORT_DATA	0x03
+#define MS_TPC_READ_REG		0x04
+#define MS_TPC_GET_INT		0x07
+#define MS_TPC_SET_RW_REG_ADRS	0x08
+#define MS_TPC_EX_SET_CMD	0x09
+#define MS_TPC_WRITE_REG	0x0B
+#define MS_TPC_WRITE_SHORT_DATA	0x0C
+#define MS_TPC_WRITE_LONG_DATA	0x0D
+#define MS_TPC_SET_CMD		0x0E
 
 #define MS_TPC_MSIF_AUTH_48 0x48
 #define MS_TPC_MSIF_AUTH_49 0x49
@@ -142,7 +146,8 @@ static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key, ui
 
 static inline void ms_tpc(uint32_t tpc, uint32_t size)
 {
-	write16(tpc | (size & 0x7FF), MSIF_BASE_ADDR + MSIF_REG_COMMAND);
+	write16((tpc << MSIF_COMMAND_TPC_SHIFT) | (size & MSIF_COMMAND_SIZE_MASK),
+		MSIF_BASE_ADDR + MSIF_REG_COMMAND);
 }
 
 static int ms_wait_ready(void)
