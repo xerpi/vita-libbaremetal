@@ -7,6 +7,8 @@
 #define DSI_BASE_ADDR	0xE5050000
 #define DSI_REGS(i)	((void *)(DSI_BASE_ADDR + (i) * 0x10000))
 
+#define DSI_PIXEL_SIZE	24
+
 struct dsi_timing_subsubinfo {
 	uint32_t unk00;
 	uint32_t unk04;
@@ -167,17 +169,269 @@ int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 	return 0;
 }
 
+/* Head 0: the panel video program. */
+static uint32_t dsi_build_panel_program(uint32_t *program,
+					const struct dsi_timing_info *info,
+					int output)
+{
+	uint32_t *p = program;
+	uint32_t blank = output == 0 ? 0x400b4019 : 0x400b7819;
+	uint32_t width = info->htotal - (info->HFP + info->HSW);
+
+	*p++ = 0x407ffff;
+	*p++ = 0xa3000082;
+	*p++ = 0x28000004;
+	*p++ = 0x10000001;
+	*p++ = blank;
+	*p++ = ((info->VSW + info->VBP - 2) & 0xffff) | 0x4020000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = blank;
+	*p++ = ((info->vtotal - 1 - info->VSW - info->VBP - info->VFP) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = ((info->HBP * 768 - 0xa00) & 0xffffff) | 0x40000019;
+	*p++ = (((width - info->HBP) * 768) & 0xffffff) | 0x4000003e;
+	*p++ = ((info->VFP - 1) & 0xffff) | 0x4020000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = blank;
+	*p++ = 0xc000000;
+
+	return p - program;
+}
+
+/* Head 1, output 1: a program with fixed blanking packets. */
+static uint32_t dsi_build_fixed_program(uint32_t *program,
+					const struct dsi_timing_info *info,
+					int lanes)
+{
+	uint32_t *p = program;
+	uint32_t width = info->htotal - (info->HFP + info->HSW + info->HBP);
+	uint32_t pixels;
+
+	if (info->flags & (1 << 3))
+		width -= 2;
+
+	pixels = ((width * 768) & 0xffffff) | 0x4000003e;
+
+	*p++ = 0x40effff;
+	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
+	*p++ = 0x28000004;
+	*p++ = 0x10000001;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = ((info->VBP + info->VSW - 3) & 0xffff) | 0x4010000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = 0x40005619;
+	*p++ = pixels;
+	*p++ = 0x40015019;
+	*p++ = ((info->vtotal - 2 - info->VSW - info->VBP - info->VFP) & 0xffff) | 0x4030000;
+	*p++ = 0x10000021;
+	*p++ = 0x40005619;
+	*p++ = pixels;
+	*p++ = 0x40015019;
+	*p++ = 0x10000021;
+	*p++ = ((info->VFP - 2) & 0xffff) | 0x4010000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = 0xc000000;
+
+	return p - program;
+}
+
+/*
+ * A horizontal blanking period: a blanking packet of the given size when the
+ * mode flag asks for one, otherwise a wait for the given event.
+ */
+static uint32_t dsi_blank(int use_packet, uint32_t bytes, uint32_t wait, uint32_t vc)
+{
+	if (use_packet)
+		return ((bytes & 0xffff) << 8) | 0x40000019 | vc;
+	return wait;
+}
+
+/* The pixel stream packet of one line. */
+static uint32_t dsi_pixels(uint32_t width, uint32_t pixel_size, uint32_t vc)
+{
+	if (pixel_size == 24)
+		return ((width * 768) & 0xffffff) | 0x4000003e | vc;
+	return ((width * 960) & 0xffff00) | 0x40000029 | vc;
+}
+
+/* Head 1: a progressive HDMI video program. */
+static uint32_t dsi_build_progressive_program(uint32_t *program,
+					      const struct dsi_timing_info *info,
+					      int lanes, uint32_t pixel_size)
+{
+	uint32_t *p = program;
+	uint32_t flags = info->flags;
+	uint32_t width = info->htotal - (info->HFP + info->HSW + info->HBP);
+	uint32_t lines = info->vtotal - (info->VFP + info->VSW + info->VBP);
+	uint32_t hfp = dsi_blank(1, (info->HFP * pixel_size >> 3) - 12, 0, 0);
+	uint32_t hsw = dsi_blank(flags & 2, (info->HSW * pixel_size >> 3) - 10, 0x28000002, 0);
+	uint32_t hbp = dsi_blank(flags & 4, (info->HBP * pixel_size >> 3) - 10, 0x28000010, 0);
+	uint32_t pixels = dsi_pixels(width, pixel_size, 0);
+
+	*p++ = (flags & 1) ? 0x417ffff : 0x40dffff;
+	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
+	*p++ = 0x28000004;
+	*p++ = 0x10000001;
+	*p++ = hsw;
+	*p++ = 0x10000031;
+	*p++ = ((info->VSW - 2) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = hsw;
+	*p++ = 0x10000031;
+	*p++ = 0x28000008;
+	*p++ = 0x10000011;
+	*p++ = hsw;
+	*p++ = 0x10000031;
+	*p++ = ((info->VBP - 2) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = hsw;
+	*p++ = 0x10000031;
+
+	if (flags & 1) {
+		*p++ = 0x28000001;
+		*p++ = 0x10000021;
+		*p++ = hsw;
+		*p++ = 0x10000031;
+		*p++ = hbp;
+		*p++ = pixels;
+		*p++ = hfp;
+		*p++ = ((lines - 2) & 0xffff) | 0x4050000;
+		*p++ = 0x10000021;
+		*p++ = hsw;
+		*p++ = 0x10000031;
+		*p++ = hbp;
+		*p++ = pixels;
+		*p++ = hfp;
+		*p++ = 0x10000021;
+		*p++ = hsw;
+		*p++ = 0x10000031;
+		*p++ = ((info->VFP - 2) & 0xffff) | 0x4030000;
+	} else {
+		*p++ = ((lines - 1) & 0xffff) | 0x4050000;
+		*p++ = 0x28000001;
+		*p++ = 0x10000021;
+		*p++ = hsw;
+		*p++ = 0x10000031;
+		*p++ = hbp;
+		*p++ = pixels;
+		*p++ = ((info->VFP - 1) & 0xffff) | 0x4030000;
+	}
+
+	*p++ = 0x28000001;
+	*p++ = 0x10000021;
+	*p++ = hsw;
+	*p++ = 0x10000031;
+	*p++ = 0xc000000;
+
+	return p - program;
+}
+
+/*
+ * Head 1: an interlaced HDMI video program, both fields. The video is sent on
+ * virtual channel 2, the vertical sync of the second field on channel 3.
+ */
+static uint32_t dsi_build_interlaced_program(uint32_t *program,
+					     const struct dsi_timing_info *info,
+					     int lanes, uint32_t pixel_size)
+{
+	uint32_t *p = program;
+	uint32_t flags = info->flags;
+	uint32_t width = info->htotal - (info->HFP + info->HSW + info->HBP);
+	uint32_t lines = (info->vtotal + 1 - 2 * (info->VSW + info->VFP + info->VBP)) >> 1;
+	uint32_t hsw = dsi_blank(flags & 2, (info->HSW * pixel_size >> 3) - 10, 0x28000002, 0x80);
+	uint32_t hbp = dsi_blank(flags & 4, (info->HBP * pixel_size >> 3) - 10, 0x28000010, 0x80);
+	uint32_t pixels = dsi_pixels(width, pixel_size, 0x80);
+	uint32_t active = ((lines - 1) & 0xffff) | 0x4050000;
+
+	*p++ = 0x415ffff;
+	*p++ = lanes == 3 ? 0xa30000a4 : 0xa30000a2;
+
+	/* First field */
+	*p++ = 0x28800005;
+	*p++ = 0x10000081;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = ((info->VSW - 2) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = 0x28000008;
+	*p++ = 0x10000091;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = ((info->VBP - 3) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = active;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = hbp;
+	*p++ = pixels;
+	*p++ = (info->VFP & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+
+	/* Second field */
+	*p++ = 0x28000004;
+	*p++ = 0x100000c1;
+	*p++ = ((info->VSW - 1) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = 0x28000008;
+	*p++ = 0x100000d1;
+	*p++ = ((info->VBP - 2) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = active;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = hbp;
+	*p++ = pixels;
+	*p++ = ((info->VFP - 1) & 0xffff) | 0x4030000;
+	*p++ = 0x28000001;
+	*p++ = 0x100000a1;
+	*p++ = hsw;
+	*p++ = 0x100000b1;
+	*p++ = 0xc000000;
+
+	return p - program;
+}
+
 void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 {
-	static const int pixel_size = 24;
+	static const uint32_t pixel_size = DSI_PIXEL_SIZE;
 
-	uint32_t packet[64];
-	uint32_t packet_length;
+	uint32_t program[64];
+	uint32_t program_length;
 	const struct dsi_timing_subinfo *subinfo;
 	const struct dsi_timing_info *timing_info = dsi_get_timing_info_for_vic(vic);
 	volatile uint32_t *dsi_regs = DSI_REGS(bus);
 	int lanes = dsi_lanes_for_bus[bus];
-	int unk07 = dsi_unk07_for_bus[bus];
+	int output = dsi_unk07_for_bus[bus];
+	uint32_t i;
 
 	pervasive_dsi_misc_unk_enable(bus);
 
@@ -216,325 +470,31 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		dsi_regs[0x20F] = subinfo->unk04 | (subinfo->unk04 << 16);
 	}
 
-	uint32_t flags = timing_info->flags;
-	uint32_t mode = timing_info->mode;
-	uint32_t htotal = timing_info->htotal;
-	uint32_t vtotal = timing_info->vtotal;
-	uint32_t HFP = timing_info->HFP;
-	uint32_t HBP = timing_info->HBP;
-	uint32_t HSW = timing_info->HSW;
-	uint32_t hactive = htotal - (HFP + HSW + HBP);
-	uint32_t VFP = timing_info->VFP;
-	uint32_t VSW = timing_info->VSW;
-	uint32_t VBP = timing_info->VBP;
-	uint32_t vactive = vtotal - (VFP + VSW + VBP);
-
-	if (bus == 1) {
+	if (bus == DSI_BUS_1) {
 		dsi_regs[0x20D] = 0xF;
 		dsi_regs[0x20E] = 0;
 		dsi_regs[0x201] = 1;
 		dsi_regs[0x145] = 0xFFFFFFFF;
 
-		if (unk07 == 1) {
-			if (((flags << 0x1C) & 0x80000000) != 0)
-				hactive -= 2;
-
-			packet[0] = 0x40effff;
-			if (lanes == 3)
-				packet[1] = 0xa30000a4;
-			else
-				packet[1] = 0xa30000a2;
-			packet[2] = 0x28000004;
-			packet[3] = 0x10000001;
-			packet[4] = 0x28000001;
-			packet[5] = 0x10000021;
-			packet[6] = (((VBP + VSW) - 3) & 0xffff) | 0x4010000;
-			packet[7] = 0x28000001;
-			packet[8] = 0x10000021;
-			packet[9] = 0x28000001;
-			packet[10] = 0x10000021;
-			packet[11] = 0x40005619;
-			packet[12] = ((hactive * 768) & 0xffffffU) | 0x4000003e;
-			packet[13] = 0x40015019;
-			packet[14] = (((((vtotal - 2) - VSW) - VBP) - VFP) & 0xffff) | 0x4030000;
-			packet[15] = 0x10000021;
-			packet[16] = 0x40005619;
-			packet[17] = ((hactive * 768) & 0xffffffU) | 0x4000003e;
-			packet[18] = 0x40015019;
-			packet[19] = 0x10000021;
-			packet[20] = ((VFP - 2) & 0xffff) | 0x4010000;
-			packet[21] = 0x28000001;
-			packet[22] = 0x10000021;
-			packet[23] = 0xc000000;
-			packet_length = 24;
-			goto packet_write;
-		}
-
-		uint32_t uVar6;
-		uint32_t *puVar4;
-
-		if (mode == 0) {
-			uint32_t foo1;
-			uint32_t foo2;
-			uint32_t foo3;
-			uVar6 = VBP - 2;
-
-			if (flags & 1)
-				foo1 = ((HFP * pixel_size >> 3) - 0xc) | 0x80000000;
-			else
-				foo1 = 0;
-
-			if (flags & 2)
-				foo2 = ((HSW * pixel_size >> 3) - 10) | 0x80000000;
-			else
-				foo2 = 0;
-
-			if (flags & 4)
-				foo3 = ((HBP * pixel_size >> 3) - 10) | 0x80000000;
-			else
-				foo3 = 0;
-
-			if (foo1)
-				packet[0] = 0x417ffff;
-			else
-				packet[0] = 0x40dffff;
-			if (lanes == 3)
-				packet[1] = 0xa30000a4;
-			else
-				packet[1] = 0xa30000a2;
-			packet[2] = 0x28000004;
-			packet[3] = 0x10000001;
-			packet[5] = 0x10000031;
-			packet[8] = 0x10000021;
-			packet[10] = 0x10000031;
-			packet[12] = 0x10000011;
-			packet[14] = 0x10000031;
-			packet[17] = 0x10000021;
-			if (foo2 == 0)
-				packet[18] = 0x28000002;
-			else
-				packet[18] = ((foo2 & 0xffff) << 8) | 0x40000019;
-			packet[19] = 0x10000031;
-			if (foo1 == 0) {
-				packet[20] = ((vactive - 1) & 0xffff) | 0x4050000;
-				packet[21] = 0x28000001;
-				packet[22] = 0x10000021;
-				if (foo2 != 0)
-					packet[23] = ((foo2 & 0xffff) << 8) | 0x40000019;
-				else
-					packet[23] = 0x28000002;
-				packet[24] = 0x10000031;
-				if (foo3 != 0)
-					packet[25] = ((foo3 & 0xffff) << 8) | 0x40000019;
-				else
-					packet[25] = 0x28000010;
-				if (pixel_size == 0x18)
-					packet[26] = (hactive * 768 & 0xffffffU) | 0x4000003e;
-				else
-					packet[26] = (hactive * 960 & 0xffff00U) | 0x40000029;
-				packet[27] = ((VFP - 1) & 0xffff) | 0x4030000;
-				packet[28] = 0x28000001;
-				packet[29] = 0x10000021;
-				if (foo2 != 0)
-					packet[30] = ((foo2 & 0xffff) << 8) | 0x40000019;
-				else
-					packet[30] = 0x28000002;
-				packet[31] = 0x10000031;
-				puVar4 = &packet[32];
-			} else {
-				packet[20] = 0x28000001;
-				packet[21] = 0x10000021;
-				if (foo2 != 0)
-					packet[22] = ((foo2 & 0xffff) << 8) | 0x40000019;
-				else
-					packet[22] = 0x28000002;
-				packet[23] = 0x10000031;
-				if (foo3 != 0)
-					packet[24] = ((foo3 & 0xffff) << 8) | 0x40000019;
-				else
-					packet[24] = 0x28000010;
-				if (pixel_size == 0x18)
-					packet[25] = (hactive * 768 & 0xffffffU) | 0x4000003e;
-				else
-					packet[25] = (hactive * 960 & 0xffff00U) | 0x40000029;
-				packet[26] = (foo1 & 0xffff) << 8 | 0x40000019;
-				packet[28] = 0x10000021;
-				packet[27] = ((vactive - 2) & 0xffff) | 0x4050000;
-				if (foo2 != 0)
-					packet[29] = (foo2 & 0xffff) << 8 | 0x40000019;
-				else
-					packet[29] = 0x28000002;
-				packet[30] = 0x10000031;
-				if (foo3 == 0)
-					packet[31] = 0x28000010;
-				else
-					packet[31] = (foo3 & 0xffff) << 8 | 0x40000019;
-				if (pixel_size == 0x18)
-					packet[32] = ((hactive * 768) & 0xffffffU) | 0x4000003e;
-				else
-					packet[32] = ((hactive * 960) & 0xffff00U) | 0x40000029;
-				packet[33] = (foo1 & 0xffff) << 8 | 0x40000019;
-				packet[34] = 0x10000021;
-				if (foo2 == 0)
-					packet[35] = 0x28000002;
-				else
-					packet[35] = (foo2 & 0xffff) << 8 | 0x40000019;
-				packet[36] = 0x10000031;
-				packet[37] = ((VFP - 2) & 0xffff) | 0x4030000;
-				packet[38] = 0x28000001;
-				packet[39] = 0x10000021;
-				if (foo2 == 0)
-					packet[40] = 0x28000002;
-				else
-					packet[40] = (foo2 & 0xffff) << 8 | 0x40000019;
-				packet[41] = 0x10000031;
-				puVar4 = &packet[42];
-			}
-			*puVar4 = 0xc000000;
-			packet_length = (int)puVar4 + (4 - (int)packet);
-		} else {
-			uint32_t tmp1;
-			uint32_t tmp2;
-			uVar6 = VBP - 3;
-
-			if (flags & 2)
-				tmp1 = (((HSW * pixel_size) >> 3) - 10) | 0x80000000;
-			else
-				tmp1 = 0;
-
-			if (flags & 4)
-				tmp2 = (((HBP * pixel_size) >> 3) - 10) | 0x80000000;
-			else
-				tmp2 = 0;
-
-			packet[0] = 0x415ffff;
-			if (lanes == 3)
-				packet[1] = 0xa30000a4;
-			else
-				packet[1] = 0xa30000a2;
-			packet[2] = 0x28800005;
-			packet[3] = 0x10000081;
-			packet[5] = 0x100000b1;
-			packet[8] = 0x100000a1;
-			packet[10] = 0x100000b1;
-			packet[12] = 0x10000091;
-			packet[14] = 0x100000b1;
-			packet[17] = 0x100000a1;
-			packet[19] = 0x100000b1;
-			packet[20] = ((((vtotal + 1 - 2 * (VSW + VFP + VBP)) >> 1) - 1) & 0xffff) | 0x4050000;
-			packet[21] = 0x28000001;
-			packet[22] = 0x100000a1;
-			if (tmp1 == 0)
-				packet[23] = 0x28000002;
-			else
-				packet[23] = (tmp1 & 0xffff) << 8 | 0x40000099;
-			packet[24] = 0x100000b1;
-			if (tmp2 != 0)
-				packet[25] = (tmp2 & 0xffff) << 8 | 0x40000099;
-			else
-				packet[25] = 0x28000010;
-			if (pixel_size == 0x18)
-				packet[26] = ((hactive * 768) & 0xffffffU) | 0x400000be;
-			else
-				packet[26] = ((hactive * 960) & 0xffff00U) | 0x400000a9;
-			packet[27] = (VFP & 0xffff) | 0x4030000;
-			packet[28] = 0x28000001;
-			packet[29] = 0x100000a1;
-			packet[31] = 0x100000b1;
-			packet[32] = 0x28000004;
-			packet[33] = 0x100000c1;
-			packet[34] = ((VSW - 1) & 0xffff) | 0x4030000;
-			packet[35] = 0x28000001;
-			packet[36] = 0x100000a1;
-			packet[38] = 0x100000b1;
-			packet[39] = 0x28000008;
-			packet[40] = 0x100000d1;
-			packet[41] = ((VBP - 2) & 0xffff) | 0x4030000;
-			packet[42] = 0x28000001;
-			packet[43] = 0x100000a1;
-			packet[45] = 0x100000b1;
-			packet[46] = packet[20];
-			packet[47] = 0x28000001;
-			packet[48] = 0x100000a1;
-			if (tmp1 == 0)
-				packet[49] = 0x28000002;
-			else
-				packet[49] = (tmp1 & 0xffff) << 8 | 0x40000099;
-			packet[50] = 0x100000b1;
-			if (tmp2 != 0)
-				packet[51] = (tmp2 & 0xffff) << 8 | 0x40000099;
-			else
-				packet[51] = 0x28000010;
-			if (pixel_size == 0x18)
-				packet[52] = ((hactive * 768) & 0xffffffU) | 0x400000be;
-			else
-				packet[52] = ((hactive * 960) & 0xffff00U) | 0x400000a9;
-			packet[53] = ((VFP - 1) & 0xffff) | 0x4030000;
-			packet[54] = 0x28000001;
-			packet[55] = 0x100000a1;
-			if (tmp1 != 0)
-				packet[56] = (tmp1 & 0xffff) << 8 | 0x40000099;
-			else
-				packet[56] = 0x28000002;
-			packet[57] = 0x100000b1;
-			packet[58] = 0xc000000;
-			packet[18] = packet[23];
-			packet[30] = packet[49];
-			packet[37] = packet[49];
-			packet[44] = packet[49];
-			packet_length = 0xec;
-		}
-
-		packet[4] = packet[18];
-		packet[6] = ((VSW - 2) & 0xffff) | 0x4030000;
-		packet[7] = 0x28000001;
-		packet[9] = packet[18];
-		packet[11] = 0x28000008;
-		packet[13] = packet[18];
-		packet[15] = (uVar6 & 0xffff) | 0x4030000;
-		packet[16] = 0x28000001;
-		packet_length = packet_length >> 2;
-		if (packet_length > 0)
-			goto packet_write;
+		if (output == 1)
+			program_length = dsi_build_fixed_program(program, timing_info, lanes);
+		else if (timing_info->mode == 0)
+			program_length = dsi_build_progressive_program(program, timing_info,
+								       lanes, pixel_size);
+		else
+			program_length = dsi_build_interlaced_program(program, timing_info,
+								      lanes, pixel_size);
 	} else {
 		dsi_regs[0x20D] = 7;
 		dsi_regs[0x20E] = 0;
 		dsi_regs[0x201] = 1;
 		dsi_regs[0x145] = 0xFFFFFFFF;
 
-		packet[0] = 0x407ffff;
-		packet[1] = 0xa3000082;
-		packet[2] = 0x28000004;
-		packet[3] = 0x10000001;
-		if (unk07 == 0)
-			packet[4] = 0x400b4019;
-		else
-			packet[4] = 0x400b7819;
-		packet[5] = (((VSW + VBP) - 2) & 0xffff) | 0x4020000;
-		packet[6] = 0x28000001;
-		packet[7] = 0x10000021;
-		if (unk07 == 0)
-			packet[8] = 0x400b4019;
-		else
-			packet[8] = 0x400b7819;
-		packet[9] = (((((vtotal - 1) - VSW) - VBP) - VFP) & 0xffff) | 0x4030000;
-		packet[10] = 0x28000001;
-		packet[11] = 0x10000021;
-		packet[12] = (((HBP * 768) - 0xa00) & 0xffffff) | 0x40000019;
-		packet[13] = ((((htotal - (HFP + HSW)) - HBP) * 768) & 0xffffff) | 0x4000003e;
-		packet[14] = ((VFP - 1) & 0xffff) | 0x4020000;
-		packet[15] = 0x28000001;
-		packet[16] = 0x10000021;
-		if (unk07 == 0)
-			packet[17] = 0x400b4019;
-		else
-			packet[17] = 0x400b7819;
-		packet[18] = 0xc000000;
-		packet_length = 19;
-packet_write:
-		for (uint32_t i = 0; i < packet_length; i++)
-			dsi_regs[0x140] = packet[i];
+		program_length = dsi_build_panel_program(program, timing_info, output);
 	}
+
+	for (i = 0; i < program_length; i++)
+		dsi_regs[0x140] = program[i];
 
 	dsi_regs[0x147] = 1;
 }
@@ -562,7 +522,7 @@ void dsi_stop_master(enum dsi_bus bus)
 
 void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t unk)
 {
-	static const uint32_t pixel_size = 24;
+	static const uint32_t pixel_size = DSI_PIXEL_SIZE;
 	static const uint32_t intr_mask = 2;
 
 	static const uint32_t lookup[] = {2, 2, 3, 4};
