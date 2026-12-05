@@ -1,4 +1,5 @@
 #include "sysroot.h"
+#include "utils.h"
 
 static const struct sysroot_buffer *sysroot;
 
@@ -14,7 +15,7 @@ uint32_t sysroot_get_hw_info(void)
 
 int sysroot_model_is_vita(void)
 {
-	const uint16_t device_type = __builtin_bswap16(sysroot->device_type);
+	const uint16_t device_type = bswap16(sysroot->device_type);
 
 	if ((device_type - 0x100 > 0x11) || sysroot_model_is_dolce()) {
 		const uint32_t hw_info_mask = sysroot->hw_info & 0xFF0000;
@@ -32,9 +33,8 @@ int sysroot_model_is_vita(void)
 
 int sysroot_model_is_dolce(void)
 {
-	const uint16_t device_config =
-		__builtin_bswap16(sysroot->device_config);
-	const uint16_t device_type = __builtin_bswap16(sysroot->device_type);
+	const uint16_t device_config = bswap16(sysroot->device_config);
+	const uint16_t device_type = bswap16(sysroot->device_type);
 	const uint32_t hw_info_mask = sysroot->hw_info & 0xFF0000;
 
 	if (device_type == 0x101 && device_config == 0x408)
@@ -68,10 +68,9 @@ int sysroot_model_is_vita2k(void)
 
 int sysroot_model_is_diag(void)
 {
-	const uint16_t device_config =
-		__builtin_bswap16(sysroot->device_config);
-	const uint16_t device_type = __builtin_bswap16(sysroot->device_type);
-	const uint16_t type = __builtin_bswap16(sysroot->type);
+	const uint16_t device_config = bswap16(sysroot->device_config);
+	const uint16_t device_type = bswap16(sysroot->device_type);
+	const uint16_t type = bswap16(sysroot->type);
 
 	if (device_type != 0x103 || device_config != 0x10)
 		return 0;
