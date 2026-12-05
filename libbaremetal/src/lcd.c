@@ -11,6 +11,12 @@
 #define LCD_BACKLIGHT_I2C_BUS  1
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
 
+#define LCD_BL_REG_BRIGHTNESS 0x05
+#define LCD_BL_REG_ENABLE     0x0E
+
+/* Brightness 1, the dimmest level */
+#define LCD_BL_BRIGHTNESS_MIN 0x19
+
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_bl_cmd *cmd)
 {
 	i2c_transfer_write(LCD_BACKLIGHT_I2C_BUS, LCD_BACKLIGHT_I2C_ADDR, cmd,
@@ -38,17 +44,17 @@ static void lcd_bl_set_brightness(uint32_t brightness)
 		spi_dbi_write_cmdlist(LCD_SPI_BUS, lcd_cmd_disp_off);
 		return;
 	} else if (brightness == 1) {
-		pwm = 0x19;
+		pwm = LCD_BL_BRIGHTNESS_MIN;
 	} else { /* brightness >= 2 */
 		pwm = lcd_brightness_lut[((brightness - 2) * 16) / 65534];
 	}
 
 	if (pwm == 0) {
-		lcd_bl_write(5, 0);
-		lcd_bl_write(0xE, 0);
+		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
+		lcd_bl_write(LCD_BL_REG_ENABLE, 0);
 	} else {
-		lcd_bl_write(0xE, 1);
-		lcd_bl_write(5, pwm);
+		lcd_bl_write(LCD_BL_REG_ENABLE, 1);
+		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
 	}
 }
 
