@@ -9,12 +9,79 @@ static uint32_t g_baryon_version;
 static uint32_t g_hardware_info;
 static uint8_t g_hardware_flags[16];
 
+/* Packet layout */
+#define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
+#define SYSCON_TX_MAX_SIZE    32
+#define SYSCON_RX_HEADER_SIZE 4 /* status (16 bits), length, result */
+#define SYSCON_RX_RESULT      3
+#define SYSCON_RX_MAX_SIZE    128
+
+#define SYSCON_PARAMS_MAX_SIZE (SYSCON_TX_MAX_SIZE - SYSCON_TX_HEADER_SIZE - 1)
+#define SYSCON_REPLY_MAX_SIZE  (SYSCON_RX_MAX_SIZE - SYSCON_RX_HEADER_SIZE)
+
+/* Results that mean syscon could not take the command yet */
+#define SYSCON_RESULT_BUSY  0x80
+#define SYSCON_RESULT_RETRY 0x81
+
+static void syscon_raw_write(const uint8_t *packet, size_t size)
+{
+	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
+	spi_write(0, packet, size);
+	gpio_port_set(0, GPIO_PORT_SYSCON_OUT);
+}
+
+static void syscon_raw_read(uint8_t *buffer, size_t size)
+{
+	while (!gpio_query_intr(0, GPIO_PORT_SYSCON_IN))
+		;
+
+	gpio_acquire_intr(0, GPIO_PORT_SYSCON_IN);
+
+	spi_read(0, buffer, size);
+
+	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
+}
+
+int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
+	       void *reply, size_t reply_size)
+{
+	uint8_t tx[SYSCON_TX_MAX_SIZE];
+	uint8_t rx[SYSCON_RX_MAX_SIZE];
+	const uint8_t *p = params;
+	size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
+	uint8_t sum, result;
+	size_t i;
+
+	if (params_size > SYSCON_PARAMS_MAX_SIZE ||
+	    reply_size > SYSCON_REPLY_MAX_SIZE)
+		return -1;
+
+	tx[0] = cmd & 0xFF;
+	tx[1] = cmd >> 8;
+	tx[2] = params_size + 1;
+	for (i = 0; i < params_size; i++)
+		tx[SYSCON_TX_HEADER_SIZE + i] = p[i];
+
+	sum = 0;
+	for (i = 0; i < tx_size; i++)
+		sum += tx[i];
+	tx[tx_size] = ~sum;
+
+	do {
+		syscon_raw_write(tx, tx_size + 1);
+		syscon_raw_read(rx, sizeof(rx));
+		result = rx[SYSCON_RX_RESULT];
+	} while (result == SYSCON_RESULT_BUSY || result == SYSCON_RESULT_RETRY);
+
+	if (reply_size)
+		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], reply_size);
+
+	return result;
+}
+
 int syscon_init(void)
 {
-	uint8_t baryon_version[SYSCON_RX_HEADER_SIZE +
-			       sizeof(g_baryon_version)];
-	uint8_t hw_info[SYSCON_RX_HEADER_SIZE + sizeof(g_hardware_info)];
-	uint8_t hw_flags[SYSCON_RX_HEADER_SIZE + sizeof(g_hardware_flags)];
+	uint8_t config[2] = {};
 
 	spi_init(0);
 
@@ -22,139 +89,50 @@ int syscon_init(void)
 	gpio_set_port_mode(0, GPIO_PORT_SYSCON_IN, GPIO_PORT_MODE_INPUT);
 	gpio_set_intr_mode(0, GPIO_PORT_SYSCON_IN, GPIO_INT_MODE_FALLING_EDGE);
 
-	syscon_command_read(1, baryon_version, sizeof(baryon_version));
-	memcpy(&g_baryon_version, &baryon_version[SYSCON_RX_DATA],
-	       sizeof(g_baryon_version));
+	syscon_cmd(1, nullptr, 0, &g_baryon_version, sizeof(g_baryon_version));
 
 	if (g_baryon_version > 0x1000003)
-		syscon_short_command_write(0x80, 0x12, 2);
+		config[0] = 0x12;
 	else if (g_baryon_version > 0x70501)
-		syscon_short_command_write(0x80, 2, 2);
+		config[0] = 2;
+	if (config[0])
+		syscon_cmd(0x80, config, sizeof(config), nullptr, 0);
 
-	syscon_command_read(5, hw_info, sizeof(hw_info));
-	memcpy(&g_hardware_info, &hw_info[SYSCON_RX_DATA],
-	       sizeof(g_hardware_info));
-
-	syscon_command_read(6, hw_flags, sizeof(hw_flags));
-	memcpy(g_hardware_flags, &hw_flags[SYSCON_RX_DATA],
-	       sizeof(g_hardware_flags));
+	syscon_cmd(5, nullptr, 0, &g_hardware_info, sizeof(g_hardware_info));
+	syscon_cmd(6, nullptr, 0, g_hardware_flags, sizeof(g_hardware_flags));
 
 	return 0;
 }
 
-/* Largest packet: the header, scratchpad write parameters and checksum */
-#define SYSCON_TX_MAX_SIZE 32
-
-static void syscon_raw_write(const uint8_t *buffer, int length)
-{
-	uint8_t packet[SYSCON_TX_MAX_SIZE];
-	uint8_t sum = 0;
-	int i;
-
-	for (i = 0; i < length; i++) {
-		packet[i] = buffer[i];
-		sum += buffer[i];
-	}
-	packet[length] = ~sum;
-
-	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
-	spi_write(0, packet, length + 1);
-	gpio_port_set(0, GPIO_PORT_SYSCON_OUT);
-}
-
-static void syscon_raw_read(uint8_t *buffer, int max_length)
-{
-	while (!gpio_query_intr(0, GPIO_PORT_SYSCON_IN))
-		;
-
-	gpio_acquire_intr(0, GPIO_PORT_SYSCON_IN);
-
-	spi_read(0, buffer, max_length);
-
-	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
-}
-
-void syscon_transfer(const uint8_t *tx, int tx_size, uint8_t *rx,
-		     int max_rx_size)
-{
-	uint8_t ret;
-
-	do {
-		syscon_raw_write(tx, tx_size);
-		syscon_raw_read(rx, max_rx_size);
-		ret = rx[SYSCON_RX_RESULT];
-	} while (ret == 0x80 || ret == 0x81);
-}
-
-void syscon_command_read(uint16_t cmd, void *buffer, int max_length)
-{
-	uint8_t tx[SYSCON_TX_HEADER_SIZE];
-
-	tx[SYSCON_TX_CMD_LO] = cmd & 0xFF;
-	tx[SYSCON_TX_CMD_HI] = (cmd >> 8) & 0xFF;
-	tx[SYSCON_TX_LENGTH] = 1;
-
-	syscon_transfer(tx, sizeof(tx), buffer, max_length);
-}
-
-void syscon_short_command_write(uint16_t cmd, uint32_t data, int length)
-{
-	uint8_t tx[SYSCON_TX_HEADER_SIZE + 4];
-	uint8_t rx[32];
-
-	tx[SYSCON_TX_CMD_LO] = cmd & 0xFF;
-	tx[SYSCON_TX_CMD_HI] = (cmd >> 8) & 0xFF;
-	tx[SYSCON_TX_LENGTH] = length + 1;
-
-	tx[SYSCON_TX_DATA(0)] = data & 0xFF;
-	tx[SYSCON_TX_DATA(1)] = (data >> 8) & 0xFF;
-	tx[SYSCON_TX_DATA(2)] = (data >> 16) & 0xFF;
-	tx[SYSCON_TX_DATA(3)] = (data >> 24) & 0xFF;
-
-	syscon_transfer(tx, SYSCON_TX_HEADER_SIZE + length, rx, sizeof(rx));
-}
-
 int syscon_scratchpad_read(uint16_t offset, void *buffer, int size)
 {
-	uint8_t tx[SYSCON_TX_HEADER_SIZE + 3];
-	uint8_t rx[32];
+	uint8_t params[3];
 
 	if ((size - 1 >= 0x18) || ((size + offset) >= 0x101))
 		return -1;
 
-	tx[SYSCON_TX_CMD_LO] = 0x90;
-	tx[SYSCON_TX_CMD_HI] = 0;
-	tx[SYSCON_TX_LENGTH] = 4;
+	params[0] = offset & 0xFF;
+	params[1] = offset >> 8;
+	params[2] = size;
 
-	tx[SYSCON_TX_DATA(0)] = offset & 0xFF;
-	tx[SYSCON_TX_DATA(1)] = (offset >> 8) & 0xFF;
-	tx[SYSCON_TX_DATA(2)] = size;
-
-	syscon_transfer(tx, sizeof(tx), rx, sizeof(rx));
-
-	memcpy(buffer, &rx[SYSCON_RX_DATA], size);
+	syscon_cmd(0x90, params, sizeof(params), buffer, size);
 
 	return 0;
 }
 
 int syscon_scratchpad_write(uint16_t offset, const void *buffer, int size)
 {
-	uint8_t tx[32];
-	uint8_t rx[32];
+	uint8_t params[3 + 0x18];
 
 	if ((size - 1 >= 0x18) || ((size + offset) >= 0x101))
 		return -1;
 
-	tx[SYSCON_TX_CMD_LO] = 0x91;
-	tx[SYSCON_TX_CMD_HI] = 0;
-	tx[SYSCON_TX_LENGTH] = size + 4;
+	params[0] = offset & 0xFF;
+	params[1] = offset >> 8;
+	params[2] = size;
+	memcpy(&params[3], buffer, size);
 
-	tx[SYSCON_TX_DATA(0)] = offset & 0xFF;
-	tx[SYSCON_TX_DATA(1)] = (offset >> 8) & 0xFF;
-	tx[SYSCON_TX_DATA(2)] = size;
-	memcpy(&tx[SYSCON_TX_DATA(3)], buffer, size);
-
-	syscon_transfer(tx, SYSCON_TX_HEADER_SIZE + 3 + size, rx, sizeof(rx));
+	syscon_cmd(0x91, params, 3 + size, nullptr, 0);
 
 	return 0;
 }
@@ -176,26 +154,31 @@ void syscon_reset_device(int type, int mode)
 
 void syscon_set_hdmi_cdc_hpd(int enable)
 {
-	syscon_short_command_write(0x886, enable, 1);
+	uint8_t param = enable;
+
+	syscon_cmd(0x886, &param, sizeof(param), nullptr, 0);
 }
 
 void syscon_msif_set_power(int enable)
 {
-	syscon_short_command_write(0x89B, enable, 1);
+	uint8_t param = enable;
+
+	syscon_cmd(0x89B, &param, sizeof(param), nullptr, 0);
 }
 
 void syscon_ctrl_device_reset(uint32_t param_1, uint32_t param_2)
 {
-	syscon_short_command_write(0x88F, param_2 | (param_1 << 8), 2);
+	uint8_t params[2] = { param_2, param_1 };
+
+	syscon_cmd(0x88F, params, sizeof(params), nullptr, 0);
 }
 
 void syscon_get_touchpanel_device_info(
 	struct syscon_touchpanel_device_info *info)
 {
-	uint8_t buffer[SYSCON_RX_HEADER_SIZE + sizeof(*info)];
-	uint8_t *data = &buffer[SYSCON_RX_DATA];
+	uint8_t data[sizeof(*info)];
 
-	syscon_command_read(0x380, buffer, sizeof(buffer));
+	syscon_cmd(0x380, nullptr, 0, data, sizeof(data));
 
 	info->front_vendor_id = (data[0] << 8) | data[1];
 	info->front_fw_version = (data[2] << 8) | data[3];
@@ -206,10 +189,9 @@ void syscon_get_touchpanel_device_info(
 void syscon_get_touchpanel_device_info_ext(
 	struct syscon_touchpanel_device_info_ext *info)
 {
-	uint8_t buffer[SYSCON_RX_HEADER_SIZE + sizeof(*info)];
-	uint8_t *data = &buffer[SYSCON_RX_DATA];
+	uint8_t data[sizeof(*info)];
 
-	syscon_command_read(0x390, buffer, sizeof(buffer));
+	syscon_cmd(0x390, nullptr, 0, data, sizeof(data));
 
 	info->front_vendor_id = (data[0] << 8) | data[1];
 	info->front_fw_version = (data[2] << 8) | data[3];
@@ -227,36 +209,32 @@ void syscon_get_touchpanel_device_info_ext(
 
 void syscon_get_touchpanel_unk_info_front(uint16_t *data)
 {
-	uint8_t buff[SYSCON_RX_HEADER_SIZE + 2];
-	syscon_command_read(0x3a7, buff, sizeof(buff));
-	*data = buff[SYSCON_RX_DATA] |
-		((uint16_t)buff[SYSCON_RX_DATA + 1] << 8);
+	uint8_t buff[2];
+
+	syscon_cmd(0x3a7, nullptr, 0, buff, sizeof(buff));
+	*data = buff[0] | (buff[1] << 8);
 }
 
 void syscon_get_touchpanel_unk_info_back(uint16_t *data)
 {
-	uint8_t buff[SYSCON_RX_HEADER_SIZE + 2];
-	syscon_command_read(0x3b7, buff, sizeof(buff));
-	*data = buff[SYSCON_RX_DATA] |
-		((uint16_t)buff[SYSCON_RX_DATA + 1] << 8);
+	uint8_t buff[2];
+
+	syscon_cmd(0x3b7, nullptr, 0, buff, sizeof(buff));
+	*data = buff[0] | (buff[1] << 8);
 }
 
 void syscon_touch_set_sampling_cycle(int cycles_front, int cycles_back)
 {
-	uint8_t buffer[SYSCON_TX_HEADER_SIZE + 8];
-	uint8_t rx[32];
+	uint8_t params[8] = {};
 
-	buffer[0] = 0x87;
-	buffer[1] = 3;
-	buffer[2] = 9;
-	buffer[3] = (cycles_front >= 0) ? 1 : 0;
-	buffer[4] = (cycles_front >= 0) ? cycles_front & 0xFF : 0;
-	buffer[5] = 0;
-	buffer[6] = 0;
-	buffer[7] = (cycles_back >= 0) ? 1 : 0;
-	buffer[8] = (cycles_back >= 0) ? cycles_back & 0xFF : 0;
-	buffer[9] = 0;
-	buffer[10] = 0;
+	if (cycles_front >= 0) {
+		params[0] = 1;
+		params[1] = cycles_front;
+	}
+	if (cycles_back >= 0) {
+		params[4] = 1;
+		params[5] = cycles_back;
+	}
 
-	syscon_transfer(buffer, sizeof(buffer), rx, sizeof(rx));
+	syscon_cmd(0x387, params, sizeof(params), nullptr, 0);
 }

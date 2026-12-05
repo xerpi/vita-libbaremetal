@@ -93,8 +93,7 @@ void touch_init(void)
 void touch_configure(int port_mask, uint8_t max_report_front,
 		     uint8_t max_report_back)
 {
-	uint8_t buffer[SYSCON_TX_HEADER_SIZE + 4];
-	uint8_t rx[16];
+	uint8_t params[4];
 	uint8_t front_cfg, back_cfg;
 
 	port_mask &= 3;
@@ -121,42 +120,30 @@ void touch_configure(int port_mask, uint8_t max_report_front,
 	if (max_report_back > TOUCH_MAX_REPORT_BACK)
 		max_report_back = TOUCH_MAX_REPORT_BACK;
 
-	buffer[SYSCON_TX_CMD_LO] = 0x81;
-	buffer[SYSCON_TX_CMD_HI] = 3;
-	buffer[SYSCON_TX_LENGTH] = 5;
-	buffer[SYSCON_TX_DATA(0)] = port_mask & 1;
-	buffer[SYSCON_TX_DATA(1)] = front_cfg | max_report_front;
-	buffer[SYSCON_TX_DATA(2)] = (port_mask >> 1) & 1;
-	buffer[SYSCON_TX_DATA(3)] = back_cfg | max_report_back;
+	params[0] = port_mask & 1;
+	params[1] = front_cfg | max_report_front;
+	params[2] = (port_mask >> 1) & 1;
+	params[3] = back_cfg | max_report_back;
 
-	syscon_transfer(buffer, sizeof(buffer), rx, sizeof(rx));
+	syscon_cmd(0x381, params, sizeof(params), nullptr, 0);
 }
 
 void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
 			      uint8_t cycles_back)
 {
-	uint8_t buffer[SYSCON_TX_HEADER_SIZE + 8];
-	uint8_t rx[16];
+	uint8_t params[8] = {};
 
-	buffer[SYSCON_TX_CMD_LO] = 0x87;
-	buffer[SYSCON_TX_CMD_HI] = 3;
-	buffer[SYSCON_TX_LENGTH] = 9;
-	buffer[SYSCON_TX_DATA(0)] = port_mask & 1;
-	buffer[SYSCON_TX_DATA(1)] = cycles_front;
-	buffer[SYSCON_TX_DATA(2)] = 0;
-	buffer[SYSCON_TX_DATA(3)] = 0;
-	buffer[SYSCON_TX_DATA(4)] = (port_mask >> 1) & 1;
-	buffer[SYSCON_TX_DATA(5)] = cycles_back;
-	buffer[SYSCON_TX_DATA(6)] = 0;
-	buffer[SYSCON_TX_DATA(7)] = 0;
+	params[0] = port_mask & 1;
+	params[1] = cycles_front;
+	params[4] = (port_mask >> 1) & 1;
+	params[5] = cycles_back;
 
-	syscon_transfer(buffer, sizeof(buffer), rx, sizeof(rx));
+	syscon_cmd(0x387, params, sizeof(params), nullptr, 0);
 }
 
 void touch_read(int port_mask, struct touch_data *data)
 {
-	static uint8_t buffer[SYSCON_RX_HEADER_SIZE + TOUCH_REPORT_DATA_SIZE];
-	uint8_t *raw_data = &buffer[SYSCON_RX_DATA];
+	static uint8_t raw_data[TOUCH_REPORT_DATA_SIZE];
 	int i, offset;
 	uint8_t cmd_lo, id;
 
@@ -165,7 +152,7 @@ void touch_read(int port_mask, struct touch_data *data)
 	else
 		cmd_lo = port_mask & 3;
 
-	syscon_command_read(0x300 + cmd_lo, buffer, sizeof(buffer));
+	syscon_cmd(0x300 + cmd_lo, nullptr, 0, raw_data, sizeof(raw_data));
 
 	data->num_front = 0;
 	if (port_mask & TOUCH_PORT_FRONT) {
