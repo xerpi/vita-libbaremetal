@@ -16,6 +16,9 @@
 #define GPIO_PORT_PS_LED       7
 #define GPIO_PORT_HDMI_BRIDGE  15
 
+/* Ports on GPIO bus 1 */
+#define GPIO1_PORT_LCD 7 /* Second LCD enable, with GPIO_PORT_OLED_LCD */
+
 void gpio_set_port_mode(int bus, int port, int mode);
 int gpio_port_read(int bus, int port);
 void gpio_port_set(int bus, int port);
