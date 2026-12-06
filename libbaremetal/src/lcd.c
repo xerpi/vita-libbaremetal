@@ -114,8 +114,10 @@ static void lcd_display_on(uint16_t supplier_elective_data)
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode);
 }
 
-static void lcd_read_ddb(uint16_t *supplier_id,
-			 uint16_t *supplier_elective_data)
+/* DCS read_DDB: supplier ID, supplier elective data, then the 0xFF exit code */
+#define LCD_DDB_EXIT_CODE 0xFF
+
+static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 {
 	static const struct spi_dbi_cmd read_ddb_cmd = {
 		.cmd = MIPI_DCS_READ_DDB_START,
@@ -125,13 +127,17 @@ static void lcd_read_ddb(uint16_t *supplier_id,
 
 	uint8_t ddb[12];
 
-	spi_dbi_write(SPI_BUS_OLED_LCD, &read_ddb_cmd);
-	spi_dbi_read(SPI_BUS_OLED_LCD, ddb, 6, 9);
+	if (spi_dbi_write(SPI_BUS_OLED_LCD, &read_ddb_cmd) < 0 ||
+	    spi_dbi_read(SPI_BUS_OLED_LCD, ddb, 6, 9) < 0 ||
+	    ddb[4] != LCD_DDB_EXIT_CODE)
+		return -1;
 
 	if (supplier_id)
 		*supplier_id = ddb[0] | (ddb[1] << 8);
 	if (supplier_elective_data)
 		*supplier_elective_data = ddb[2] | (ddb[3] << 8);
+
+	return 0;
 }
 
 int lcd_init(void)
@@ -150,7 +156,10 @@ int lcd_init(void)
 	/* Give the panel time to come out of reset */
 	mdelay(LCD_RESET_DELAY_MS);
 
-	lcd_read_ddb(nullptr, &supplier_elective_data);
+	/* Without a valid DDB, use the lists of the newest panels */
+	if (lcd_read_ddb(nullptr, &supplier_elective_data) < 0 ||
+	    supplier_elective_data == 0)
+		supplier_elective_data = LCD_DDB_DISP_ON_3;
 
 	lcd_display_on(supplier_elective_data);
 
