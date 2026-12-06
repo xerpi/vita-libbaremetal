@@ -9,6 +9,8 @@ extern const uint8_t oled_init_cmdlist[];
 extern const uint8_t oled_init_rev4_cmdlist[];
 /* Every other revision */
 extern const uint8_t oled_init_default_cmdlist[];
+/* Sent after the init lists, before the color space mode and gamma */
+extern const uint8_t oled_init_late_cmdlist[];
 extern const uint8_t oled_disp_on_cmdlist[];
 extern const uint8_t oled_disp_off_cmdlist[];
 extern const uint8_t oled_color_space_mode_0_cmdlist[];

@@ -22,10 +22,12 @@ int oled_init(void)
 
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_default_cmdlist);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_late_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
 			      oled_color_space_mode_0_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_brightness_min_cmdlist);
+	/* Display on once the panel is set up, as Linux does */
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
 
 	return 0;
 }
