@@ -16,13 +16,13 @@
  * never did. POLL_TRIES is enough for any device that is going to answer.
  */
 #define POLL_TRIES 1000000
-#define POLL_UNTIL(cond, tries)                                \
-	({                                                     \
-		uint32_t poll_tries_ = (tries);                \
-		bool poll_ok_;                                 \
+#define POLL_UNTIL(cond, tries)                               \
+	({                                                    \
+		uint32_t poll_tries_ = (tries);               \
+		bool poll_ok_;                                \
 		while (!(poll_ok_ = (cond)) && --poll_tries_) \
-			;                                      \
-		poll_ok_;                                      \
+			;                                     \
+		poll_ok_;                                     \
 	})
 
 static inline uint32_t rbit(uint32_t x)
@@ -112,6 +112,12 @@ static inline uint32_t smc(uint32_t cmd, uint32_t arg1, uint32_t arg2,
 }
 
 void delay(uint32_t n);
+
+/* About ms milliseconds: delay(100) is one 16 ms frame, as the SPI lists use */
+static inline void mdelay(uint32_t ms)
+{
+	delay(ms * 100 / 16);
+}
 uint32_t get_cpu_id(void);
 
 #endif
