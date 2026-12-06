@@ -69,16 +69,12 @@ static inline void sdhci_writel(enum sdif_host host, uint32_t val, uint32_t reg)
 	write32(val, sdif_registers(host) + reg);
 }
 
-/* The game card slot gives up after a while, the other hosts wait forever */
+/* The game card slot gives up early, the other hosts after POLL_TRIES */
 static void sdif_wait_card_stable(enum sdif_host host)
 {
-	uint32_t tries = 102;
-
-	do {
-		if (sdhci_readl(host, SDHCI_PRESENT_STATE) &
-		    SDHCI_CARD_STATE_STABLE)
-			break;
-	} while ((host != SDIF_HOST_GC) || (tries--, tries != 0));
+	POLL_UNTIL(sdhci_readl(host, SDHCI_PRESENT_STATE) &
+			   SDHCI_CARD_STATE_STABLE,
+		   host == SDIF_HOST_GC ? 102 : POLL_TRIES);
 }
 
 /* Per SoC revision and model setup before the host is put into reset */
@@ -160,9 +156,9 @@ static int sdif_reset(enum sdif_host host, int flags)
 
 	if (flags & SDIF_RESET_SW) {
 		sdhci_writeb(host, SDHCI_RESET_ALL, SDHCI_SOFTWARE_RESET);
-		while (sdhci_readb(host, SDHCI_SOFTWARE_RESET) &
-		       SDHCI_RESET_ALL)
-			;
+		POLL_UNTIL(!(sdhci_readb(host, SDHCI_SOFTWARE_RESET) &
+			     SDHCI_RESET_ALL),
+			   POLL_TRIES);
 
 		sdhci_writeb(host, 14, SDHCI_TIMEOUT_CONTROL);
 
@@ -173,8 +169,8 @@ static int sdif_reset(enum sdif_host host, int flags)
 		sdhci_writel(host, sdhci_readl(host, SDHCI_INT_STATUS),
 			     SDHCI_INT_STATUS);
 
-		while (sdhci_readl(host, SDHCI_INT_STATUS) != 0)
-			;
+		POLL_UNTIL(sdhci_readl(host, SDHCI_INT_STATUS) == 0,
+			   POLL_TRIES);
 
 		enable = SDHCI_INT_RESPONSE | SDHCI_INT_DATA_END |
 			 SDHCI_INT_DMA_END | SDHCI_INT_SPACE_AVAIL |
@@ -265,7 +261,7 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 {
 	unsigned int stat = 0;
 	int ret = 0;
-	uint32_t mask, flags, mode = 0;
+	uint32_t mask, flags, tries, mode = 0;
 
 	mask = SDHCI_CMD_INHIBIT | SDHCI_DATA_INHIBIT;
 
@@ -277,8 +273,13 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 	     !data))
 		mask &= ~SDHCI_DATA_INHIBIT;
 
-	while (sdhci_readl(host, SDHCI_PRESENT_STATE) & mask)
+	/* Up to a second for the previous command to finish */
+	tries = 1000;
+	while (sdhci_readl(host, SDHCI_PRESENT_STATE) & mask) {
+		if (!--tries)
+			return -1;
 		udelay(1000);
+	}
 
 	mask = SDHCI_INT_RESPONSE;
 	if ((cmd->cmdidx == MMC_CMD_SEND_TUNING_BLOCK ||
@@ -322,11 +323,12 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 
 	sdhci_writel(host, cmd->cmdarg, SDHCI_ARGUMENT);
 	sdhci_writew(host, SDHCI_MAKE_CMD(cmd->cmdidx, flags), SDHCI_COMMAND);
+	tries = POLL_TRIES;
 	do {
 		stat = sdhci_readl(host, SDHCI_INT_STATUS);
 		if (stat & SDHCI_INT_ERROR)
 			break;
-	} while ((stat & mask) != mask);
+	} while ((stat & mask) != mask && --tries);
 
 	if ((stat & (SDHCI_INT_ERROR | mask)) == mask) {
 		sdhci_cmd_done(host, cmd);
