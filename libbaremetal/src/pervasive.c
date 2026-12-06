@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include "pervasive.h"
 #include "pervasive_data.h"
+#include "timer.h"
 #include "utils.h"
 
 #define PERVASIVE_RESET_BASE_ADDR   0xE3101000
@@ -276,7 +277,7 @@ void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
 		pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
 		dsb();
 
-		delay(1000);
+		udelay(1000);
 	}
 
 	/* Set the dividers and the source, then release them and the output */
@@ -292,7 +293,7 @@ void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
 	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
 	dsb();
 
-	delay(1000);
+	udelay(1000);
 
 	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET, 0);
 	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);

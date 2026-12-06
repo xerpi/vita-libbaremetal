@@ -1,5 +1,6 @@
 #include "spi.h"
 #include "pervasive.h"
+#include "timer.h"
 #include "utils.h"
 
 int spi_init(enum spi_bus bus)
@@ -209,6 +210,9 @@ int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
 	return ret;
 }
 
+/* One display frame, the unit of the command list delay entries */
+#define SPI_DBI_FRAME_US 16000
+
 int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 {
 	const struct spi_dbi_cmd *cmd = (const struct spi_dbi_cmd *)cmdlist;
@@ -218,7 +222,7 @@ int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 	while (cmd->cmd != SPI_DBI_CMD_END) {
 		if (cmd->cmd == SPI_DBI_CMD_DELAY) {
 			for (frames = cmd->size; frames > 0; frames--)
-				delay(16000 / 160);
+				udelay(SPI_DBI_FRAME_US);
 			cmd++;
 		} else {
 			if (spi_dbi_write(bus, cmd) < 0)
