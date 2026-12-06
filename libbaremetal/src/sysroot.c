@@ -38,7 +38,8 @@ bool sysroot_model_is_vita(void)
 {
 	const uint16_t product_code = bswap16(kbl->pscode.product_code);
 
-	if (product_code > KBL_PRODUCT_CODE_CEX_RSV3 ||
+	if (product_code < KBL_PRODUCT_CODE_TEST ||
+	    product_code > KBL_PRODUCT_CODE_CEX_RSV3 ||
 	    sysroot_model_is_dolce()) {
 		if (!sysroot_model_is_diag())
 			return false;
