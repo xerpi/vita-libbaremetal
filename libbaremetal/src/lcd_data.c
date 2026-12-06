@@ -3,7 +3,7 @@
 #include "mipi_dcs.h"
 
 /* clang-format off */
-const struct lcd_bl_cmd lcd_bl_reset_cmd_1[] = {
+const struct lcd_bl_cmd lcd_bl_reset_cmd_late[] = {
 	{ 0x01, 0x01 },
 	{ 0x03, 0x05 },
 	{ 0x05, 0xFF },
@@ -11,7 +11,7 @@ const struct lcd_bl_cmd lcd_bl_reset_cmd_1[] = {
 	{ LCD_BL_END, LCD_BL_END },
 };
 
-const struct lcd_bl_cmd lcd_bl_reset_cmd_2[] = {
+const struct lcd_bl_cmd lcd_bl_reset_cmd_mid[] = {
 	{ 0x01, 0x11 },
 	{ 0x03, 0x01 },
 	{ 0x05, 0xFF },
@@ -19,7 +19,7 @@ const struct lcd_bl_cmd lcd_bl_reset_cmd_2[] = {
 	{ LCD_BL_END, LCD_BL_END },
 };
 
-const struct lcd_bl_cmd lcd_bl_reset_cmd_3[] = {
+const struct lcd_bl_cmd lcd_bl_reset_cmd_conexant[] = {
 	{ 0x01, 0x11 },
 	{ 0x03, 0x01 },
 	{ 0x04, 0x00 },
@@ -29,7 +29,7 @@ const struct lcd_bl_cmd lcd_bl_reset_cmd_3[] = {
 	{ LCD_BL_END, LCD_BL_END },
 };
 
-const struct lcd_bl_cmd lcd_bl_reset_cmd_4[] = {
+const struct lcd_bl_cmd lcd_bl_reset_cmd_early[] = {
 	{ 0x01, 0x11 },
 	{ 0x03, 0x05 },
 	{ 0x05, 0xFF },
@@ -37,7 +37,7 @@ const struct lcd_bl_cmd lcd_bl_reset_cmd_4[] = {
 	{ LCD_BL_END, LCD_BL_END },
 };
 
-const uint8_t lcd_cmd_disp_on_1[] = {
+const uint8_t lcd_cmd_disp_on_2[] = {
 	SPI_DBI_CMD_DELAY, 0x04,
 	MIPI_DCS_EXIT_SLEEP_MODE, 0x00,
 	SPI_DBI_CMD_DELAY, 0x0D,
@@ -49,7 +49,7 @@ const uint8_t lcd_cmd_disp_on_1[] = {
 	SPI_DBI_CMD_END
 };
 
-const uint8_t lcd_cmd_disp_on_2[] = {
+const uint8_t lcd_cmd_disp_on_1[] = {
 	SPI_DBI_CMD_DELAY, 0x04,
 	MIPI_DCS_EXIT_SLEEP_MODE, 0x00,
 	SPI_DBI_CMD_DELAY, 0x0D,
@@ -96,14 +96,14 @@ const uint8_t lcd_cmd_colormode_1[] = {
 	SPI_DBI_CMD_END
 };
 
-const uint8_t lcd_cmd_unk_0[] = {
+const uint8_t lcd_cmd_mode_0[] = {
 	0xB0, 0x01, 0x00,
 	0xB8, 0x05, 0x00, 0x1A, 0x18, 0x02, 0x40,
 	0xB0, 0x01, 0x03,
 	SPI_DBI_CMD_END
 };
 
-const uint8_t lcd_cmd_unk_1[] = {
+const uint8_t lcd_cmd_mode_1[] = {
 	0xB0, 0x01, 0x00,
 	0xB8, 0x05, 0x01, 0x1A, 0x18, 0x02, 0x40,
 	0xB0, 0x01, 0x03,

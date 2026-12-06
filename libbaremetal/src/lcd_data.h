@@ -12,18 +12,21 @@ struct lcd_bl_cmd {
 /* Ends a backlight register list */
 #define LCD_BL_END 0xFF
 
-extern const struct lcd_bl_cmd lcd_bl_reset_cmd_1[];
-extern const struct lcd_bl_cmd lcd_bl_reset_cmd_2[];
-extern const struct lcd_bl_cmd lcd_bl_reset_cmd_3[];
-extern const struct lcd_bl_cmd lcd_bl_reset_cmd_4[];
+/* Backlight setup for the boards lcd_bl_reset() tells apart */
+extern const struct lcd_bl_cmd lcd_bl_reset_cmd_early[];
+extern const struct lcd_bl_cmd lcd_bl_reset_cmd_mid[];
+extern const struct lcd_bl_cmd lcd_bl_reset_cmd_late[];
+extern const struct lcd_bl_cmd lcd_bl_reset_cmd_conexant[];
+/* Display on for the DDB supplier elective data ranges, see lcd_display_on() */
 extern const uint8_t lcd_cmd_disp_on_1[];
 extern const uint8_t lcd_cmd_disp_on_2[];
 extern const uint8_t lcd_cmd_disp_on_3[];
 extern const uint8_t lcd_cmd_disp_off[];
 extern const uint8_t lcd_cmd_colormode_0[];
 extern const uint8_t lcd_cmd_colormode_1[];
-extern const uint8_t lcd_cmd_unk_0[];
-extern const uint8_t lcd_cmd_unk_1[];
+/* Panel mode, written through command 0xB8 */
+extern const uint8_t lcd_cmd_mode_0[];
+extern const uint8_t lcd_cmd_mode_1[];
 extern const uint8_t lcd_brightness_lut[];
 
 #endif

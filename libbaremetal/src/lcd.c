@@ -12,6 +12,10 @@
 #define LCD_BL_REG_BRIGHTNESS 0x05
 #define LCD_BL_REG_ENABLE     0x0E
 
+/* First DDB supplier elective data of lcd_cmd_disp_on_2 and _3 */
+#define LCD_DDB_DISP_ON_2 0x25
+#define LCD_DDB_DISP_ON_3 0x32
+
 /* Brightness 1, the dimmest level */
 #define LCD_BL_BRIGHTNESS_MIN 0x19
 
@@ -56,36 +60,37 @@ static void lcd_bl_set_brightness(uint32_t brightness)
 	}
 }
 
+/* The backlight setup depends on the board, told apart by the hardware info */
 static void lcd_bl_reset(void)
 {
 	const struct lcd_bl_cmd *cmdlist;
 	uint32_t hw_info = sysroot_get_hardware_info() & 0xffff00;
 
 	if (sysroot_is_au_codec_ic_conexant())
-		cmdlist = lcd_bl_reset_cmd_3;
+		cmdlist = lcd_bl_reset_cmd_conexant;
 	else if (hw_info != 0x804000 && hw_info <= 0x8043ff)
-		cmdlist = lcd_bl_reset_cmd_4;
+		cmdlist = lcd_bl_reset_cmd_early;
 	else if (hw_info < 0x901000)
-		cmdlist = lcd_bl_reset_cmd_2;
+		cmdlist = lcd_bl_reset_cmd_mid;
 	else
-		cmdlist = lcd_bl_reset_cmd_1;
+		cmdlist = lcd_bl_reset_cmd_late;
 
 	lcd_i2c_bl_write_cmdlist(cmdlist);
 }
 
 /* Command list variants lcd_display_on() sends */
 static constexpr bool lcd_colormode = false;
-static constexpr bool lcd_unk = false;
+static constexpr bool lcd_mode = false;
 
 static void lcd_display_on(uint16_t supplier_elective_data)
 {
-	const uint8_t *cmdlist_on, *cmdlist_colormode, *cmdlist_unk;
+	const uint8_t *cmdlist_on, *cmdlist_colormode, *cmdlist_mode;
 
-	if (supplier_elective_data < 0x25) {
-		cmdlist_on = lcd_cmd_disp_on_2;
+	if (supplier_elective_data < LCD_DDB_DISP_ON_2) {
+		cmdlist_on = lcd_cmd_disp_on_1;
 	} else {
-		if (supplier_elective_data < 0x32)
-			cmdlist_on = lcd_cmd_disp_on_1;
+		if (supplier_elective_data < LCD_DDB_DISP_ON_3)
+			cmdlist_on = lcd_cmd_disp_on_2;
 		else
 			cmdlist_on = lcd_cmd_disp_on_3;
 	}
@@ -95,14 +100,14 @@ static void lcd_display_on(uint16_t supplier_elective_data)
 	else
 		cmdlist_colormode = lcd_cmd_colormode_0;
 
-	if (lcd_unk)
-		cmdlist_unk = lcd_cmd_unk_1;
+	if (lcd_mode)
+		cmdlist_mode = lcd_cmd_mode_1;
 	else
-		cmdlist_unk = lcd_cmd_unk_0;
+		cmdlist_mode = lcd_cmd_mode_0;
 
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_on);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_colormode);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_unk);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode);
 }
 
 static void lcd_read_ddb(uint16_t *supplier_id,
