@@ -24,9 +24,6 @@ struct touch_raw_data {
 };
 static_assert(sizeof(struct touch_raw_data) == 120);
 
-/* Device number of the touch panels for syscon_ctrl_device_reset() */
-#define TOUCH_SYSCON_DEVICE 0x0C
-
 /* Report config bits ORed into the max report count */
 #define TOUCH_FRONT_REPORT_CFG	   0xE0
 #define TOUCH_BACK_REPORT_CFG	   0xB0
@@ -99,7 +96,7 @@ void touch_init(void)
 {
 	uint32_t baryon_version = syscon_get_baryon_version();
 
-	syscon_ctrl_device_reset(TOUCH_SYSCON_DEVICE, 1);
+	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 1);
 
 	if (baryon_version < 0x1000600)
 		touch_read_panel_info_1();

@@ -24,6 +24,9 @@
 #define SYSCON_CMD_CTRL_DEVICE_RESET	     0x88F
 #define SYSCON_CMD_MSIF_SET_POWER	     0x89B
 
+/* Devices for syscon_ctrl_device_reset() */
+#define SYSCON_DEVICE_TOUCH 0x0C
+
 #define SYSCON_HARDWARE_FLAGS_SIZE 16
 
 #define SYSCON_SCRATCHPAD_SIZE	       256
