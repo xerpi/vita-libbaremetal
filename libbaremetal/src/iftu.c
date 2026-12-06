@@ -65,9 +65,9 @@
 #define IFTU_PLANE_CONFIG_REGS(bus, plane, cfg) \
 	(IFTU_PLANE_REGS(bus, plane) + 0x200 + (cfg) * 0x100)
 
-#define IFTU_PLANE_CONFIG_FB_PADDR	  0x00
-#define IFTU_PLANE_CONFIG_UNK24		  0x24
-#define IFTU_PLANE_CONFIG_UNK28		  0x28
+#define IFTU_PLANE_CONFIG_FB_PADDR 0x00
+#define IFTU_PLANE_CONFIG_SRC_CONFIG(n) \
+	(0x20 + 4 * (n)) /* One per source plane */
 #define IFTU_PLANE_CONFIG_SRC_PIXELFMT	  0x40
 #define IFTU_PLANE_CONFIG_SRC_WIDTH	  0x44 /* Aligned to 16 pixels */
 #define IFTU_PLANE_CONFIG_SRC_HEIGHT	  0x48 /* Aligned to 8 rows */
@@ -234,8 +234,8 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 		(pitch - width) * iftu_bytes_per_pixel(fb->pixelformat);
 
 	write32(fb->paddr, regs + IFTU_PLANE_CONFIG_FB_PADDR);
-	write32(0, regs + IFTU_PLANE_CONFIG_UNK24);
-	write32(0, regs + IFTU_PLANE_CONFIG_UNK28);
+	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CONFIG(1));
+	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CONFIG(2));
 	write32(fb->pixelformat, regs + IFTU_PLANE_CONFIG_SRC_PIXELFMT);
 	write32(width, regs + IFTU_PLANE_CONFIG_SRC_WIDTH);
 	write32(height, regs + IFTU_PLANE_CONFIG_SRC_HEIGHT);
