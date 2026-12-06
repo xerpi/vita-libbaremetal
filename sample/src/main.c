@@ -5,6 +5,7 @@
 #include <baremetal/gpio.h>
 #include <baremetal/i2c.h>
 #include <baremetal/syscon.h>
+#include <baremetal/kbl.h>
 #include <baremetal/sysroot.h>
 #include <baremetal/display.h>
 #include <baremetal/ctrl.h>
