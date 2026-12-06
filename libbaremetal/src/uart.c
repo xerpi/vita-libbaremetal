@@ -10,15 +10,15 @@
 #define UARTCLKGEN_REGS(i) ((void *)(UARTCLKGEN_REG_BASE_ADDR + (i) * 4))
 
 #define UART_REG_ENABLE	       0x04
-#define UART_REG_UNK10	       0x10
-#define UART_REG_UNK20	       0x20
+#define UART_REG_CONTROL       0x10
+#define UART_REG_MODE	       0x20
 #define UART_REG_STATUS	       0x28
-#define UART_REG_UNK30	       0x30
-#define UART_REG_UNK40	       0x40
-#define UART_REG_UNK50	       0x50
+#define UART_REG_FLOW_CONTROL  0x30
+#define UART_REG_IRQ_CONFIG    0x40
+#define UART_REG_IRQ_MASK      0x50
 #define UART_REG_STATUS_CLEAR  0x54
-#define UART_REG_UNK60	       0x60
-#define UART_REG_UNK64	       0x64
+#define UART_REG_FIFO_CONFIG   0x60
+#define UART_REG_FIFO_CONTROL  0x64
 #define UART_REG_RX_FIFO_LEVEL 0x68
 #define UART_REG_TX_FIFO       0x70
 #define UART_REG_RX_FIFO       0x78
@@ -92,13 +92,13 @@ int uart_init(int bus, uint32_t baudrate)
 
 	*uartclkgen_regs = value;
 
-	uart_reg_write(uart_regs, UART_REG_UNK20, 3);
-	uart_reg_write(uart_regs, UART_REG_UNK10, 1);
-	uart_reg_write(uart_regs, UART_REG_UNK30, 0);
-	uart_reg_write(uart_regs, UART_REG_UNK60, 0x303);
-	uart_reg_write(uart_regs, UART_REG_UNK40, 0);
-	uart_reg_write(uart_regs, UART_REG_UNK50, 0);
-	uart_reg_write(uart_regs, UART_REG_UNK64, 0x10001);
+	uart_reg_write(uart_regs, UART_REG_MODE, 3);
+	uart_reg_write(uart_regs, UART_REG_CONTROL, 1);
+	uart_reg_write(uart_regs, UART_REG_FLOW_CONTROL, 0);
+	uart_reg_write(uart_regs, UART_REG_FIFO_CONFIG, 0x303);
+	uart_reg_write(uart_regs, UART_REG_IRQ_CONFIG, 0);
+	uart_reg_write(uart_regs, UART_REG_IRQ_MASK, 0);
+	uart_reg_write(uart_regs, UART_REG_FIFO_CONTROL, 0x10001);
 
 	uart_reg_write(uart_regs, UART_REG_ENABLE, 1);
 
