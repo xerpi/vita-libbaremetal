@@ -23,6 +23,9 @@ static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 #define SYSCON_RESULT_BUSY  0x80
 #define SYSCON_RESULT_RETRY 0x81
 
+/* How many busy or retry replies to accept before giving up */
+#define SYSCON_MAX_TRIES 100000
+
 static void syscon_raw_write(const uint8_t *packet, size_t size)
 {
 	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
@@ -30,10 +33,14 @@ static void syscon_raw_write(const uint8_t *packet, size_t size)
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
 }
 
-static size_t syscon_raw_read(uint8_t *buffer, size_t size)
+/* Returns how many bytes syscon sent, or -1 if it never answered */
+static int syscon_raw_read(uint8_t *buffer, size_t size)
 {
-	while (!gpio_query_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN))
-		;
+	if (!POLL_UNTIL(gpio_query_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN),
+			POLL_TRIES)) {
+		gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
+		return -1;
+	}
 
 	gpio_acquire_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN);
 
@@ -51,7 +58,8 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	uint8_t rx[SYSCON_RX_MAX_SIZE];
 	const uint8_t *p = params;
 	size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
-	size_t received, length, i;
+	size_t length, i;
+	int received, tries = SYSCON_MAX_TRIES;
 	uint8_t sum, result;
 
 	if (params_size > SYSCON_PARAMS_MAX_SIZE ||
@@ -72,11 +80,18 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	do {
 		syscon_raw_write(tx, tx_size + 1);
 		received = syscon_raw_read(rx, sizeof(rx));
+		if (received < 0)
+			return -1;
 		result = rx[SYSCON_RX_RESULT];
-	} while (result == SYSCON_RESULT_BUSY || result == SYSCON_RESULT_RETRY);
+	} while ((result == SYSCON_RESULT_BUSY ||
+		  result == SYSCON_RESULT_RETRY) &&
+		 --tries);
+
+	if (!tries)
+		return -1;
 
 	/* Copy the data syscon sent and clear the rest */
-	if (received > sizeof(rx))
+	if ((size_t)received > sizeof(rx))
 		received = sizeof(rx);
 	length = 0;
 	if (received > SYSCON_RX_HEADER_SIZE)
