@@ -2,6 +2,7 @@
 #include "touch.h"
 #include "syscon.h"
 #include "libc.h"
+#include "timer.h"
 #include "utils.h"
 
 /* SYSCON_CMD_TOUCH_READ reply */
@@ -62,13 +63,24 @@ static_assert(sizeof(struct touch_port_info) == 10);
 /* From this baryon on, one command reports everything about both panels */
 #define TOUCH_BARYON_INFO_EXT	0x1000600
 
+/* The panels report product ID 0 until they are up, retry a few times */
+#define TOUCH_INFO_TRIES    3
+#define TOUCH_INFO_RETRY_MS 20
+
+/* Reset pulse, then the time the panels need before they answer */
+#define TOUCH_RESET_MS 1
+#define TOUCH_START_MS 100
+
 static void touch_read_panel_info(void)
 {
-	struct touch_device_info info;
+	struct touch_device_info info = {};
 	uint16_t fw_version;
+	int tries = TOUCH_INFO_TRIES;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
-		   sizeof(info));
+	while (syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
+			  sizeof(info)) >= 0 &&
+	       !(info.front_product_id && info.back_product_id) && --tries)
+		mdelay(TOUCH_INFO_RETRY_MS);
 
 	g_front.info.vendor_id = bswap16(info.front_vendor_id);
 	g_front.info.product_id = bswap16(info.front_product_id);
@@ -92,10 +104,13 @@ static void touch_read_panel_info(void)
 
 static void touch_read_panel_info_ext(void)
 {
-	struct touch_port_info info[2];
+	struct touch_port_info info[2] = {};
+	int tries = TOUCH_INFO_TRIES;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0, info,
-		   sizeof(info));
+	while (syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0,
+			  info, sizeof(info)) >= 0 &&
+	       !(info[0].product_id && info[1].product_id) && --tries)
+		mdelay(TOUCH_INFO_RETRY_MS);
 
 	g_front.info.vendor_id = bswap16(info[0].vendor_id);
 	g_front.info.product_id = bswap16(info[0].product_id);
@@ -109,7 +124,10 @@ void touch_init(void)
 {
 	uint32_t baryon_version = syscon_get_baryon_version();
 
+	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 0);
+	mdelay(TOUCH_RESET_MS);
 	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 1);
+	mdelay(TOUCH_START_MS);
 
 	if (baryon_version < TOUCH_BARYON_INFO_EXT)
 		touch_read_panel_info();
