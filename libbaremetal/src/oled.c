@@ -12,12 +12,12 @@ int oled_init(void)
 	gpio_set_port_mode(0, GPIO_PORT_OLED_LCD, GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(0, GPIO_PORT_OLED_LCD);
 
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist1);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist3);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_default_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
 			      oled_color_space_mode_0_cmdlist);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_brightness_cmdlist);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_brightness_min_cmdlist);
 
 	return 0;
 }
