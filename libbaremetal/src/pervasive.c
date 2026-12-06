@@ -323,7 +323,7 @@ void pervasive_dsi_misc_unk_disable(int bus)
 	dmb();
 }
 
-void pervasive_hdmi_clock_set_enabled(int enable)
+void pervasive_hdmi_clock_set_enabled(bool enable)
 {
 	*(volatile uint32_t *)PERVASIVE_BASECLK_HDMI_CLOCK = enable;
 	dmb();

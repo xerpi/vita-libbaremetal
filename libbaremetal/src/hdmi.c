@@ -112,9 +112,9 @@ static void hdmi_update_bits(uint8_t addr, uint8_t reg, uint8_t mask,
 
 int hdmi_init(void)
 {
-	pervasive_hdmi_clock_set_enabled(1);
+	pervasive_hdmi_clock_set_enabled(true);
 
-	syscon_set_hdmi_cdc_hpd(1);
+	syscon_set_hdmi_cdc_hpd(true);
 
 	gpio_set_port_mode(0, GPIO_PORT_HDMI_BRIDGE, GPIO_PORT_MODE_OUTPUT);
 	gpio_port_clear(0, GPIO_PORT_HDMI_BRIDGE);

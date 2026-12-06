@@ -54,7 +54,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	if (pervasive_msif_get_card_insert_state() && (msif_key[0] != 0)) {
 		msif_init();
-		syscon_msif_set_power(1);
+		syscon_msif_set_power(true);
 		msif_setup(msif_key);
 		LOG("MS auth done!\n");
 
@@ -66,7 +66,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	gpio_set_port_mode(0, GPIO_PORT_GAMECARD_LED, GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(0, GPIO_PORT_GAMECARD_LED);
 
-	ctrl_set_analog_sampling(1);
+	ctrl_set_analog_sampling(true);
 
 	touch_init();
 	touch_configure(TOUCH_PORT_FRONT | TOUCH_PORT_BACK,

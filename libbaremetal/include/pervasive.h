@@ -42,7 +42,7 @@ void pervasive_dsi_set_pixelclock(int bus, int pixelclock);
 void pervasive_dsi_misc_unk_enable(int bus);
 void pervasive_dsi_misc_unk_disable(int bus);
 
-void pervasive_hdmi_clock_set_enabled(int enable);
+void pervasive_hdmi_clock_set_enabled(bool enable);
 
 int pervasive_msif_get_card_insert_state(void);
 uint32_t pervasive_msif_unk(void);
