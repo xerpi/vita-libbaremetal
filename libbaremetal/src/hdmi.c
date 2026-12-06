@@ -111,7 +111,7 @@ static void hdmi_update_bits(uint8_t addr, uint8_t reg, uint8_t mask,
 
 int hdmi_init(void)
 {
-	pervasive_hdmi_clock_set_enabled(true);
+	pervasive_cec_clock_out_set_enabled(true);
 
 	syscon_set_hdmi_cdc_hpd(true);
 
