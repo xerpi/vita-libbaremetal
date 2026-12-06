@@ -12,8 +12,8 @@
 #define LCD_MCS_ACCESS_LOCK   0x03
 
 /* clang-format off */
-const struct lcd_bl_cmd lcd_bl_reset_cmd_late[] = {
-	{ 0x01, 0x01 },
+const struct lcd_bl_cmd lcd_bl_reset_cmd_early[] = {
+	{ 0x01, 0x11 },
 	{ 0x03, 0x05 },
 	{ 0x05, 0xFF },
 	{ 0x07, 0x72 },
@@ -23,6 +23,14 @@ const struct lcd_bl_cmd lcd_bl_reset_cmd_late[] = {
 const struct lcd_bl_cmd lcd_bl_reset_cmd_mid[] = {
 	{ 0x01, 0x11 },
 	{ 0x03, 0x01 },
+	{ 0x05, 0xFF },
+	{ 0x07, 0x72 },
+	{ LCD_BL_END, LCD_BL_END },
+};
+
+const struct lcd_bl_cmd lcd_bl_reset_cmd_late[] = {
+	{ 0x01, 0x01 },
+	{ 0x03, 0x05 },
 	{ 0x05, 0xFF },
 	{ 0x07, 0x72 },
 	{ LCD_BL_END, LCD_BL_END },
@@ -38,12 +46,16 @@ const struct lcd_bl_cmd lcd_bl_reset_cmd_conexant[] = {
 	{ LCD_BL_END, LCD_BL_END },
 };
 
-const struct lcd_bl_cmd lcd_bl_reset_cmd_early[] = {
-	{ 0x01, 0x11 },
-	{ 0x03, 0x05 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
-	{ LCD_BL_END, LCD_BL_END },
+const uint8_t lcd_cmd_disp_on_1[] = {
+	SPI_DBI_CMD_DELAY, 0x04,
+	MIPI_DCS_EXIT_SLEEP_MODE, 0x00,
+	SPI_DBI_CMD_DELAY, 0x0D,
+	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
+	0xC0, 0x07, 0x03, 0x1F, 0x02, 0x23, 0x02, 0x07, 0x07,
+	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
+	MIPI_DCS_SET_DISPLAY_ON, 0x00,
+	SPI_DBI_CMD_DELAY, 0x01,
+	SPI_DBI_CMD_END
 };
 
 const uint8_t lcd_cmd_disp_on_2[] = {
@@ -52,18 +64,6 @@ const uint8_t lcd_cmd_disp_on_2[] = {
 	SPI_DBI_CMD_DELAY, 0x0D,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
 	0xC0, 0x07, 0x03, 0x21, 0x02, 0x23, 0x02, 0x07, 0x07,
-	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	MIPI_DCS_SET_DISPLAY_ON, 0x00,
-	SPI_DBI_CMD_DELAY, 0x01,
-	SPI_DBI_CMD_END
-};
-
-const uint8_t lcd_cmd_disp_on_1[] = {
-	SPI_DBI_CMD_DELAY, 0x04,
-	MIPI_DCS_EXIT_SLEEP_MODE, 0x00,
-	SPI_DBI_CMD_DELAY, 0x0D,
-	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
-	0xC0, 0x07, 0x03, 0x1F, 0x02, 0x23, 0x02, 0x07, 0x07,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
 	MIPI_DCS_SET_DISPLAY_ON, 0x00,
 	SPI_DBI_CMD_DELAY, 0x01,
