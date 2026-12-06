@@ -6,16 +6,16 @@
 
 #define I2C_REGS(i) ((void *)((i) == 0 ? I2C0_BASE_ADDR : I2C1_BASE_ADDR))
 
-#define I2C_REG_TX_FIFO 0x00
-#define I2C_REG_RX_FIFO 0x04
-#define I2C_REG_UNK08	0x08
-#define I2C_REG_UNK0C	0x0C
-#define I2C_REG_ADDR	0x10
-#define I2C_REG_COMMAND 0x14
-#define I2C_REG_UNK18	0x18
-#define I2C_REG_BUSY	0x1C
-#define I2C_REG_STATUS	0x28 /* Write back to clear */
-#define I2C_REG_UNK2C	0x2C
+#define I2C_REG_TX_FIFO	      0x00
+#define I2C_REG_RX_FIFO	      0x04
+#define I2C_REG_TX_FIFO_RESET 0x08
+#define I2C_REG_RX_FIFO_RESET 0x0C
+#define I2C_REG_ADDR	      0x10
+#define I2C_REG_COMMAND	      0x14
+#define I2C_REG_SPEED	      0x18
+#define I2C_REG_BUSY	      0x1C
+#define I2C_REG_INT_STATUS    0x28 /* Write back to clear */
+#define I2C_REG_INT_ENABLE    0x2C
 
 /* Commands, with the byte count in bits 8 and up */
 #define I2C_CMD_COUNT(n) ((n) << 8)
@@ -46,25 +46,25 @@ void i2c_init_bus(enum i2c_bus bus)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
-	i2c_reg_write(i2c_regs, I2C_REG_UNK2C, 0x100F70F);
-	i2c_reg_write(i2c_regs, I2C_REG_UNK08, 1);
-	i2c_reg_write(i2c_regs, I2C_REG_UNK0C, 1);
+	i2c_reg_write(i2c_regs, I2C_REG_INT_ENABLE, 0x100F70F);
+	i2c_reg_write(i2c_regs, I2C_REG_TX_FIFO_RESET, 1);
+	i2c_reg_write(i2c_regs, I2C_REG_RX_FIFO_RESET, 1);
 	i2c_reg_write(i2c_regs, I2C_REG_COMMAND, I2C_CMD_INIT);
 	dsb();
 
 	i2c_wait_busy(i2c_regs);
 
-	i2c_reg_write(i2c_regs, I2C_REG_STATUS,
-		      i2c_reg_read(i2c_regs, I2C_REG_STATUS));
-	i2c_reg_write(i2c_regs, I2C_REG_UNK2C, 0x1000000);
+	i2c_reg_write(i2c_regs, I2C_REG_INT_STATUS,
+		      i2c_reg_read(i2c_regs, I2C_REG_INT_STATUS));
+	i2c_reg_write(i2c_regs, I2C_REG_INT_ENABLE, 0x1000000);
 
-	i2c_reg_write(i2c_regs, I2C_REG_UNK18, 4);
+	i2c_reg_write(i2c_regs, I2C_REG_SPEED, 4);
 }
 
 static void i2c_start(volatile uint32_t *i2c_regs, uint8_t addr)
 {
-	i2c_reg_write(i2c_regs, I2C_REG_UNK08, 1);
-	i2c_reg_write(i2c_regs, I2C_REG_UNK0C, 1);
+	i2c_reg_write(i2c_regs, I2C_REG_TX_FIFO_RESET, 1);
+	i2c_reg_write(i2c_regs, I2C_REG_RX_FIFO_RESET, 1);
 	i2c_reg_write(i2c_regs, I2C_REG_ADDR, addr >> 1);
 }
 
