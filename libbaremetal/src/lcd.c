@@ -13,9 +13,9 @@
 #define LCD_BL_REG_BRIGHTNESS 0x05
 #define LCD_BL_REG_ENABLE     0x0E
 
-/* First DDB supplier elective data of lcd_cmd_disp_on_2 and _3 */
-#define LCD_DDB_DISP_ON_2 0x25
-#define LCD_DDB_DISP_ON_3 0x32
+/* First DDB supplier elective data of lcd_cmd_init_2 and _3 */
+#define LCD_DDB_INIT_2 0x25
+#define LCD_DDB_INIT_3 0x32
 
 /* After the reset lines go high, before the first command */
 #define LCD_RESET_DELAY_MS 120
@@ -88,16 +88,14 @@ static constexpr bool lcd_mode = false;
 
 static void lcd_display_on(uint16_t supplier_elective_data)
 {
-	const uint8_t *cmdlist_on, *cmdlist_colormode, *cmdlist_mode;
+	const uint8_t *cmdlist_init, *cmdlist_colormode, *cmdlist_mode;
 
-	if (supplier_elective_data < LCD_DDB_DISP_ON_2) {
-		cmdlist_on = lcd_cmd_disp_on_1;
-	} else {
-		if (supplier_elective_data < LCD_DDB_DISP_ON_3)
-			cmdlist_on = lcd_cmd_disp_on_2;
-		else
-			cmdlist_on = lcd_cmd_disp_on_3;
-	}
+	if (supplier_elective_data < LCD_DDB_INIT_2)
+		cmdlist_init = lcd_cmd_init_1;
+	else if (supplier_elective_data < LCD_DDB_INIT_3)
+		cmdlist_init = lcd_cmd_init_2;
+	else
+		cmdlist_init = lcd_cmd_init_3;
 
 	if (lcd_colormode)
 		cmdlist_colormode = lcd_cmd_colormode_1;
@@ -109,9 +107,11 @@ static void lcd_display_on(uint16_t supplier_elective_data)
 	else
 		cmdlist_mode = lcd_cmd_mode_0;
 
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_on);
+	/* The modes go in after sleep out, before display on */
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_init);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_colormode);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_on);
 }
 
 /* DCS read_DDB: supplier ID, supplier elective data, then the 0xFF exit code */
@@ -159,7 +159,7 @@ int lcd_init(void)
 	/* Without a valid DDB, use the lists of the newest panels */
 	if (lcd_read_ddb(nullptr, &supplier_elective_data) < 0 ||
 	    supplier_elective_data == 0)
-		supplier_elective_data = LCD_DDB_DISP_ON_3;
+		supplier_elective_data = LCD_DDB_INIT_3;
 
 	lcd_display_on(supplier_elective_data);
 
