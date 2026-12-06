@@ -17,10 +17,14 @@ extern const struct lcd_bl_cmd lcd_bl_reset_cmd_early[];
 extern const struct lcd_bl_cmd lcd_bl_reset_cmd_mid[];
 extern const struct lcd_bl_cmd lcd_bl_reset_cmd_late[];
 extern const struct lcd_bl_cmd lcd_bl_reset_cmd_conexant[];
-/* Display on for the DDB supplier elective data ranges, see lcd_display_on() */
-extern const uint8_t lcd_cmd_disp_on_1[];
-extern const uint8_t lcd_cmd_disp_on_2[];
-extern const uint8_t lcd_cmd_disp_on_3[];
+/*
+ * Sleep out and panel setup for the DDB supplier elective data ranges, see
+ * lcd_display_on(), then lcd_cmd_disp_on once the modes are set
+ */
+extern const uint8_t lcd_cmd_init_1[];
+extern const uint8_t lcd_cmd_init_2[];
+extern const uint8_t lcd_cmd_init_3[];
+extern const uint8_t lcd_cmd_disp_on[];
 extern const uint8_t lcd_cmd_disp_off[];
 extern const uint8_t lcd_cmd_colormode_0[];
 extern const uint8_t lcd_cmd_colormode_1[];
