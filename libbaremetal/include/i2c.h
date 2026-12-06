@@ -12,13 +12,14 @@ enum i2c_bus {
 };
 
 void i2c_init_bus(enum i2c_bus bus);
-void i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
-			size_t size);
-void i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer,
+/* The transfers return -1 if the controller stays busy */
+int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
 		       size_t size);
+int i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer,
+		      size_t size);
 /* Write, then read back from the same device after a repeated start */
-void i2c_transfer_write_read(enum i2c_bus bus, uint8_t addr,
-			     const void *write_buffer, size_t write_size,
-			     void *read_buffer, size_t read_size);
+int i2c_transfer_write_read(enum i2c_bus bus, uint8_t addr,
+			    const void *write_buffer, size_t write_size,
+			    void *read_buffer, size_t read_size);
 
 #endif
