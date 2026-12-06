@@ -48,21 +48,14 @@ enum pervasive_dev {
 #define PERVASIVE_BASECLK_REG_DSI(bus) (0x180 - (bus) * 0x80)
 #define PERVASIVE_BASECLK_REG_HDMI     0x1D0
 
-/* Registers in each DSI base clock block */
-#define PERVASIVE_BASECLK_DSI_REG_UNK00 0x00
-#define PERVASIVE_BASECLK_DSI_REG_UNK04 0x04
-#define PERVASIVE_BASECLK_DSI_REG_UNK08 0x08
-#define PERVASIVE_BASECLK_DSI_REG_UNK20 0x20
-#define PERVASIVE_BASECLK_DSI_REG_UNK24 0x24
-#define PERVASIVE_BASECLK_DSI_REG_UNK30 0x30
-#define PERVASIVE_BASECLK_DSI_REG_UNK34 0x34
-#define PERVASIVE_BASECLK_DSI_REG_UNK38 0x38
-#define PERVASIVE_BASECLK_DSI_REG_UNK40 0x40
-#define PERVASIVE_BASECLK_DSI_REG_UNK44 0x44
-#define PERVASIVE_BASECLK_DSI_REG_UNK48 0x48
-
-/* Bit 4 of UNK24 selects the extra setup from the timing subinfo */
-#define PERVASIVE_BASECLK_DSI_UNK24_SUBINFO BIT(4)
+/* Registers in each DSI pixel clock block */
+#define PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET	     0x00
+#define PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET	     0x04
+#define PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET	     0x08
+#define PERVASIVE_PIXEL_CLOCK_REG_SOURCE	     0x20
+#define PERVASIVE_PIXEL_CLOCK_REG_PLL_CONFIG	     0x24
+#define PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(n) (0x30 + 4 * (n))
+#define PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(n)	     (0x40 + 4 * (n))
 
 #define PERVASIVE2_REG_MSIF_CARD_INSERT 0xF40
 #define PERVASIVE2_REG_MSIF_UNK		0xF44
@@ -133,15 +126,14 @@ static inline void pervasive_reset_clear(uint32_t dev, uint32_t mask)
 	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 4 * dev, mask);
 }
 
-static const struct pervasive_dsi_timing_info *
-pervasive_get_dsi_timing_info_for_pixelclock(uint32_t pixelclock)
+static const struct pervasive_pixel_clock *pervasive_find_pixel_clock(
+	uint32_t pixelclock)
 {
 	int i;
 
-	for (i = 0; i < ARRAY_SIZE(pervasive_dsi_timing_info_lookup); i++) {
-		if (pervasive_dsi_timing_info_lookup[i].pixelclock ==
-		    pixelclock)
-			return pervasive_dsi_timing_info_lookup[i].timing_info;
+	for (i = 0; i < ARRAY_SIZE(pervasive_pixel_clocks); i++) {
+		if (pervasive_pixel_clocks[i].pixelclock == pixelclock)
+			return pervasive_pixel_clocks[i].clock;
 	}
 
 	return nullptr;
@@ -250,65 +242,58 @@ void pervasive_reset_enter_sdif(int bus)
 
 void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
 {
-	volatile uint32_t *baseclk_dsi_regs = PERVASIVE_BASECLK_DSI_REGS(bus);
-	const struct pervasive_dsi_timing_info *timing_info =
-		pervasive_get_dsi_timing_info_for_pixelclock(pixelclock);
+	volatile uint32_t *regs = PERVASIVE_BASECLK_DSI_REGS(bus);
+	const struct pervasive_pixel_clock *clock =
+		pervasive_find_pixel_clock(pixelclock);
 
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK08,
-			    1);
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04,
-			    1);
-	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04);
+	/* Hold the output and the dividers in reset */
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET, 1);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET, 1);
+	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
 	dsb();
 
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK24,
-			    timing_info->baseclk_0x24_value);
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK00,
-			    1);
-	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK00);
+	/* Set up the PLL, and let it run if this clock uses it */
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_CONFIG,
+			    clock->pll_config);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET, 1);
+	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
 	dsb();
 
-	if (timing_info->baseclk_0x24_value &
-	    PERVASIVE_BASECLK_DSI_UNK24_SUBINFO) {
-		const struct pervasive_dsi_timing_subinfo *timing_subinfo =
-			timing_info->subinfo;
-
-		pervasive_reg_write(baseclk_dsi_regs,
-				    PERVASIVE_BASECLK_DSI_REG_UNK30,
-				    timing_subinfo->unk00);
-		pervasive_reg_write(baseclk_dsi_regs,
-				    PERVASIVE_BASECLK_DSI_REG_UNK34,
-				    timing_subinfo->unk04);
-		pervasive_reg_write(baseclk_dsi_regs,
-				    PERVASIVE_BASECLK_DSI_REG_UNK38,
-				    timing_subinfo->unk08);
-		pervasive_reg_write(baseclk_dsi_regs,
-				    PERVASIVE_BASECLK_DSI_REG_UNK00, 0);
-		pervasive_reg_read(baseclk_dsi_regs,
-				   PERVASIVE_BASECLK_DSI_REG_UNK00);
+	if (clock->pll_config & PERVASIVE_PIXEL_CLOCK_PLL_USED) {
+		pervasive_reg_write(
+			regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(0),
+			clock->pll_coefficient[0]);
+		pervasive_reg_write(
+			regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(1),
+			clock->pll_coefficient[1]);
+		pervasive_reg_write(
+			regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(2),
+			clock->pll_coefficient[2]);
+		pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET,
+				    0);
+		pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
 		dsb();
 
 		delay(1000);
 	}
 
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK40,
-			    timing_info->unk0C);
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK44,
-			    timing_info->unk10);
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK48,
-			    timing_info->unk14);
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK20,
-			    timing_info->unk04);
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04,
-			    0);
-	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK04);
+	/* Set the dividers and the source, then release them and the output */
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(0),
+			    clock->divider[0]);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(1),
+			    clock->divider[1]);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(2),
+			    clock->divider[2]);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_SOURCE,
+			    clock->source);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET, 0);
+	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
 	dsb();
 
 	delay(1000);
 
-	pervasive_reg_write(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK08,
-			    0);
-	pervasive_reg_read(baseclk_dsi_regs, PERVASIVE_BASECLK_DSI_REG_UNK08);
+	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET, 0);
+	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);
 	dsb();
 }
 
