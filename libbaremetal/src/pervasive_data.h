@@ -3,33 +3,26 @@
 
 #include <stdint.h>
 
-struct pervasive_dsi_timing_subinfo {
-	uint32_t unk00;
-	uint32_t unk04;
-	uint32_t unk08;
+/* Bit 4 of the PLL configuration: the PLL is used, with these coefficients */
+#define PERVASIVE_PIXEL_CLOCK_PLL_USED 0x10
+
+struct pervasive_pixel_clock {
+	uint32_t pll_config;
+	uint32_t source;
+	const uint32_t *pll_coefficient; /* 3 words */
+	uint32_t divider[3];
+	double frequency;	/* MHz */
+	double pixel_frequency; /* MHz */
 };
 
-struct pervasive_dsi_timing_info {
-	uint32_t baseclk_0x24_value;
-	uint32_t unk04;
-	const struct pervasive_dsi_timing_subinfo *subinfo;
-	uint32_t unk0C;
-	uint32_t unk10;
-	uint32_t unk14;
-	uint32_t unk18;
-	uint32_t unk1C;
-	uint32_t unk20;
-	uint32_t unk24;
+struct pervasive_pixel_clock_entry {
+	uint32_t pixelclock; /* 100 Hz units */
+	const struct pervasive_pixel_clock *clock;
 };
 
-struct pervasive_dsi_timing_lookup {
-	uint32_t pixelclock;
-	const struct pervasive_dsi_timing_info *timing_info;
-};
+#define PERVASIVE_PIXEL_CLOCK_COUNT 20
 
-#define PERVASIVE_DSI_TIMING_COUNT 20
-
-extern const struct pervasive_dsi_timing_lookup
-	pervasive_dsi_timing_info_lookup[PERVASIVE_DSI_TIMING_COUNT];
+extern const struct pervasive_pixel_clock_entry
+	pervasive_pixel_clocks[PERVASIVE_PIXEL_CLOCK_COUNT];
 
 #endif
