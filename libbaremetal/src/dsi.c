@@ -598,7 +598,7 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	int output = dsi_output_for_bus(bus);
 	uint32_t i;
 
-	pervasive_dsi_misc_unk_enable(bus);
+	pervasive_dsi_control_clear(bus);
 
 	dsi_write(regs, DSI_REG_INTERRUPT_ENABLE, 0);
 	dsi_write(regs, DSI_REG_DSI_START, 1);
@@ -684,7 +684,7 @@ void dsi_stop_master(enum dsi_bus bus)
 	dsi_write(regs, DSI_REG_PHY_RESET, 1);
 	dsb();
 
-	pervasive_dsi_misc_unk_disable(bus);
+	pervasive_dsi_control_set(bus);
 }
 
 /*

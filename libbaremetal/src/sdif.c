@@ -86,28 +86,28 @@ static void sdif_misc_setup(enum sdif_host host)
 	if (soc == 0) {
 		if (!sysroot_model_is_dolce()) {
 			if (host < SDIF_HOST_WLAN_BT)
-				pervasive_sdif_misc_0x110_0x11C(host, 0x200);
+				pervasive_sdif_set_config(host, 0x200);
 		} else {
 			if (host != SDIF_HOST_EMMC)
-				pervasive_sdif_misc_0x110_0x11C(host, 0);
+				pervasive_sdif_set_config(host, 0);
 			else
-				pervasive_sdif_misc_0x110_0x11C(0, 0x200);
+				pervasive_sdif_set_config(0, 0x200);
 		}
 	} else if (soc == 0x100) {
 		if ((syscon_get_hardware_info() &
 		     SYSCON_HARDWARE_INFO_MODEL_MASK) <
 		    SYSCON_HARDWARE_INFO_MODEL_VITA2K) {
 			if (host == SDIF_HOST_EMMC)
-				pervasive_sdif_misc_0x310(0, 4);
+				pervasive_sdif_set_mode(0, 4);
 			else if (host < SDIF_HOST_MICRO_SD)
-				pervasive_sdif_misc_0x310(host, 2);
+				pervasive_sdif_set_mode(host, 2);
 		} else {
 			if (host == SDIF_HOST_EMMC)
-				pervasive_sdif_misc_0x310(0, 5);
+				pervasive_sdif_set_mode(0, 5);
 			else if (host == SDIF_HOST_GC)
-				pervasive_sdif_misc_0x310(1, 3);
+				pervasive_sdif_set_mode(1, 3);
 			else if (host == SDIF_HOST_WLAN_BT)
-				pervasive_sdif_misc_0x310(2, 3);
+				pervasive_sdif_set_mode(2, 3);
 		}
 	}
 }
@@ -136,17 +136,17 @@ static int sdif_reset(enum sdif_host host, int flags)
 		switch (host) {
 		case SDIF_HOST_EMMC:
 			g_sdif_host_status[host].voltages = MMC_VDD_165_195;
-			pervasive_sdif_misc_0x124(0, 1);
+			pervasive_sdif_set_1v8(0, 1);
 			break;
 		case SDIF_HOST_GC:
 		case SDIF_HOST_MICRO_SD:
 			g_sdif_host_status[host].voltages =
 				MMC_VDD_32_33 | MMC_VDD_33_34;
-			pervasive_sdif_misc_0x124(host, 0);
+			pervasive_sdif_set_1v8(host, 0);
 			break;
 		case SDIF_HOST_WLAN_BT:
 			g_sdif_host_status[host].voltages = MMC_VDD_165_195;
-			pervasive_sdif_misc_0x124(2, 1);
+			pervasive_sdif_set_1v8(2, 1);
 			break;
 		default:
 			g_sdif_host_status[host].voltages = 0;

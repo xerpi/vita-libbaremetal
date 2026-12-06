@@ -39,17 +39,20 @@ void pervasive_reset_exit_sdif(int bus);
 void pervasive_reset_enter_sdif(int bus);
 
 void pervasive_dsi_set_pixelclock(int bus, int pixelclock);
-void pervasive_dsi_misc_unk_enable(int bus);
-void pervasive_dsi_misc_unk_disable(int bus);
+void pervasive_dsi_control_clear(int bus);
+void pervasive_dsi_control_set(int bus);
 
-void pervasive_hdmi_clock_set_enabled(bool enable);
+/* HDMI CEC clock output */
+void pervasive_cec_clock_out_set_enabled(bool enable);
 
 int pervasive_msif_get_card_insert_state(void);
-uint32_t pervasive_msif_unk(void);
+/* Returns the pending memory card insert and remove bits, and clears them */
+uint32_t pervasive_msif_clear_interrupt(void);
 void pervasive_msif_set_clock(uint32_t clock);
 
-void pervasive_sdif_misc_0x110_0x11C(int bus, uint32_t value);
-void pervasive_sdif_misc_0x124(int bus, uint32_t value);
-void pervasive_sdif_misc_0x310(int bus, uint32_t value);
+void pervasive_sdif_set_config(int bus, uint32_t value);
+/* value 1 runs the bus at 1.8 V, 0 at 3.3 V */
+void pervasive_sdif_set_1v8(int bus, uint32_t value);
+void pervasive_sdif_set_mode(int bus, uint32_t value);
 
 #endif
