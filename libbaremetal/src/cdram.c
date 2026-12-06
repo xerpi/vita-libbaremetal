@@ -3,5 +3,5 @@
 
 void cdram_enable(void)
 {
-	smc(0x117, 0, 0, 0, 0);
+	smc(SMC_CDRAM_ENABLE, 0, 0, 0, 0);
 }

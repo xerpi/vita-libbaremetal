@@ -12,8 +12,6 @@
 #define SDIF_WLAN_BT_BASE_ADDR	0xE0C10000
 #define SDIF_MICRO_SD_BASE_ADDR 0xE0C20000
 
-#define SDIF_SMC_EMMC_UNK 0x13C
-
 /* Check pattern echoed back by SD_CMD_SEND_IF_COND */
 #define SDIF_IF_COND_CHECK 0xAA
 
@@ -122,7 +120,7 @@ static void sdif_reset_enter(enum sdif_host host)
 		pervasive_reset_enter_sdif(host);
 	} else {
 		pervasive_reset_enter_sdif(0);
-		smc(SDIF_SMC_EMMC_UNK, 3, 0, 0, 0);
+		smc(SMC_SECURE_CMD, 3, 0, 0, 0);
 	}
 }
 

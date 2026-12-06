@@ -174,7 +174,7 @@ const uint8_t *syscon_get_hardware_flags(void)
 
 void syscon_reset_device(int type, int mode)
 {
-	smc(0x11A, type, mode, 0, 0);
+	smc(SMC_RESET_DEVICE, type, mode, 0, 0);
 }
 
 void syscon_set_hdmi_cdc_hpd(bool enable)
