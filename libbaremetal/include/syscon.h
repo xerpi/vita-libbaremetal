@@ -28,8 +28,10 @@
 #define SYSCON_DEVICE_TOUCH 0x0C
 
 /* Model field of the hardware info, also in the boot loader parameters */
-#define SYSCON_HARDWARE_INFO_MODEL_MASK	  0xFF0000
-#define SYSCON_HARDWARE_INFO_MODEL_VITA2K 0x800000
+#define SYSCON_HARDWARE_INFO_MODEL_MASK	       0xFF0000
+#define SYSCON_HARDWARE_INFO_MODEL_VITA2K      0x800000
+/* Later Vita 2000 boards */
+#define SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE 0x820000
 
 #define SYSCON_HARDWARE_FLAGS_SIZE 16
 

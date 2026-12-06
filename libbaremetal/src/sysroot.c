@@ -74,7 +74,8 @@ bool sysroot_model_is_vita2k(void)
 		kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
 
 	return !sysroot_model_is_dolce() &&
-	       model == SYSCON_HARDWARE_INFO_MODEL_VITA2K;
+	       (model == SYSCON_HARDWARE_INFO_MODEL_VITA2K ||
+		model == SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE);
 }
 
 bool sysroot_model_is_diag(void)
