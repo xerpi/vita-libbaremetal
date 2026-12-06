@@ -103,9 +103,9 @@ static inline void spi_dbi_push_word(volatile uint32_t *spi_regs,
 	*tmpbuff_size += 9;
 
 	while (*tmpbuff_size > 15) {
-		while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) ==
-		       SPI_TX_FIFO_FULL)
-			;
+		POLL_UNTIL(spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) !=
+				   SPI_TX_FIFO_FULL,
+			   POLL_TRIES);
 
 		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, *tmpbuff);
 
@@ -118,9 +118,10 @@ static inline void spi_dbi_push_word(volatile uint32_t *spi_regs,
  * The RX FIFO keeps what the panel sent back during the transfer, for
  * spi_dbi_read().
  */
-void spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
+int spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
 {
 	uint32_t i;
+	bool done;
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	uint32_t tmpbuff = 0;
 	uint32_t tmpbuff_size = 0;
@@ -148,25 +149,28 @@ void spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
 
 	spi_reg_write(spi_regs, SPI_REG_START, 1);
 
-	while (spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL))
-		;
+	done = POLL_UNTIL(!spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL),
+			  POLL_TRIES);
 
 	spi_reg_write(spi_regs, SPI_REG_START, 0);
 
-	while (spi_reg_read(spi_regs, SPI_REG_START) & 1)
-		;
+	done &= POLL_UNTIL(!(spi_reg_read(spi_regs, SPI_REG_START) & 1),
+			   POLL_TRIES);
 	dsb();
 
 	pervasive_clock_disable_spi(bus);
+
+	return done ? 0 : -1;
 }
 
 /*
  * Read the bytes the panel sent during the last spi_dbi_write(), skipping
  * the first dummy_bits bits.
  */
-void spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
-		  uint32_t dummy_bits)
+int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
+		 uint32_t dummy_bits)
 {
+	int ret = 0;
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	uint32_t readcnt = 0;
 	uint32_t tmp_bits = 0;
@@ -175,8 +179,11 @@ void spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
 	pervasive_clock_enable_spi(bus);
 
 	while (readcnt < size) {
-		while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL) == 0)
-			;
+		if (!POLL_UNTIL(spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL),
+				POLL_TRIES)) {
+			ret = -1;
+			break;
+		}
 
 		tmp = tmp |
 		      (spi_reg_read(spi_regs, SPI_REG_RX_FIFO) << tmp_bits);
@@ -198,9 +205,11 @@ void spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
 	}
 
 	pervasive_clock_disable_spi(bus);
+
+	return ret;
 }
 
-void spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
+int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 {
 	const struct spi_dbi_cmd *cmd = (const struct spi_dbi_cmd *)cmdlist;
 	int delay_count = 0;
@@ -213,7 +222,8 @@ void spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 				delay_count = cmd->size - 1;
 				cmd++;
 			} else {
-				spi_dbi_write(bus, cmd);
+				if (spi_dbi_write(bus, cmd) < 0)
+					return -1;
 				cmd = (const struct spi_dbi_cmd *)&cmd
 					      ->data[cmd->size];
 			}
@@ -222,4 +232,6 @@ void spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 		}
 		delay(16000 / 160);
 	}
+
+	return 0;
 }

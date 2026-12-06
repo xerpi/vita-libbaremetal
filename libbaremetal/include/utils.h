@@ -11,6 +11,20 @@
 #define dsb() __asm__ volatile("dsb\n\t" ::: "memory")
 #define wfe() __asm__ volatile("wfe\n\t" ::: "memory")
 
+/*
+ * Check cond up to tries times, true as soon as it holds and false if it
+ * never did. POLL_TRIES is enough for any device that is going to answer.
+ */
+#define POLL_TRIES 1000000
+#define POLL_UNTIL(cond, tries)                                \
+	({                                                     \
+		uint32_t poll_tries_ = (tries);                \
+		bool poll_ok_;                                 \
+		while (!(poll_ok_ = (cond)) && --poll_tries_) \
+			;                                      \
+		poll_ok_;                                      \
+	})
+
 static inline uint32_t rbit(uint32_t x)
 {
 	uint32_t xrev;

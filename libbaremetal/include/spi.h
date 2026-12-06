@@ -64,9 +64,10 @@ int spi_init(enum spi_bus bus);
 void spi_write(enum spi_bus bus, const void *buffer, size_t size);
 size_t spi_read(enum spi_bus bus, void *buffer, size_t size);
 
-void spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd);
-void spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
-		  uint32_t dummy_bits);
-void spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist);
+/* These return -1 when the panel does not answer */
+int spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd);
+int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
+		 uint32_t dummy_bits);
+int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist);
 
 #endif
