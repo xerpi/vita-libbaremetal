@@ -159,14 +159,21 @@ static inline void ms_tpc(uint32_t tpc, uint32_t size)
 		MSIF_BASE_ADDR + MSIF_REG_COMMAND);
 }
 
+/* How many times to read the INT register before giving up */
+#define MS_REG_INT_TRIES 10000
+
 static int ms_wait_ready(void)
 {
-	uint32_t tmp;
+	uint32_t tmp, tries = POLL_TRIES;
 
 	do {
 		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
 	} while (!(tmp & (MSIF_STATUS_READY | MSIF_STATUS_TIMEOUT |
-			  MSIF_STATUS_CRC_ERROR)));
+			  MSIF_STATUS_CRC_ERROR)) &&
+		 --tries);
+
+	if (!tries)
+		return -1;
 
 	if (tmp & (MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR))
 		return -1;
@@ -176,29 +183,22 @@ static int ms_wait_ready(void)
 
 static void ms_wait_fifo_rw(void)
 {
-	uint32_t tmp;
-
-	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
-	} while (!(tmp & MSIF_STATUS_FIFO_RW));
+	POLL_UNTIL(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) &
+			   MSIF_STATUS_FIFO_RW,
+		   POLL_TRIES);
 }
 
 static void ms_wait_unk1(void)
 {
-	uint32_t tmp;
-
-	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_STATUS);
-	} while (!(tmp & MSIF_STATUS_UNK1));
+	POLL_UNTIL(read16(MSIF_BASE_ADDR + MSIF_REG_STATUS) & MSIF_STATUS_UNK1,
+		   POLL_TRIES);
 }
 
 static void ms_wait_not_reset(void)
 {
-	uint32_t tmp;
-
-	do {
-		tmp = read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM);
-	} while (tmp & MSIF_SYSTEM_RESET);
+	POLL_UNTIL(
+		!(read16(MSIF_BASE_ADDR + MSIF_REG_SYSTEM) & MSIF_SYSTEM_RESET),
+		POLL_TRIES);
 }
 
 static void ms_fifo_read(void *buff, uint32_t size)
@@ -293,22 +293,18 @@ static int ms_get_reg_int(uint8_t *reg_int)
 
 static void ms_reg_int_wait_ced(void)
 {
-	int ret;
 	uint8_t reg_int;
 
-	do {
-		ret = ms_get_reg_int(&reg_int);
-	} while ((ret < 0) || !(reg_int & MS_INT_REG_CED));
+	POLL_UNTIL(ms_get_reg_int(&reg_int) >= 0 && (reg_int & MS_INT_REG_CED),
+		   MS_REG_INT_TRIES);
 }
 
 static void ms_reg_int_wait_breq(void)
 {
-	int ret;
 	uint8_t reg_int;
 
-	do {
-		ret = ms_get_reg_int(&reg_int);
-	} while ((ret < 0) || !(reg_int & MS_INT_REG_BREQ));
+	POLL_UNTIL(ms_get_reg_int(&reg_int) >= 0 && (reg_int & MS_INT_REG_BREQ),
+		   MS_REG_INT_TRIES);
 }
 
 static int ms_set_short_data_size(uint32_t size)
