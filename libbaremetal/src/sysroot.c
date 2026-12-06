@@ -13,6 +13,8 @@
 
 #define SYSROOT_HARDWARE_FLAGS0_AU_CODEC_MASK	  0x3
 #define SYSROOT_HARDWARE_FLAGS0_AU_CODEC_CONEXANT 0x1
+/* Either bit set: the main screen is an LCD, not an OLED */
+#define SYSROOT_HARDWARE_FLAGS0_PANEL_LCD	  0x9
 
 static const struct kbl_param *kbl;
 
@@ -91,4 +93,9 @@ bool sysroot_is_au_codec_ic_conexant(void)
 	return (kbl->hardware_flags[0] &
 		SYSROOT_HARDWARE_FLAGS0_AU_CODEC_MASK) ==
 	       SYSROOT_HARDWARE_FLAGS0_AU_CODEC_CONEXANT;
+}
+
+bool sysroot_panel_is_lcd(void)
+{
+	return kbl->hardware_flags[0] & SYSROOT_HARDWARE_FLAGS0_PANEL_LCD;
 }

@@ -48,7 +48,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	if (sysroot_model_is_dolce())
 		display_init(DISPLAY_TYPE_HDMI);
-	else if (sysroot_model_is_vita2k())
+	else if (sysroot_panel_is_lcd())
 		display_init(DISPLAY_TYPE_LCD);
 	else
 		display_init(DISPLAY_TYPE_OLED);
