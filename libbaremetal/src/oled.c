@@ -4,9 +4,37 @@
 #include "spi.h"
 #include "gpio.h"
 #include "utils.h"
+#include "mipi_dcs.h"
 
 /* After the reset line goes high, before the first command */
 #define OLED_RESET_DELAY_MS 120
+
+static bool oled_on;
+
+/* Gamma of the level, latched by the second SET_GAMMA, then the ELVSS */
+static int oled_write_gamma(uint32_t level)
+{
+	uint8_t cmdlist[2 + OLED_GAMMA_SIZE + 3 + 3 + 3 + 1];
+	uint8_t *p = cmdlist;
+	uint32_t i;
+
+	*p++ = OLED_MCS_SET_GAMMA;
+	*p++ = OLED_GAMMA_SIZE;
+	for (i = 0; i < OLED_GAMMA_SIZE; i++)
+		*p++ = oled_gamma[level][i];
+	*p++ = OLED_MCS_SET_GAMMA;
+	*p++ = 1;
+	*p++ = 0;
+	*p++ = MIPI_DCS_SET_GAMMA_CURVE;
+	*p++ = 1;
+	*p++ = 0;
+	*p++ = OLED_MCS_TEMP_SWIRE;
+	*p++ = 1;
+	*p++ = oled_elvss[level];
+	*p++ = SPI_DBI_CMD_END;
+
+	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist);
+}
 
 int oled_init(void)
 {
@@ -25,9 +53,33 @@ int oled_init(void)
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_late_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
 			      oled_color_space_mode_0_cmdlist);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_brightness_min_cmdlist);
+	oled_write_gamma(0);
 	/* Display on once the panel is set up, as Linux does */
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
+	oled_on = true;
 
 	return 0;
+}
+
+int oled_set_brightness(uint32_t brightness)
+{
+	uint32_t level;
+	int ret;
+
+	if (brightness > OLED_BRIGHTNESS_MAX)
+		return -1;
+
+	if (brightness == 0) {
+		oled_on = false;
+		return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
+					     oled_disp_off_cmdlist);
+	}
+
+	level = brightness * OLED_BRIGHTNESS_LEVELS / (OLED_BRIGHTNESS_MAX + 1);
+	ret = oled_write_gamma(level);
+	if (ret < 0 || oled_on)
+		return ret;
+
+	oled_on = true;
+	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
 }
