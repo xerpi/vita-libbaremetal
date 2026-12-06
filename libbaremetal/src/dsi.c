@@ -671,8 +671,8 @@ void dsi_stop_master(enum dsi_bus bus)
 	volatile uint32_t *regs = DSI_REGS(bus);
 	int lanes = dsi_lanes_for_bus[bus];
 
-	while ((dsi_read(regs, DSI_REG_PENDING) & DSI_PENDING_MASK) != 0)
-		;
+	POLL_UNTIL((dsi_read(regs, DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
+		   POLL_TRIES);
 
 	dsi_write(regs, DSI_REG_PROGRAM_RESET, 0xFFFFFFFF);
 	dsi_write(regs, DSI_REG_LANE_POWER(0), DSI_LANE_POWER_OFF);
