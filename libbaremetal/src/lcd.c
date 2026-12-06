@@ -42,28 +42,6 @@ static void lcd_bl_write(uint8_t reg, uint8_t data)
 	lcd_i2c_bl_write_cmd(&cmd);
 }
 
-static void lcd_bl_set_brightness(uint32_t brightness)
-{
-	uint32_t pwm;
-
-	if (brightness == 0) {
-		spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_off);
-		return;
-	} else if (brightness == 1) {
-		pwm = LCD_BL_BRIGHTNESS_MIN;
-	} else { /* brightness >= 2 */
-		pwm = lcd_brightness_lut[((brightness - 2) * 16) / 65534];
-	}
-
-	if (pwm == 0) {
-		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
-		lcd_bl_write(LCD_BL_REG_ENABLE, 0);
-	} else {
-		lcd_bl_write(LCD_BL_REG_ENABLE, 1);
-		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
-	}
-}
-
 /* The backlight setup depends on the board, told apart by the hardware info */
 static void lcd_bl_reset(void)
 {
@@ -82,11 +60,15 @@ static void lcd_bl_reset(void)
 	lcd_i2c_bl_write_cmdlist(cmdlist);
 }
 
+/* The DDB value lcd_init() picked the lists with, and the panel state */
+static uint16_t lcd_supplier_elective_data;
+static bool lcd_on;
+
 /* Command list variants lcd_display_on() sends */
 static constexpr bool lcd_colormode = false;
 static constexpr bool lcd_mode = false;
 
-static void lcd_display_on(uint16_t supplier_elective_data)
+static int lcd_display_on(uint16_t supplier_elective_data)
 {
 	const uint8_t *cmdlist_init, *cmdlist_colormode, *cmdlist_mode;
 
@@ -108,10 +90,12 @@ static void lcd_display_on(uint16_t supplier_elective_data)
 		cmdlist_mode = lcd_cmd_mode_0;
 
 	/* The modes go in after sleep out, before display on */
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_init);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_colormode);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_on);
+	if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_init) < 0 ||
+	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_colormode) < 0 ||
+	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode) < 0)
+		return -1;
+
+	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_on);
 }
 
 /* DCS read_DDB: supplier ID, supplier elective data, then the 0xFF exit code */
@@ -140,9 +124,46 @@ static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 	return 0;
 }
 
+int lcd_set_brightness(uint32_t brightness)
+{
+	uint32_t pwm;
+
+	if (brightness > LCD_BRIGHTNESS_MAX)
+		return -1;
+
+	if (brightness == 0) {
+		lcd_on = false;
+		return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
+					     lcd_cmd_disp_off);
+	}
+
+	/* Display off also enters sleep, so wake the panel up first */
+	if (!lcd_on) {
+		if (lcd_display_on(lcd_supplier_elective_data) < 0)
+			return -1;
+		lcd_on = true;
+	}
+
+	if (brightness == 1)
+		pwm = LCD_BL_BRIGHTNESS_MIN;
+	else
+		pwm = lcd_brightness_lut[((brightness - 2) * 16) / 65534];
+
+	if (pwm == 0) {
+		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
+		lcd_bl_write(LCD_BL_REG_ENABLE, 0);
+	} else {
+		lcd_bl_write(LCD_BL_REG_ENABLE, 1);
+		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
+	}
+
+	return 0;
+}
+
 int lcd_init(void)
 {
 	uint16_t supplier_elective_data;
+	int ret;
 
 	spi_init(SPI_BUS_OLED_LCD);
 	pervasive_clock_disable_spi(SPI_BUS_OLED_LCD);
@@ -160,12 +181,14 @@ int lcd_init(void)
 	if (lcd_read_ddb(nullptr, &supplier_elective_data) < 0 ||
 	    supplier_elective_data == 0)
 		supplier_elective_data = LCD_DDB_INIT_3;
+	lcd_supplier_elective_data = supplier_elective_data;
 
-	lcd_display_on(supplier_elective_data);
+	ret = lcd_display_on(supplier_elective_data);
+	if (ret < 0)
+		return ret;
+	lcd_on = true;
 
 	lcd_bl_reset();
 
-	lcd_bl_set_brightness(65536 / 2);
-
-	return 0;
+	return lcd_set_brightness(LCD_BRIGHTNESS_MAX / 2);
 }
