@@ -3,6 +3,10 @@
 #include "pervasive.h"
 #include "spi.h"
 #include "gpio.h"
+#include "utils.h"
+
+/* After the reset line goes high, before the first command */
+#define OLED_RESET_DELAY_MS 120
 
 int oled_init(void)
 {
@@ -12,6 +16,9 @@ int oled_init(void)
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_OLED_LCD,
 			   GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_OLED_LCD);
+
+	/* Give the panel time to come out of reset */
+	mdelay(OLED_RESET_DELAY_MS);
 
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_default_cmdlist);
