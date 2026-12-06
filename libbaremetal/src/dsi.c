@@ -181,11 +181,30 @@ static int dsi_lanes_for_bus[] = { [DSI_BUS_0] = 2, [DSI_BUS_1] = 3 };
  * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
  * Head 1: 1 selects the program with fixed blanking packets.
  */
-static int dsi_output_for_bus[] = { [DSI_BUS_0] = 0, [DSI_BUS_1] = 2 };
+static enum dsi_panel dsi_panel = DSI_PANEL_OLED;
+
+static int dsi_output_for_bus(enum dsi_bus bus)
+{
+	if (bus == DSI_BUS_0)
+		return dsi_panel == DSI_PANEL_LCD ? 1 : 0;
+	return 2;
+}
+
+void dsi_set_panel(enum dsi_panel panel)
+{
+	dsi_panel = panel;
+}
 
 static const struct dsi_mode *dsi_get_mode_for_vic(uint32_t vic)
 {
 	int i;
+
+	if (dsi_panel == DSI_PANEL_LCD) {
+		if (vic == DSI_VIC_PANEL_60HZ)
+			return &dsi_mode_lcd_60hz;
+		if (vic == DSI_VIC_PANEL_50HZ || vic == DSI_VIC_PANEL_48HZ)
+			return nullptr;
+	}
 
 	for (i = 0; i < ARRAY_SIZE(dsi_vic_modes); i++) {
 		if (dsi_vic_modes[i].vic == vic)
@@ -576,7 +595,7 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	volatile uint32_t *regs = DSI_REGS(bus);
 	int lanes = dsi_lanes_for_bus[bus];
-	int output = dsi_output_for_bus[bus];
+	int output = dsi_output_for_bus(bus);
 	uint32_t i;
 
 	pervasive_dsi_misc_unk_enable(bus);

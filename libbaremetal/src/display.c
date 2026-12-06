@@ -75,9 +75,10 @@ static void display_iftu_setup(enum iftu_bus bus)
 
 static void display_init_oled(void)
 {
-	constexpr uint32_t vic = 0;
+	constexpr uint32_t vic = DSI_VIC_PANEL_60HZ;
 	uint32_t pixelclock;
 
+	dsi_set_panel(DSI_PANEL_OLED);
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
 	pervasive_dsi_set_pixelclock(DSI_BUS_OLED_LCD, pixelclock);
@@ -93,9 +94,10 @@ static void display_init_oled(void)
 
 static void display_init_lcd(void)
 {
-	constexpr uint32_t vic = 0;
+	constexpr uint32_t vic = DSI_VIC_PANEL_60HZ;
 	uint32_t pixelclock;
 
+	dsi_set_panel(DSI_PANEL_LCD);
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
 	pervasive_dsi_set_pixelclock(DSI_BUS_OLED_LCD, pixelclock);

@@ -63,4 +63,7 @@ extern const struct dsi_phy_timing dsi_phy_oled_rev1;
 
 extern const struct dsi_vic_mode dsi_vic_modes[DSI_VIC_MODE_COUNT];
 
+/* Replaces the OLED modes when the panel is an LCD */
+extern const struct dsi_mode dsi_mode_lcd_60hz;
+
 #endif
