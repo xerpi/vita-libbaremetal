@@ -25,21 +25,21 @@ static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 
 static void syscon_raw_write(const uint8_t *packet, size_t size)
 {
-	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
+	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
 	spi_write(SPI_BUS_SYSCON, packet, size);
-	gpio_port_set(0, GPIO_PORT_SYSCON_OUT);
+	gpio_port_set(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
 }
 
 static size_t syscon_raw_read(uint8_t *buffer, size_t size)
 {
-	while (!gpio_query_intr(0, GPIO_PORT_SYSCON_IN))
+	while (!gpio_query_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN))
 		;
 
-	gpio_acquire_intr(0, GPIO_PORT_SYSCON_IN);
+	gpio_acquire_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN);
 
 	size = spi_read(SPI_BUS_SYSCON, buffer, size);
 
-	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
+	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
 
 	return size;
 }
@@ -98,9 +98,12 @@ int syscon_init(void)
 
 	spi_init(SPI_BUS_SYSCON);
 
-	gpio_set_port_mode(0, GPIO_PORT_SYSCON_OUT, GPIO_PORT_MODE_OUTPUT);
-	gpio_set_port_mode(0, GPIO_PORT_SYSCON_IN, GPIO_PORT_MODE_INPUT);
-	gpio_set_intr_mode(0, GPIO_PORT_SYSCON_IN, GPIO_INT_MODE_FALLING_EDGE);
+	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT,
+			   GPIO_PORT_MODE_OUTPUT);
+	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_SYSCON_IN,
+			   GPIO_PORT_MODE_INPUT);
+	gpio_set_intr_mode(GPIO_BUS_0, GPIO_PORT_SYSCON_IN,
+			   GPIO_INT_MODE_FALLING_EDGE);
 
 	syscon_cmd(SYSCON_CMD_GET_BARYON_VERSION, nullptr, 0, &g_baryon_version,
 		   sizeof(g_baryon_version));

@@ -137,10 +137,11 @@ int lcd_init(void)
 	spi_init(SPI_BUS_OLED_LCD);
 	pervasive_clock_disable_spi(SPI_BUS_OLED_LCD);
 
-	gpio_set_port_mode(0, GPIO_PORT_OLED_LCD, GPIO_PORT_MODE_OUTPUT);
-	gpio_set_port_mode(1, GPIO1_PORT_LCD, GPIO_PORT_MODE_OUTPUT);
-	gpio_port_set(0, GPIO_PORT_OLED_LCD);
-	gpio_port_set(1, GPIO1_PORT_LCD);
+	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_OLED_LCD,
+			   GPIO_PORT_MODE_OUTPUT);
+	gpio_set_port_mode(GPIO_BUS_1, GPIO1_PORT_LCD, GPIO_PORT_MODE_OUTPUT);
+	gpio_port_set(GPIO_BUS_0, GPIO_PORT_OLED_LCD);
+	gpio_port_set(GPIO_BUS_1, GPIO1_PORT_LCD);
 
 	lcd_read_ddb(nullptr, &supplier_elective_data);
 

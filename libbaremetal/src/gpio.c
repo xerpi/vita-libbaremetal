@@ -40,7 +40,7 @@ static uint32_t gpio_pending_intr(volatile uint32_t *gpio_regs)
 	return pending;
 }
 
-void gpio_set_port_mode(int bus, int port, int mode)
+void gpio_set_port_mode(enum gpio_bus bus, int port, int mode)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
@@ -52,14 +52,14 @@ void gpio_set_port_mode(int bus, int port, int mode)
 	dmb();
 }
 
-int gpio_port_read(int bus, int port)
+int gpio_port_read(enum gpio_bus bus, int port)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
 	return (gpio_reg_read(gpio_regs, GPIO_REG_READ) >> port) & 1;
 }
 
-void gpio_port_set(int bus, int port)
+void gpio_port_set(enum gpio_bus bus, int port)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
@@ -71,7 +71,7 @@ void gpio_port_set(int bus, int port)
 	dsb();
 }
 
-void gpio_port_clear(int bus, int port)
+void gpio_port_clear(enum gpio_bus bus, int port)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
@@ -83,7 +83,7 @@ void gpio_port_clear(int bus, int port)
 	dsb();
 }
 
-void gpio_set_intr_mode(int bus, int port, int mode)
+void gpio_set_intr_mode(enum gpio_bus bus, int port, int mode)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 	uint32_t reg = GPIO_REG_INT_MODE(port);
@@ -96,14 +96,14 @@ void gpio_set_intr_mode(int bus, int port, int mode)
 	dmb();
 }
 
-int gpio_query_intr(int bus, int port)
+int gpio_query_intr(enum gpio_bus bus, int port)
 {
 	volatile uint32_t *gpio_regs = GPIO_REGS(bus);
 
 	return (1 << port) & gpio_pending_intr(gpio_regs);
 }
 
-int gpio_acquire_intr(int bus, int port)
+int gpio_acquire_intr(enum gpio_bus bus, int port)
 {
 	uint32_t ret;
 	uint32_t mask = 1 << port;

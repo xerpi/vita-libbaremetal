@@ -115,8 +115,9 @@ int hdmi_init(void)
 
 	syscon_set_hdmi_cdc_hpd(true);
 
-	gpio_set_port_mode(0, GPIO_PORT_HDMI_BRIDGE, GPIO_PORT_MODE_OUTPUT);
-	gpio_port_clear(0, GPIO_PORT_HDMI_BRIDGE);
+	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_HDMI_BRIDGE,
+			   GPIO_PORT_MODE_OUTPUT);
+	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_HDMI_BRIDGE);
 
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_CEC_I2C_ADDR, HDMI_I2C_CEC_ADDR);
 

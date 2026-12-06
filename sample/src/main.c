@@ -64,8 +64,9 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
 	}
 
-	gpio_set_port_mode(0, GPIO_PORT_GAMECARD_LED, GPIO_PORT_MODE_OUTPUT);
-	gpio_port_set(0, GPIO_PORT_GAMECARD_LED);
+	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED,
+			   GPIO_PORT_MODE_OUTPUT);
+	gpio_port_set(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 
 	ctrl_set_analog_sampling(true);
 
@@ -142,9 +143,9 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			break;
 
 		if (i++ % 10 < 5)
-			gpio_port_set(0, GPIO_PORT_GAMECARD_LED);
+			gpio_port_set(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 		else
-			gpio_port_clear(0, GPIO_PORT_GAMECARD_LED);
+			gpio_port_clear(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 
 		/* Add some delay between iterations, otherwise no touch data is reported */
 		delay(100);
