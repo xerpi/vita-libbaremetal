@@ -68,7 +68,7 @@ static void display_iftu_setup(enum iftu_bus bus)
 	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1,
 				      false);
 
-	iftu_bus_alpha_blending_control(bus, 0);
+	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
 
 	iftu_bus_enable(bus);
 }

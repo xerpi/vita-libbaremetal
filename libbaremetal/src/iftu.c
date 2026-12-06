@@ -18,9 +18,7 @@
 /* Selects the configuration bank of a plane */
 #define IFTU_CREG_PLANE_CONFIG_SELECT(plane) (0x10 + (plane) * 0x08)
 
-#define IFTU_CREG_BLENDING_CONTROL     0x20
-#define IFTU_CREG_BLENDING_SUBTRACTIVE BIT(0)
-#define IFTU_CREG_BLENDING_ADDITIVE    BIT(1)
+#define IFTU_CREG_BLENDING_CONTROL 0x20
 
 /* Plane registers, one block per plane of each bus */
 #define IFTU_PLANE_REGS(bus, plane) \
@@ -110,7 +108,7 @@ void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
 	dmb();
 }
 
-void iftu_bus_alpha_blending_control(enum iftu_bus bus, int ctrl)
+void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl)
 {
 	uintptr_t cregs = IFTU_CREGS(bus);
 

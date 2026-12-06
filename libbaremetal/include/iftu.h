@@ -65,7 +65,12 @@ struct iftu_csc_params {
 void iftu_bus_enable(enum iftu_bus bus);
 void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
 				  enum iftu_plane_config config);
-void iftu_bus_alpha_blending_control(enum iftu_bus bus, int ctrl);
+/* Blending modes for iftu_bus_alpha_blending_control() */
+#define IFTU_BLENDING_NORMAL	  0
+#define IFTU_BLENDING_SUBTRACTIVE 0x1
+#define IFTU_BLENDING_ADDITIVE	  0x2
+
+void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl);
 
 /* Plane alpha from 0 to 255, or IFTU_PLANE_ALPHA_OPAQUE to disable alpha blending */
 #define IFTU_PLANE_ALPHA_OPAQUE 256
