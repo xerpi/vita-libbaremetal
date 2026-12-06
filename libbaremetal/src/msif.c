@@ -6,6 +6,7 @@
 #include <string.h>
 #include "msif.h"
 #include "pervasive.h"
+#include "syscon.h"
 #include "sysroot.h"
 #include "utils.h"
 #include "mbedtls/cmac.h"
@@ -675,12 +676,13 @@ void msif_setup(const uint8_t key[32])
 	ms_get_info(&model_name_type, &write_protected);
 
 	soc_revision = pervasive_get_soc_revision();
-	hw_info_masked = sysroot_get_hardware_info() & 0xFF0000;
+	hw_info_masked =
+		sysroot_get_hardware_info() & SYSCON_HARDWARE_INFO_MODEL_MASK;
 
 	if (soc_revision) {
 		if (soc_revision == 0x100) {
 			uint32_t val;
-			if (hw_info_masked < 0x800000)
+			if (hw_info_masked < SYSCON_HARDWARE_INFO_MODEL_VITA2K)
 				val = 0x35000C;
 			else
 				val = 0x7000A;

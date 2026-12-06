@@ -1,8 +1,6 @@
 #include "sysroot.h"
+#include "syscon.h"
 #include "utils.h"
-
-#define SYSROOT_HARDWARE_INFO_MODEL_MASK   0xFF0000
-#define SYSROOT_HARDWARE_INFO_MODEL_VITA2K 0x800000
 
 #define SYSROOT_DOLCE_PRODUCT_CODE     0x101
 #define SYSROOT_DOLCE_PRODUCT_SUB_CODE 0x408
@@ -30,7 +28,7 @@ uint32_t sysroot_get_hardware_info(void)
 static bool sysroot_hardware_info_is_dolce(void)
 {
 	const uint32_t model =
-		kbl->hardware_info & SYSROOT_HARDWARE_INFO_MODEL_MASK;
+		kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
 
 	return model == 0x700000 || model == 0x720000 || model == 0x510000;
 }
@@ -68,10 +66,10 @@ bool sysroot_model_is_dolce(void)
 bool sysroot_model_is_vita2k(void)
 {
 	const uint32_t model =
-		kbl->hardware_info & SYSROOT_HARDWARE_INFO_MODEL_MASK;
+		kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
 
 	return !sysroot_model_is_dolce() &&
-	       model == SYSROOT_HARDWARE_INFO_MODEL_VITA2K;
+	       model == SYSCON_HARDWARE_INFO_MODEL_VITA2K;
 }
 
 bool sysroot_model_is_diag(void)

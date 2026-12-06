@@ -98,7 +98,9 @@ static void sdif_misc_setup(enum sdif_host host)
 				pervasive_sdif_misc_0x110_0x11C(0, 0x200);
 		}
 	} else if (soc == 0x100) {
-		if ((syscon_get_hardware_info() & 0xff0000) < 0x800000) {
+		if ((syscon_get_hardware_info() &
+		     SYSCON_HARDWARE_INFO_MODEL_MASK) <
+		    SYSCON_HARDWARE_INFO_MODEL_VITA2K) {
 			if (host == SDIF_HOST_EMMC)
 				pervasive_sdif_misc_0x310(0, 4);
 			else if (host < SDIF_HOST_MICRO_SD)
