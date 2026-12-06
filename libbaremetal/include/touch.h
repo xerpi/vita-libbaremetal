@@ -26,6 +26,7 @@ struct touch_data {
 struct touch_panel_info {
 	uint16_t vendor_id;
 	uint16_t product_id;
+	uint16_t fw_version; /* 0 when the baryon cannot report it */
 };
 
 void touch_init(void);

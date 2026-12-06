@@ -57,7 +57,12 @@ struct touch_port_info {
 };
 static_assert(sizeof(struct touch_port_info) == 10);
 
-static void touch_read_panel_info_1(void)
+/* Newer baryons report the panel firmware versions and take sampling cycles */
+#define TOUCH_BARYON_FW_VERSION 0x90002
+/* From this baryon on, one command reports everything about both panels */
+#define TOUCH_BARYON_INFO_EXT	0x1000600
+
+static void touch_read_panel_info(void)
 {
 	struct touch_device_info info;
 	uint16_t fw_version;
@@ -70,15 +75,22 @@ static void touch_read_panel_info_1(void)
 	g_back.info.vendor_id = bswap16(info.back_vendor_id);
 	g_back.info.product_id = bswap16(info.back_product_id);
 
-	if (syscon_get_baryon_version() > 0x90002) {
-		syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_FW_VERSION, nullptr, 0,
-			   &fw_version, sizeof(fw_version));
-		syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION, nullptr, 0,
-			   &fw_version, sizeof(fw_version));
-	}
+	if (syscon_get_baryon_version() <= TOUCH_BARYON_FW_VERSION)
+		return;
+
+	/* Both replies are big endian */
+	if (syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_FW_VERSION, nullptr, 0,
+		       &fw_version, sizeof(fw_version)) < 0)
+		return;
+	g_front.info.fw_version = bswap16(fw_version);
+
+	if (syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION, nullptr, 0,
+		       &fw_version, sizeof(fw_version)) < 0)
+		return;
+	g_back.info.fw_version = bswap16(fw_version);
 }
 
-static void touch_read_panel_info_2(void)
+static void touch_read_panel_info_ext(void)
 {
 	struct touch_port_info info[2];
 
@@ -87,8 +99,10 @@ static void touch_read_panel_info_2(void)
 
 	g_front.info.vendor_id = bswap16(info[0].vendor_id);
 	g_front.info.product_id = bswap16(info[0].product_id);
+	g_front.info.fw_version = bswap16(info[0].fw_version);
 	g_back.info.vendor_id = bswap16(info[1].vendor_id);
 	g_back.info.product_id = bswap16(info[1].product_id);
+	g_back.info.fw_version = bswap16(info[1].fw_version);
 }
 
 void touch_init(void)
@@ -97,10 +111,10 @@ void touch_init(void)
 
 	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 1);
 
-	if (baryon_version < 0x1000600)
-		touch_read_panel_info_1();
+	if (baryon_version < TOUCH_BARYON_INFO_EXT)
+		touch_read_panel_info();
 	else
-		touch_read_panel_info_2();
+		touch_read_panel_info_ext();
 
 	g_front.report_cfg = TOUCH_FRONT_REPORT_CFG;
 	if (g_back.info.vendor_id == TOUCH_BACK_VENDOR_ID_800A)
@@ -108,7 +122,7 @@ void touch_init(void)
 	else
 		g_back.report_cfg = TOUCH_BACK_REPORT_CFG;
 
-	if (baryon_version > 0x90002)
+	if (baryon_version > TOUCH_BARYON_FW_VERSION)
 		touch_set_sampling_cycle(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0,
 					 0);
 }
