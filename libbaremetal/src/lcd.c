@@ -6,6 +6,7 @@
 #include "i2c.h"
 #include "gpio.h"
 #include "sysroot.h"
+#include "utils.h"
 
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
 
@@ -15,6 +16,9 @@
 /* First DDB supplier elective data of lcd_cmd_disp_on_2 and _3 */
 #define LCD_DDB_DISP_ON_2 0x25
 #define LCD_DDB_DISP_ON_3 0x32
+
+/* After the reset lines go high, before the first command */
+#define LCD_RESET_DELAY_MS 120
 
 /* Brightness 1, the dimmest level */
 #define LCD_BL_BRIGHTNESS_MIN 0x19
@@ -142,6 +146,9 @@ int lcd_init(void)
 	gpio_set_port_mode(GPIO_BUS_1, GPIO1_PORT_LCD, GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_OLED_LCD);
 	gpio_port_set(GPIO_BUS_1, GPIO1_PORT_LCD);
+
+	/* Give the panel time to come out of reset */
+	mdelay(LCD_RESET_DELAY_MS);
 
 	lcd_read_ddb(nullptr, &supplier_elective_data);
 
