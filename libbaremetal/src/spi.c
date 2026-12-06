@@ -212,25 +212,19 @@ int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
 int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 {
 	const struct spi_dbi_cmd *cmd = (const struct spi_dbi_cmd *)cmdlist;
-	int delay_count = 0;
+	uint32_t frames;
 
-	while (cmd) {
-		if (delay_count <= 0) {
-			if (cmd->cmd == SPI_DBI_CMD_END) {
-				break;
-			} else if (cmd->cmd == SPI_DBI_CMD_DELAY) {
-				delay_count = cmd->size - 1;
-				cmd++;
-			} else {
-				if (spi_dbi_write(bus, cmd) < 0)
-					return -1;
-				cmd = (const struct spi_dbi_cmd *)&cmd
-					      ->data[cmd->size];
-			}
+	/* Commands go out back to back, a delay entry waits size frames */
+	while (cmd->cmd != SPI_DBI_CMD_END) {
+		if (cmd->cmd == SPI_DBI_CMD_DELAY) {
+			for (frames = cmd->size; frames > 0; frames--)
+				delay(16000 / 160);
+			cmd++;
 		} else {
-			delay_count--;
+			if (spi_dbi_write(bus, cmd) < 0)
+				return -1;
+			cmd = (const struct spi_dbi_cmd *)&cmd->data[cmd->size];
 		}
-		delay(16000 / 160);
 	}
 
 	return 0;

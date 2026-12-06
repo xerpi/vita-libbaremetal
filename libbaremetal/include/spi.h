@@ -53,7 +53,7 @@ struct spi_dbi_cmd {
  * A command list is a sequence of commands, each followed by its size and
  * parameters, with these entries that are not commands.
  */
-#define SPI_DBI_CMD_DELAY 0x0D /* Wait size - 1 more steps */
+#define SPI_DBI_CMD_DELAY 0x0D /* Wait size frames of 16 ms */
 #define SPI_DBI_CMD_END	  0xFF
 
 int spi_init(enum spi_bus bus);
