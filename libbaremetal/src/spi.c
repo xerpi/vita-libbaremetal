@@ -2,7 +2,7 @@
 #include "pervasive.h"
 #include "utils.h"
 
-int spi_init(int bus)
+int spi_init(enum spi_bus bus)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 
@@ -27,7 +27,7 @@ int spi_init(int bus)
  * Send size bytes, padding the last word with zero. The transfer starts once
  * all the words are in the TX FIFO.
  */
-void spi_write(int bus, const void *buffer, size_t size)
+void spi_write(enum spi_bus bus, const void *buffer, size_t size)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	const uint8_t *data = buffer;
@@ -59,7 +59,7 @@ void spi_write(int bus, const void *buffer, size_t size)
  * Empty the RX FIFO into buffer and end the transfer. Returns how many bytes
  * were received, which can be more than size: the rest is dropped.
  */
-size_t spi_read(int bus, void *buffer, size_t size)
+size_t spi_read(enum spi_bus bus, void *buffer, size_t size)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	uint8_t *data = buffer;
@@ -118,7 +118,7 @@ static inline void spi_dbi_push_word(volatile uint32_t *spi_regs,
  * The RX FIFO keeps what the panel sent back during the transfer, for
  * spi_dbi_read().
  */
-void spi_dbi_write(int bus, const struct spi_dbi_cmd *cmd)
+void spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
 {
 	uint32_t i;
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
@@ -164,7 +164,8 @@ void spi_dbi_write(int bus, const struct spi_dbi_cmd *cmd)
  * Read the bytes the panel sent during the last spi_dbi_write(), skipping
  * the first dummy_bits bits.
  */
-void spi_dbi_read(int bus, uint8_t *buffer, uint32_t size, uint32_t dummy_bits)
+void spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
+		  uint32_t dummy_bits)
 {
 	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	uint32_t readcnt = 0;
@@ -199,7 +200,7 @@ void spi_dbi_read(int bus, uint8_t *buffer, uint32_t size, uint32_t dummy_bits)
 	pervasive_clock_disable_spi(bus);
 }
 
-void spi_dbi_write_cmdlist(int bus, const uint8_t *cmdlist)
+void spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 {
 	const struct spi_dbi_cmd *cmd = (const struct spi_dbi_cmd *)cmdlist;
 	int delay_count = 0;

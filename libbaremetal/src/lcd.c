@@ -7,7 +7,6 @@
 #include "gpio.h"
 #include "sysroot.h"
 
-#define LCD_SPI_BUS	       2
 #define LCD_BACKLIGHT_I2C_BUS  1
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
 
@@ -41,7 +40,7 @@ static void lcd_bl_set_brightness(uint32_t brightness)
 	uint32_t pwm;
 
 	if (brightness == 0) {
-		spi_dbi_write_cmdlist(LCD_SPI_BUS, lcd_cmd_disp_off);
+		spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_off);
 		return;
 	} else if (brightness == 1) {
 		pwm = LCD_BL_BRIGHTNESS_MIN;
@@ -102,9 +101,9 @@ static void lcd_display_on(uint16_t supplier_elective_data)
 	else
 		cmdlist_unk = lcd_cmd_unk_0;
 
-	spi_dbi_write_cmdlist(LCD_SPI_BUS, cmdlist_on);
-	spi_dbi_write_cmdlist(LCD_SPI_BUS, cmdlist_colormode);
-	spi_dbi_write_cmdlist(LCD_SPI_BUS, cmdlist_unk);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_on);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_colormode);
+	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_unk);
 }
 
 static void lcd_read_ddb(uint16_t *supplier_id,
@@ -118,8 +117,8 @@ static void lcd_read_ddb(uint16_t *supplier_id,
 
 	uint8_t ddb[12];
 
-	spi_dbi_write(LCD_SPI_BUS, &read_ddb_cmd);
-	spi_dbi_read(LCD_SPI_BUS, ddb, 6, 9);
+	spi_dbi_write(SPI_BUS_OLED_LCD, &read_ddb_cmd);
+	spi_dbi_read(SPI_BUS_OLED_LCD, ddb, 6, 9);
 
 	if (supplier_id)
 		*supplier_id = ddb[0] | (ddb[1] << 8);
@@ -131,8 +130,8 @@ int lcd_init(void)
 {
 	uint16_t supplier_elective_data;
 
-	spi_init(LCD_SPI_BUS);
-	pervasive_clock_disable_spi(LCD_SPI_BUS);
+	spi_init(SPI_BUS_OLED_LCD);
+	pervasive_clock_disable_spi(SPI_BUS_OLED_LCD);
 
 	gpio_set_port_mode(0, GPIO_PORT_OLED_LCD, GPIO_PORT_MODE_OUTPUT);
 	gpio_set_port_mode(1, GPIO1_PORT_LCD, GPIO_PORT_MODE_OUTPUT);

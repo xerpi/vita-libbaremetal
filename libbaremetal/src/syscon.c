@@ -9,8 +9,6 @@ static uint32_t g_baryon_version;
 static uint32_t g_hardware_info;
 static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 
-#define SYSCON_SPI_BUS 0
-
 /* Packet layout */
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
 #define SYSCON_TX_MAX_SIZE    32
@@ -28,7 +26,7 @@ static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 static void syscon_raw_write(const uint8_t *packet, size_t size)
 {
 	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
-	spi_write(SYSCON_SPI_BUS, packet, size);
+	spi_write(SPI_BUS_SYSCON, packet, size);
 	gpio_port_set(0, GPIO_PORT_SYSCON_OUT);
 }
 
@@ -39,7 +37,7 @@ static size_t syscon_raw_read(uint8_t *buffer, size_t size)
 
 	gpio_acquire_intr(0, GPIO_PORT_SYSCON_IN);
 
-	size = spi_read(SYSCON_SPI_BUS, buffer, size);
+	size = spi_read(SPI_BUS_SYSCON, buffer, size);
 
 	gpio_port_clear(0, GPIO_PORT_SYSCON_OUT);
 
@@ -98,7 +96,7 @@ int syscon_init(void)
 {
 	uint8_t config[2] = {};
 
-	spi_init(SYSCON_SPI_BUS);
+	spi_init(SPI_BUS_SYSCON);
 
 	gpio_set_port_mode(0, GPIO_PORT_SYSCON_OUT, GPIO_PORT_MODE_OUTPUT);
 	gpio_set_port_mode(0, GPIO_PORT_SYSCON_IN, GPIO_PORT_MODE_INPUT);
