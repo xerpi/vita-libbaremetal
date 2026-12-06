@@ -3,9 +3,8 @@
 #include "pervasive.h"
 #include "syscon.h"
 #include "sysroot.h"
+#include "timer.h"
 #include "utils.h"
-
-#define udelay(x) delay((x) / 100)
 
 #define SDIF_EMMC_BASE_ADDR	0xE0B00000
 #define SDIF_GC_BASE_ADDR	0xE0C00000

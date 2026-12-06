@@ -13,6 +13,7 @@
 #include <baremetal/msif.h>
 #include <baremetal/draw.h>
 #include <baremetal/font.h>
+#include <baremetal/timer.h>
 #include <baremetal/utils.h>
 #include "log.h"
 
@@ -148,7 +149,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			gpio_port_clear(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 
 		/* Add some delay between iterations, otherwise no touch data is reported */
-		delay(100);
+		mdelay(16);
 	}
 
 	syscon_reset_device(SYSCON_RESET_TYPE_COLD_RESET, 0);

@@ -3,6 +3,7 @@
 #include "pervasive.h"
 #include "spi.h"
 #include "gpio.h"
+#include "timer.h"
 #include "utils.h"
 #include "mipi_dcs.h"
 

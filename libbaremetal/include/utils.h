@@ -111,13 +111,6 @@ static inline uint32_t smc(uint32_t cmd, uint32_t arg1, uint32_t arg2,
 	return r0;
 }
 
-void delay(uint32_t n);
-
-/* About ms milliseconds: delay(100) is one 16 ms frame, as the SPI lists use */
-static inline void mdelay(uint32_t ms)
-{
-	delay(ms * 100 / 16);
-}
 uint32_t get_cpu_id(void);
 
 #endif

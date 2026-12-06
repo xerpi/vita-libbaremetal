@@ -6,6 +6,7 @@
 #include "i2c.h"
 #include "gpio.h"
 #include "sysroot.h"
+#include "timer.h"
 #include "utils.h"
 
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
