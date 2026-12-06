@@ -9,14 +9,33 @@
 #define PERVASIVE_MISC_BASE_ADDR    0xE3100000
 #define PERVASIVE2_BASE_ADDR	    0xE3110000
 
-/* Device offsets in the reset and clock gate blocks */
-#define PERVASIVE_DEV_DSI(bus)	(0x080 + 4 * (bus))
-#define PERVASIVE_DEV_SDIF(bus) (0x0A0 + 4 * (bus))
-#define PERVASIVE_DEV_MSIF	0x0B0
-#define PERVASIVE_DEV_GPIO	0x100
-#define PERVASIVE_DEV_SPI(bus)	(0x104 + 4 * (bus))
-#define PERVASIVE_DEV_I2C(bus)	(0x110 + 4 * (bus))
-#define PERVASIVE_DEV_UART(bus) (0x120 + 4 * (bus))
+/*
+ * Devices in the reset and clock gate blocks, one register each, numbered
+ * as in psp2ref (github.com/SKGleba/psp2ref)
+ */
+enum pervasive_dev {
+	PERVASIVE_DEV_DSI0 = 32,
+	PERVASIVE_DEV_DSI1 = 33,
+	PERVASIVE_DEV_IFTU = 34,
+	PERVASIVE_DEV_SDIF0 = 40,
+	PERVASIVE_DEV_SDIF1 = 41,
+	PERVASIVE_DEV_SDIF2 = 42,
+	PERVASIVE_DEV_SDIF3 = 43,
+	PERVASIVE_DEV_MSIF = 44,
+	PERVASIVE_DEV_GPIO = 64,
+	PERVASIVE_DEV_SPI0 = 65,
+	PERVASIVE_DEV_SPI1 = 66,
+	PERVASIVE_DEV_SPI2 = 67,
+	PERVASIVE_DEV_I2C0 = 68,
+	PERVASIVE_DEV_I2C1 = 69,
+	PERVASIVE_DEV_UART0 = 72,
+};
+
+#define PERVASIVE_DEV_DSI(bus)	(PERVASIVE_DEV_DSI0 + (bus))
+#define PERVASIVE_DEV_SDIF(bus) (PERVASIVE_DEV_SDIF0 + (bus))
+#define PERVASIVE_DEV_SPI(bus)	(PERVASIVE_DEV_SPI0 + (bus))
+#define PERVASIVE_DEV_I2C(bus)	(PERVASIVE_DEV_I2C0 + (bus))
+#define PERVASIVE_DEV_UART(bus) (PERVASIVE_DEV_UART0 + (bus))
 
 #define PERVASIVE_MISC_REG_SOC_REVISION	    0x000
 #define PERVASIVE_MISC_REG_SDIF_UNK110(bus) (0x110 + 4 * (bus))
@@ -94,24 +113,24 @@ static inline void pervasive_mask_and_not(uint32_t addr, uint32_t val)
 			 : "r"(addr), "r"(val));
 }
 
-static inline void pervasive_gate_set(uint32_t offset, uint32_t mask)
+static inline void pervasive_gate_set(uint32_t dev, uint32_t mask)
 {
-	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + offset, mask);
+	pervasive_mask_or(PERVASIVE_GATE_BASE_ADDR + 4 * dev, mask);
 }
 
-static inline void pervasive_gate_clear(uint32_t offset, uint32_t mask)
+static inline void pervasive_gate_clear(uint32_t dev, uint32_t mask)
 {
-	pervasive_mask_and_not(PERVASIVE_GATE_BASE_ADDR + offset, mask);
+	pervasive_mask_and_not(PERVASIVE_GATE_BASE_ADDR + 4 * dev, mask);
 }
 
-static inline void pervasive_reset_set(uint32_t offset, uint32_t mask)
+static inline void pervasive_reset_set(uint32_t dev, uint32_t mask)
 {
-	pervasive_mask_or(PERVASIVE_RESET_BASE_ADDR + offset, mask);
+	pervasive_mask_or(PERVASIVE_RESET_BASE_ADDR + 4 * dev, mask);
 }
 
-static inline void pervasive_reset_clear(uint32_t offset, uint32_t mask)
+static inline void pervasive_reset_clear(uint32_t dev, uint32_t mask)
 {
-	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + offset, mask);
+	pervasive_mask_and_not(PERVASIVE_RESET_BASE_ADDR + 4 * dev, mask);
 }
 
 static const struct pervasive_dsi_timing_info *
