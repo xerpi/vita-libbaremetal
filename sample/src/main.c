@@ -96,7 +96,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	font_draw_stringf(50, 180, WHITE, "Memory Card inserted: %d",
 			  pervasive_msif_get_card_insert_state());
 
-	font_draw_stringf(50, 200, WHITE, "SYSCON HW Info: 0x%08X",
+	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08X",
 			  syscon_get_hardware_info());
 
 	while (1) {

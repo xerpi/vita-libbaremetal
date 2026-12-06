@@ -675,7 +675,7 @@ void msif_setup(const uint8_t key[32])
 	ms_get_info(&model_name_type, &write_protected);
 
 	soc_revision = pervasive_get_soc_revision();
-	hw_info_masked = sysroot_get_hw_info() & 0xFF0000;
+	hw_info_masked = sysroot_get_hardware_info() & 0xFF0000;
 
 	if (soc_revision) {
 		if (soc_revision == 0x100) {

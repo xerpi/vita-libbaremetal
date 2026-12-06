@@ -22,18 +22,17 @@ void sysroot_init(const struct kbl_param *kbl_param)
 	kbl = kbl_param;
 }
 
-uint32_t sysroot_get_hw_info(void)
+uint32_t sysroot_get_hardware_info(void)
 {
 	return kbl->hardware_info;
 }
 
-static bool sysroot_hw_info_is_dolce(void)
+static bool sysroot_hardware_info_is_dolce(void)
 {
-	const uint32_t hw_info_mask =
+	const uint32_t model =
 		kbl->hardware_info & SYSROOT_HARDWARE_INFO_MODEL_MASK;
 
-	return hw_info_mask == 0x700000 || hw_info_mask == 0x720000 ||
-	       hw_info_mask == 0x510000;
+	return model == 0x700000 || model == 0x720000 || model == 0x510000;
 }
 
 bool sysroot_model_is_vita(void)
@@ -44,7 +43,7 @@ bool sysroot_model_is_vita(void)
 		if (!sysroot_model_is_diag())
 			return false;
 
-		if (sysroot_hw_info_is_dolce())
+		if (sysroot_hardware_info_is_dolce())
 			return false;
 	}
 
@@ -63,16 +62,16 @@ bool sysroot_model_is_dolce(void)
 	if (product_sub_code & SYSROOT_PRODUCT_SUB_CODE_DOLCE)
 		return true;
 
-	return sysroot_model_is_diag() && sysroot_hw_info_is_dolce();
+	return sysroot_model_is_diag() && sysroot_hardware_info_is_dolce();
 }
 
 bool sysroot_model_is_vita2k(void)
 {
-	const uint32_t hw_info_mask =
+	const uint32_t model =
 		kbl->hardware_info & SYSROOT_HARDWARE_INFO_MODEL_MASK;
 
 	return !sysroot_model_is_dolce() &&
-	       hw_info_mask == SYSROOT_HARDWARE_INFO_MODEL_VITA2K;
+	       model == SYSROOT_HARDWARE_INFO_MODEL_VITA2K;
 }
 
 bool sysroot_model_is_diag(void)

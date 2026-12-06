@@ -80,7 +80,7 @@ static_assert(offsetof(struct kbl_param, hardware_info) == 0xD4);
 static_assert(offsetof(struct kbl_param, hardware_flags) == 0xE8);
 
 void sysroot_init(const struct kbl_param *kbl_param);
-uint32_t sysroot_get_hw_info(void);
+uint32_t sysroot_get_hardware_info(void);
 bool sysroot_model_is_vita(void);
 bool sysroot_model_is_dolce(void);
 bool sysroot_model_is_vita2k(void);
