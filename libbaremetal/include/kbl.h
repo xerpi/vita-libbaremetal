@@ -35,6 +35,26 @@ struct kbl_pscode {
 };
 static_assert(sizeof(struct kbl_pscode) == 8);
 
+/* Product codes in struct kbl_pscode, as listed by vitasdk */
+#define KBL_PRODUCT_CODE_TEST	  0x100 /* internal test unit */
+#define KBL_PRODUCT_CODE_TOOL	  0x101 /* development kit */
+#define KBL_PRODUCT_CODE_DEX	  0x102 /* testing kit */
+#define KBL_PRODUCT_CODE_CEX_J1	  0x103 /* retail, Japan */
+#define KBL_PRODUCT_CODE_CEX_UC2  0x104 /* retail, United States */
+#define KBL_PRODUCT_CODE_CEX_CEL  0x105
+#define KBL_PRODUCT_CODE_CEX_KR2  0x106
+#define KBL_PRODUCT_CODE_CEX_CEK  0x107
+#define KBL_PRODUCT_CODE_CEX_MX2  0x108
+#define KBL_PRODUCT_CODE_CEX_AU3  0x109
+#define KBL_PRODUCT_CODE_CEX_E12  0x10A
+#define KBL_PRODUCT_CODE_CEX_TW1  0x10B /* retail, Taiwan */
+#define KBL_PRODUCT_CODE_CEX_RU3  0x10C
+#define KBL_PRODUCT_CODE_CEX_CN9  0x10D
+#define KBL_PRODUCT_CODE_CEX_HK5  0x10E
+#define KBL_PRODUCT_CODE_CEX_RSV1 0x10F
+#define KBL_PRODUCT_CODE_CEX_RSV2 0x110
+#define KBL_PRODUCT_CODE_CEX_RSV3 0x111
+
 struct [[gnu::packed]] kbl_param {
 	uint16_t version;
 	uint16_t size;

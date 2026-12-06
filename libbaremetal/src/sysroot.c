@@ -3,11 +3,11 @@
 #include "syscon.h"
 #include "utils.h"
 
-#define SYSROOT_DOLCE_PRODUCT_CODE     0x101
-#define SYSROOT_DOLCE_PRODUCT_SUB_CODE 0x408
-#define SYSROOT_PRODUCT_SUB_CODE_DOLCE BIT(9)
+/* Development kit sub code of the PlayStation TV */
+#define SYSROOT_TOOL_DOLCE_PRODUCT_SUB_CODE 0x408
+#define SYSROOT_PRODUCT_SUB_CODE_DOLCE	    BIT(9)
 
-#define SYSROOT_DIAG_PRODUCT_CODE     0x103
+/* Japanese retail units with these codes are diag units */
 #define SYSROOT_DIAG_PRODUCT_SUB_CODE 0x010
 #define SYSROOT_DIAG_FACTORY_CODE     0x024
 
@@ -38,7 +38,8 @@ bool sysroot_model_is_vita(void)
 {
 	const uint16_t product_code = bswap16(kbl->pscode.product_code);
 
-	if ((product_code - 0x100 > 0x11) || sysroot_model_is_dolce()) {
+	if (product_code > KBL_PRODUCT_CODE_CEX_RSV3 ||
+	    sysroot_model_is_dolce()) {
 		if (!sysroot_model_is_diag())
 			return false;
 
@@ -54,8 +55,8 @@ bool sysroot_model_is_dolce(void)
 	const uint16_t product_sub_code = bswap16(kbl->pscode.product_sub_code);
 	const uint16_t product_code = bswap16(kbl->pscode.product_code);
 
-	if (product_code == SYSROOT_DOLCE_PRODUCT_CODE &&
-	    product_sub_code == SYSROOT_DOLCE_PRODUCT_SUB_CODE)
+	if (product_code == KBL_PRODUCT_CODE_TOOL &&
+	    product_sub_code == SYSROOT_TOOL_DOLCE_PRODUCT_SUB_CODE)
 		return true;
 
 	if (product_sub_code & SYSROOT_PRODUCT_SUB_CODE_DOLCE)
@@ -79,7 +80,7 @@ bool sysroot_model_is_diag(void)
 	const uint16_t product_code = bswap16(kbl->pscode.product_code);
 	const uint16_t factory_code = bswap16(kbl->pscode.factory_code);
 
-	return product_code == SYSROOT_DIAG_PRODUCT_CODE &&
+	return product_code == KBL_PRODUCT_CODE_CEX_J1 &&
 	       product_sub_code == SYSROOT_DIAG_PRODUCT_SUB_CODE &&
 	       factory_code == SYSROOT_DIAG_FACTORY_CODE;
 }
