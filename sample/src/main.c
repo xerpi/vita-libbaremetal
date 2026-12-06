@@ -21,14 +21,14 @@ static const uint8_t msif_key[32] = { 0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5,
 				      0x63, 0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55,
 				      0x41, 0xD9, 0x2E, 0xC4 };
 
-int main(struct sysroot_buffer *sysroot, uint32_t cpu_id)
+int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 {
 	if (cpu_id != 0) {
 		while (1)
 			wfe();
 	}
 
-	sysroot_init(sysroot);
+	sysroot_init(kbl_param);
 
 	pervasive_clock_enable_gpio();
 	pervasive_reset_exit_gpio();
@@ -82,13 +82,16 @@ int main(struct sysroot_buffer *sysroot, uint32_t cpu_id)
 	draw_rectangle(50 + 150, 50, 100, 100, GREEN);
 	draw_rectangle(50 + 2 * 150, 50, 100, 100, BLUE);
 	font_draw_string(10, 10, WHITE, "Hello world from baremetal!");
-	font_draw_stringf(50, 60, WHITE, "Model: 0x%04X", sysroot->model);
-	font_draw_stringf(50, 80, WHITE, "Device type: 0x%04X",
-			  sysroot->device_type);
-	font_draw_stringf(50, 100, WHITE, "Device config: 0x%04X",
-			  sysroot->device_config);
-	font_draw_stringf(50, 120, WHITE, "Type: 0x%04X", sysroot->type);
-	font_draw_stringf(50, 140, WHITE, "HW Info: 0x%08X", sysroot->hw_info);
+	font_draw_stringf(50, 60, WHITE, "Company code: 0x%04X",
+			  kbl_param->pscode.company_code);
+	font_draw_stringf(50, 80, WHITE, "Product code: 0x%04X",
+			  kbl_param->pscode.product_code);
+	font_draw_stringf(50, 100, WHITE, "Product sub code: 0x%04X",
+			  kbl_param->pscode.product_sub_code);
+	font_draw_stringf(50, 120, WHITE, "Factory code: 0x%04X",
+			  kbl_param->pscode.factory_code);
+	font_draw_stringf(50, 140, WHITE, "Hardware info: 0x%08X",
+			  kbl_param->hardware_info);
 
 	font_draw_stringf(50, 180, WHITE, "Memory Card inserted: %d",
 			  pervasive_msif_get_card_insert_state());
