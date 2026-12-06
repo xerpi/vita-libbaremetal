@@ -80,9 +80,9 @@ static void display_init_oled(void)
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
-	pervasive_dsi_set_pixelclock(0, pixelclock);
-	pervasive_clock_enable_dsi(0, 0xF);
-	pervasive_reset_exit_dsi(0, 7);
+	pervasive_dsi_set_pixelclock(DSI_BUS_OLED_LCD, pixelclock);
+	pervasive_clock_enable_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_CLOCK_ALL);
+	pervasive_reset_exit_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_RESET_ALL);
 
 	dsi_init();
 	dsi_start_master(DSI_BUS_OLED_LCD, vic);
@@ -98,9 +98,9 @@ static void display_init_lcd(void)
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
-	pervasive_dsi_set_pixelclock(0, pixelclock);
-	pervasive_clock_enable_dsi(0, 0xF);
-	pervasive_reset_exit_dsi(0, 7);
+	pervasive_dsi_set_pixelclock(DSI_BUS_OLED_LCD, pixelclock);
+	pervasive_clock_enable_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_CLOCK_ALL);
+	pervasive_reset_exit_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_RESET_ALL);
 
 	dsi_init();
 	dsi_start_master(DSI_BUS_OLED_LCD, vic);
@@ -116,9 +116,9 @@ static void display_init_hdmi(void)
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
-	pervasive_dsi_set_pixelclock(1, pixelclock);
-	pervasive_clock_enable_dsi(1, 0xF);
-	pervasive_reset_exit_dsi(1, 7);
+	pervasive_dsi_set_pixelclock(DSI_BUS_HDMI, pixelclock);
+	pervasive_clock_enable_dsi(DSI_BUS_HDMI, PERVASIVE_DSI_CLOCK_ALL);
+	pervasive_reset_exit_dsi(DSI_BUS_HDMI, PERVASIVE_DSI_RESET_ALL);
 
 	dsi_init();
 	dsi_start_master(DSI_BUS_HDMI, vic);

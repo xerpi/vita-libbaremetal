@@ -21,8 +21,12 @@ void pervasive_clock_enable_spi(int bus);
 void pervasive_clock_disable_spi(int bus);
 void pervasive_reset_exit_spi(int bus);
 
-void pervasive_clock_enable_dsi(int bus, int value);
-void pervasive_reset_exit_dsi(int bus, int value);
+/* Clock gate and reset bits of the display pipeline of a DSI bus */
+#define PERVASIVE_DSI_CLOCK_ALL 0xF
+#define PERVASIVE_DSI_RESET_ALL 0x7
+
+void pervasive_clock_enable_dsi(int bus, uint32_t mask);
+void pervasive_reset_exit_dsi(int bus, uint32_t mask);
 
 void pervasive_clock_enable_msif(void);
 void pervasive_clock_disable_msif(void);

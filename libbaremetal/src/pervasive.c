@@ -179,14 +179,14 @@ void pervasive_reset_exit_spi(int bus)
 	pervasive_reset_clear(PERVASIVE_DEV_SPI(bus), 1);
 }
 
-void pervasive_clock_enable_dsi(int bus, int value)
+void pervasive_clock_enable_dsi(int bus, uint32_t mask)
 {
-	pervasive_gate_set(PERVASIVE_DEV_DSI(bus), value);
+	pervasive_gate_set(PERVASIVE_DEV_DSI(bus), mask);
 }
 
-void pervasive_reset_exit_dsi(int bus, int value)
+void pervasive_reset_exit_dsi(int bus, uint32_t mask)
 {
-	pervasive_reset_clear(PERVASIVE_DEV_DSI(bus), value);
+	pervasive_reset_clear(PERVASIVE_DEV_DSI(bus), mask);
 }
 
 void pervasive_clock_enable_msif(void)
