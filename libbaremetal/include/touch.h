@@ -25,7 +25,7 @@ struct touch_data {
 
 struct touch_panel_info {
 	uint16_t vendor_id;
-	uint16_t fw_version;
+	uint16_t product_id;
 };
 
 void touch_init(void);

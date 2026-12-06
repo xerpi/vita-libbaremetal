@@ -41,19 +41,18 @@ static struct touch_port_state g_back;
 /* SYSCON_CMD_TOUCH_GET_DEVICE_INFO reply, big endian */
 struct touch_device_info {
 	uint16_t front_vendor_id;
-	uint16_t front_fw_version;
+	uint16_t front_product_id;
 	uint16_t back_vendor_id;
-	uint16_t back_fw_version;
+	uint16_t back_product_id;
 };
 static_assert(sizeof(struct touch_device_info) == 8);
 
 /* SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT reply, front then back, big endian */
 struct touch_port_info {
 	uint16_t vendor_id;
+	uint16_t product_id;
 	uint16_t fw_version;
-	uint16_t unk1;
-	uint8_t unk2;
-	uint8_t unk3;
+	uint8_t detail[2];
 	uint16_t reserved;
 };
 static_assert(sizeof(struct touch_port_info) == 10);
@@ -61,21 +60,21 @@ static_assert(sizeof(struct touch_port_info) == 10);
 static void touch_read_panel_info_1(void)
 {
 	struct touch_device_info info;
-	uint16_t unk;
+	uint16_t fw_version;
 
 	syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
 		   sizeof(info));
 
 	g_front.info.vendor_id = bswap16(info.front_vendor_id);
-	g_front.info.fw_version = bswap16(info.front_fw_version);
+	g_front.info.product_id = bswap16(info.front_product_id);
 	g_back.info.vendor_id = bswap16(info.back_vendor_id);
-	g_back.info.fw_version = bswap16(info.back_fw_version);
+	g_back.info.product_id = bswap16(info.back_product_id);
 
 	if (syscon_get_baryon_version() > 0x90002) {
-		syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_UNK, nullptr, 0, &unk,
-			   sizeof(unk));
-		syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_UNK, nullptr, 0, &unk,
-			   sizeof(unk));
+		syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_FW_VERSION, nullptr, 0,
+			   &fw_version, sizeof(fw_version));
+		syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION, nullptr, 0,
+			   &fw_version, sizeof(fw_version));
 	}
 }
 
@@ -87,9 +86,9 @@ static void touch_read_panel_info_2(void)
 		   sizeof(info));
 
 	g_front.info.vendor_id = bswap16(info[0].vendor_id);
-	g_front.info.fw_version = bswap16(info[0].fw_version);
+	g_front.info.product_id = bswap16(info[0].product_id);
 	g_back.info.vendor_id = bswap16(info[1].vendor_id);
-	g_back.info.fw_version = bswap16(info[1].fw_version);
+	g_back.info.product_id = bswap16(info[1].product_id);
 }
 
 void touch_init(void)
