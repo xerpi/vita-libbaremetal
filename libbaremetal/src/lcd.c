@@ -7,7 +7,6 @@
 #include "gpio.h"
 #include "sysroot.h"
 
-#define LCD_BACKLIGHT_I2C_BUS  1
 #define LCD_BACKLIGHT_I2C_ADDR 0xC8
 
 #define LCD_BL_REG_BRIGHTNESS 0x05
@@ -18,7 +17,7 @@
 
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_bl_cmd *cmd)
 {
-	i2c_transfer_write(LCD_BACKLIGHT_I2C_BUS, LCD_BACKLIGHT_I2C_ADDR, cmd,
+	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, LCD_BACKLIGHT_I2C_ADDR, cmd,
 			   sizeof(*cmd));
 }
 

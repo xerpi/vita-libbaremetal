@@ -43,7 +43,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	LOG("Baremetal payload started!\n");
 
 	cdram_enable();
-	i2c_init_bus(1);
+	i2c_init_bus(I2C_BUS_1);
 	syscon_init();
 
 	if (sysroot_model_is_dolce())

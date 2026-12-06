@@ -42,7 +42,7 @@ static inline void i2c_wait_busy(volatile uint32_t *i2c_regs)
 		;
 }
 
-void i2c_init_bus(int bus)
+void i2c_init_bus(enum i2c_bus bus)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
@@ -87,7 +87,8 @@ static void i2c_pull(volatile uint32_t *i2c_regs, uint8_t *buffer, size_t size)
 		buffer[i] = i2c_reg_read(i2c_regs, I2C_REG_RX_FIFO);
 }
 
-void i2c_transfer_write(int bus, uint8_t addr, const void *buffer, size_t size)
+void i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
+			size_t size)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
@@ -97,7 +98,8 @@ void i2c_transfer_write(int bus, uint8_t addr, const void *buffer, size_t size)
 	i2c_command(i2c_regs, I2C_CMD_STOP);
 }
 
-void i2c_transfer_read(int bus, uint8_t addr, void *buffer, size_t size)
+void i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer,
+		       size_t size)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 
@@ -107,9 +109,9 @@ void i2c_transfer_read(int bus, uint8_t addr, void *buffer, size_t size)
 	i2c_command(i2c_regs, I2C_CMD_STOP);
 }
 
-void i2c_transfer_write_read(int bus, uint8_t addr, const void *write_buffer,
-			     size_t write_size, void *read_buffer,
-			     size_t read_size)
+void i2c_transfer_write_read(enum i2c_bus bus, uint8_t addr,
+			     const void *write_buffer, size_t write_size,
+			     void *read_buffer, size_t read_size)
 {
 	volatile uint32_t *i2c_regs = I2C_REGS(bus);
 

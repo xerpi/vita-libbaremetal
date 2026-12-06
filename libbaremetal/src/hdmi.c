@@ -7,7 +7,6 @@
 #include "pervasive.h"
 #include "syscon.h"
 
-#define HDMI_I2C_BUS  1
 #define HDMI_I2C_ADDR 0x7A
 
 /* Configurable addresses */
@@ -70,7 +69,7 @@ static void hdmi_write(uint8_t addr, uint8_t reg, uint8_t data)
 {
 	uint8_t buffer[2] = { reg, data };
 
-	i2c_transfer_write(HDMI_I2C_BUS, addr, buffer, sizeof(buffer));
+	i2c_transfer_write(I2C_BUS_HDMI, addr, buffer, sizeof(buffer));
 }
 
 static uint8_t hdmi_read(uint8_t addr, uint8_t reg)
@@ -78,7 +77,7 @@ static uint8_t hdmi_read(uint8_t addr, uint8_t reg)
 	uint8_t read_buffer;
 	uint8_t write_buffer = reg;
 
-	i2c_transfer_write_read(HDMI_I2C_BUS, addr, &write_buffer,
+	i2c_transfer_write_read(I2C_BUS_HDMI, addr, &write_buffer,
 				sizeof(write_buffer), &read_buffer,
 				sizeof(read_buffer));
 
