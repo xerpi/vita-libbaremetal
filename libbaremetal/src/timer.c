@@ -3,7 +3,7 @@
 #include "utils.h"
 
 /* The last long timer of the SoC, which the boot loader leaves running */
-#define TIMER_BASE_ADDR 0xE20B6000
+#define TIMER_BASE_ADDR ((void *)0xE20B6000)
 
 #define TIMER_REG_COUNT_LO   0x00
 #define TIMER_REG_COUNT_HI   0x04

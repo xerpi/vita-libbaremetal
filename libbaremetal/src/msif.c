@@ -13,7 +13,7 @@
 #include "aes.h"
 #include "des.h"
 
-#define MSIF_BASE_ADDR 0xE0900000
+#define MSIF_BASE_ADDR ((void *)0xE0900000)
 
 #define MSIF_REG_CONTROL 0x04
 #define MSIF_REG_COMMAND 0x30
