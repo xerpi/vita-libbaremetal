@@ -30,17 +30,6 @@
 
 #define UART_STATUS_CLEAR_ALL 0x77F
 
-static inline uint32_t uart_reg_read(volatile uint32_t *regs, uint32_t reg)
-{
-	return regs[reg / 4];
-}
-
-static inline void uart_reg_write(volatile uint32_t *regs, uint32_t reg,
-				  uint32_t val)
-{
-	regs[reg / 4] = val;
-}
-
 struct uart_baudrate {
 	uint32_t baudrate;
 	uint32_t clkgen;
@@ -67,6 +56,17 @@ static const struct uart_baudrate baudrate_table[] = {
 	{ 3000000, 0x10001 },
 };
 /* clang-format on */
+
+static inline uint32_t uart_reg_read(volatile uint32_t *regs, uint32_t reg)
+{
+	return regs[reg / 4];
+}
+
+static inline void uart_reg_write(volatile uint32_t *regs, uint32_t reg,
+				  uint32_t val)
+{
+	regs[reg / 4] = val;
+}
 
 static uint32_t value_for_baudrate(uint32_t baudrate)
 {
