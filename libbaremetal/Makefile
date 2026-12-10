@@ -36,8 +36,10 @@ $(TARGET).a: $(OBJS) $(MBEDTLS_OBJS)
 %.o: $(SRCDIR)/%.s
 	$(CC) $(ASFLAGS) -MMD -MP -c $< -o $@
 
+# GCC 15 sees an out of bounds read in the mbedtls_xor_no_simd() tail loop
+# that the loop condition rules out
 mbedtls-%.o: $(MBEDTLS)/library/%.c
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS) -Wno-array-bounds -MMD -MP -c $< -o $@
 
 .PHONY: clean install
 
