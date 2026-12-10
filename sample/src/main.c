@@ -1,3 +1,4 @@
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 #include <baremetal/pervasive.h>
@@ -93,13 +94,13 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			  kbl_param->pscode.product_sub_code);
 	font_draw_stringf(50, 120, WHITE, "Factory code: 0x%04X",
 			  kbl_param->pscode.factory_code);
-	font_draw_stringf(50, 140, WHITE, "Hardware info: 0x%08X",
+	font_draw_stringf(50, 140, WHITE, "Hardware info: 0x%08" PRIX32,
 			  kbl_param->hardware_info);
 
 	font_draw_stringf(50, 180, WHITE, "Memory Card inserted: %d",
 			  pervasive_msif_get_card_insert_state());
 
-	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08X",
+	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08" PRIX32,
 			  syscon_get_hardware_info());
 
 	while (1) {
