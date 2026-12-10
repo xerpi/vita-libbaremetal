@@ -3,9 +3,6 @@
 #include "timer.h"
 #include "utils.h"
 
-/* The CONTROL value for DBI transfers */
-#define SPI_DBI_CONTROL 0x30001
-
 /*
  * The controller shifts LSB first, so each byte is bit reversed to go out
  * MSB first after the D/CX bit.
@@ -16,23 +13,21 @@
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
  * half word to the TX FIFO.
  */
-static inline void spi_dbi_push_word(volatile uint32_t *spi_regs,
-				     uint32_t *tmpbuff, uint32_t *tmpbuff_size,
-				     uint32_t word)
+static inline bool spi_dbi_push_word(enum spi_bus bus, uint32_t *tmpbuff,
+				     uint32_t *tmpbuff_size, uint32_t word)
 {
+	bool ok = true;
+
 	*tmpbuff |= word << *tmpbuff_size;
 	*tmpbuff_size += 9;
 
 	while (*tmpbuff_size > 15) {
-		POLL_UNTIL(spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL) !=
-				   SPI_TX_FIFO_FULL,
-			   POLL_TRIES);
-
-		spi_reg_write(spi_regs, SPI_REG_TX_FIFO, *tmpbuff);
-
+		ok &= spi_tx_push(bus, *tmpbuff);
 		*tmpbuff >>= 16;
 		*tmpbuff_size -= 16;
 	}
+
+	return ok;
 }
 
 /*
@@ -41,43 +36,31 @@ static inline void spi_dbi_push_word(volatile uint32_t *spi_regs,
  */
 int spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
 {
-	uint32_t i;
-	bool done;
-	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	uint32_t tmpbuff = 0;
 	uint32_t tmpbuff_size = 0;
+	uint32_t i;
+	bool done;
 
 	pervasive_clock_enable_spi(bus);
 
-	while (spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL))
-		spi_reg_read(spi_regs, SPI_REG_RX_FIFO);
+	spi_rx_drain(bus);
+	spi_transfer_start(bus, SPI_CONTROL_DBI);
 
-	spi_reg_write(spi_regs, SPI_REG_CONTROL, SPI_DBI_CONTROL);
-	spi_reg_write(spi_regs, SPI_REG_START, 1);
-
-	spi_dbi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-			  bitrev8(cmd->cmd) << 1);
+	done = spi_dbi_push_word(bus, &tmpbuff, &tmpbuff_size,
+				 bitrev8(cmd->cmd) << 1);
 
 	for (i = 0; i < cmd->size; i++) {
-		spi_dbi_push_word(spi_regs, &tmpbuff, &tmpbuff_size,
-				  (bitrev8(cmd->data[i]) << 1) |
-					  SPI_DBI_DCX_DATA);
+		done &= spi_dbi_push_word(bus, &tmpbuff, &tmpbuff_size,
+					  (bitrev8(cmd->data[i]) << 1) |
+						  SPI_DBI_DCX_DATA);
 	}
 
 	/* Pad with zero words until the bit buffer is flushed */
 	while (tmpbuff_size > 0)
-		spi_dbi_push_word(spi_regs, &tmpbuff, &tmpbuff_size, 0);
+		done &= spi_dbi_push_word(bus, &tmpbuff, &tmpbuff_size, 0);
 
-	spi_reg_write(spi_regs, SPI_REG_START, 1);
-
-	done = POLL_UNTIL(!spi_reg_read(spi_regs, SPI_REG_TX_FIFO_LEVEL),
-			  POLL_TRIES);
-
-	spi_reg_write(spi_regs, SPI_REG_START, 0);
-
-	done &= POLL_UNTIL(!(spi_reg_read(spi_regs, SPI_REG_START) & 1),
-			   POLL_TRIES);
-	dsb();
+	done &= spi_transfer_flush(bus);
+	done &= spi_transfer_stop(bus);
 
 	pervasive_clock_disable_spi(bus);
 
@@ -92,22 +75,20 @@ int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
 		 uint32_t dummy_bits)
 {
 	int ret = 0;
-	volatile uint32_t *spi_regs = SPI_REGS(bus);
 	uint32_t readcnt = 0;
 	uint32_t tmp_bits = 0;
 	uint32_t tmp = 0;
+	uint32_t word;
 
 	pervasive_clock_enable_spi(bus);
 
 	while (readcnt < size) {
-		if (!POLL_UNTIL(spi_reg_read(spi_regs, SPI_REG_RX_FIFO_LEVEL),
-				POLL_TRIES)) {
+		if (!spi_rx_pop(bus, &word)) {
 			ret = -1;
 			break;
 		}
 
-		tmp = tmp |
-		      (spi_reg_read(spi_regs, SPI_REG_RX_FIFO) << tmp_bits);
+		tmp = tmp | (word << tmp_bits);
 		tmp_bits = tmp_bits + 16;
 
 		if (dummy_bits != 0) {
