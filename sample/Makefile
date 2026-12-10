@@ -3,11 +3,17 @@ SRCDIR	= src
 INCDIR	= include
 OBJS	= start.o main.o
 
-PREFIX	= arm-vita-eabi
-CC	= $(PREFIX)-gcc
-AS	= $(PREFIX)-as
-OBJCOPY	= $(PREFIX)-objcopy
-CFLAGS	= -std=c23 -I$(INCDIR) -mcpu=cortex-a9 -mthumb-interwork -mno-unaligned-access \
+ifneq ($(shell command -v arm-none-eabi-gcc),)
+CROSS_COMPILE ?= arm-none-eabi-
+else
+CROSS_COMPILE ?= $(VITASDK)/bin/arm-vita-eabi-
+endif
+
+CC	= $(CROSS_COMPILE)gcc
+AS	= $(CROSS_COMPILE)as
+OBJCOPY	= $(CROSS_COMPILE)objcopy
+CFLAGS	= -std=c23 -I$(INCDIR) -mcpu=cortex-a9 -mthumb -mfloat-abi=hard -mfpu=neon \
+	  -mthumb-interwork -mno-unaligned-access \
 	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding
 LDFLAGS	= -T linker.ld -nostartfiles -nostdlib -lgcc -lm -lbaremetal
 ASFLAGS	=
