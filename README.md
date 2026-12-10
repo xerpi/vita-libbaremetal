@@ -46,3 +46,7 @@ Specially the [Team Molecule](https://twitter.com/teammolecule) (formed by [Dave
 ## License
 
 This project is licensed under the MIT License, see [LICENSE](LICENSE).
+
+The `printf` family in `libbaremetal/external/printf` is
+[eyalroz/printf](https://github.com/eyalroz/printf) v6.4.1, under the MIT
+License, see [its LICENSE](libbaremetal/external/printf/LICENSE).
