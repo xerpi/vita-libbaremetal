@@ -9,9 +9,8 @@
 #include "syscon.h"
 #include "sysroot.h"
 #include "utils.h"
-#include "mbedtls/cmac.h"
-#include "mbedtls/aes.h"
-#include "mbedtls/des.h"
+#include "aes.h"
+#include "des.h"
 
 #define MSIF_BASE_ADDR 0xE0900000
 
@@ -134,28 +133,12 @@ static void auth_get_random_data(uint8_t *buf, int size)
 	memset(buf, 0, size);
 }
 
-static void aes_cbc_enc(void *dst, const void *src, const void *key, void *iv,
-			uint32_t key_size, uint32_t size)
-{
-	mbedtls_aes_context aes;
-
-	mbedtls_aes_init(&aes);
-	mbedtls_aes_setkey_enc(&aes, key, key_size);
-	mbedtls_aes_crypt_cbc(&aes, MBEDTLS_AES_ENCRYPT, size, iv, src, dst);
-	mbedtls_aes_free(&aes);
-}
-
 static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key,
 				 uint32_t size)
 {
-	uint8_t iv[8];
-	mbedtls_des3_context des3;
+	uint8_t iv[DES_BLOCK_SIZE] = { 0 };
 
-	memset(iv, 0, sizeof(iv));
-	mbedtls_des3_init(&des3);
-	mbedtls_des3_set3key_enc(&des3, key);
-	mbedtls_des3_crypt_cbc(&des3, MBEDTLS_DES_ENCRYPT, size, iv, src, dst);
-	mbedtls_des3_free(&des3);
+	des3_cbc_encrypt(dst, src, size, key, iv);
 }
 
 static inline void ms_tpc(uint32_t tpc, uint32_t size)
@@ -583,16 +566,18 @@ static void auth_get_param(uint32_t *param)
 static void auth_derive_session_key(const uint8_t key[32],
 				    const uint8_t seed[16], uint8_t out_key[32])
 {
-	uint8_t iv[MBEDTLS_AES_BLOCK_SIZE];
+	uint8_t iv[AES_BLOCK_SIZE];
 	uint8_t seed_trunc[16];
 
 	memcpy(seed_trunc, seed, 16);
 
-	memset(iv, 0, MBEDTLS_AES_BLOCK_SIZE);
-	aes_cbc_enc(&out_key[0], seed_trunc, &key[0], iv, 128, 16);
+	memset(iv, 0, AES_BLOCK_SIZE);
+	aes128_cbc_encrypt(&out_key[0], seed_trunc, AES_BLOCK_SIZE, &key[0],
+			   iv);
 
-	memset(iv, 0, MBEDTLS_AES_BLOCK_SIZE);
-	aes_cbc_enc(&out_key[16], seed_trunc, &key[16], iv, 128, 16);
+	memset(iv, 0, AES_BLOCK_SIZE);
+	aes128_cbc_encrypt(&out_key[16], seed_trunc, AES_BLOCK_SIZE, &key[16],
+			   iv);
 }
 
 static void msif_auth(const uint8_t key[32], uint32_t auth_val)
