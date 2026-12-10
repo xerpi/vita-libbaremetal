@@ -73,6 +73,12 @@
 #define MS_SYS_PAR8   0x40
 #define MS_SYS_SERIAL 0x80
 
+/* How many times to read the INT register before giving up */
+#define MS_REG_INT_TRIES 10000
+
+/* CMAC (NIST SP 800-38B) constant for 64 bit blocks */
+#define CMAC_RB_64 0x1B
+
 /* Status and ID registers, named as in Linux include/linux/memstick.h */
 struct ms_status_registers {
 	uint8_t reserved;
@@ -158,9 +164,6 @@ static inline void ms_tpc(uint32_t tpc, uint32_t size)
 			(size & MSIF_COMMAND_SIZE_MASK),
 		MSIF_BASE_ADDR + MSIF_REG_COMMAND);
 }
-
-/* How many times to read the INT register before giving up */
-#define MS_REG_INT_TRIES 10000
 
 static int ms_wait_ready(void)
 {
@@ -393,14 +396,6 @@ static void msif_update_config(uint32_t val, uint32_t keep_mask)
 	write32(reg, MSIF_BASE_ADDR + MSIF_REG_CONFIG);
 }
 
-void msif_init(void)
-{
-	pervasive_reset_enter_msif();
-	pervasive_msif_set_clock(4);
-	pervasive_reset_exit_msif();
-	pervasive_clock_enable_msif();
-}
-
 static void msif_reset(void)
 {
 	uint32_t val;
@@ -511,9 +506,6 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 
 	*model_name_type = type;
 }
-
-/* CMAC (NIST SP 800-38B) constant for 64 bit blocks */
-#define CMAC_RB_64 0x1B
 
 /* Derive the CMAC subkeys K1 and K2 from L, the encrypted zero block */
 static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
@@ -660,6 +652,14 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	memset(cmd4A_req.reserved, 0, sizeof(cmd4A_req.reserved));
 	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req,
 			      sizeof(cmd4A_req));
+}
+
+void msif_init(void)
+{
+	pervasive_reset_enter_msif();
+	pervasive_msif_set_clock(4);
+	pervasive_reset_exit_msif();
+	pervasive_clock_enable_msif();
 }
 
 void msif_setup(const uint8_t key[32])
