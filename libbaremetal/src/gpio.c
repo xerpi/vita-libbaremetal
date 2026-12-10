@@ -2,6 +2,9 @@
 #include "gpio.h"
 #include "utils.h"
 
+#define GPIO0_BASE ((void *)0xE20A0000)
+#define GPIO1_BASE ((void *)0xE0100000)
+
 #define GPIO_REG_DIRECTION	  0x00
 #define GPIO_REG_READ		  0x04
 #define GPIO_REG_SET		  0x08
@@ -14,8 +17,8 @@
 #define GPIO_INT_GATES 5
 
 static void *const gpio_bases[] = {
-	[GPIO_BUS_0] = (void *)0xE20A0000,
-	[GPIO_BUS_1] = (void *)0xE0100000,
+	[GPIO_BUS_0] = GPIO0_BASE,
+	[GPIO_BUS_1] = GPIO1_BASE,
 };
 
 /* Interrupts raised and not masked, in any of the gates */
