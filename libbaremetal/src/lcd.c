@@ -155,9 +155,29 @@ int lcd_set_brightness(uint32_t brightness)
 	return 0;
 }
 
+/*
+ * True if the panel is out of sleep and showing a picture, which is how the
+ * boot loader usually leaves it. Then the init lists can be skipped.
+ */
+static bool lcd_display_is_on(void)
+{
+	uint8_t mode;
+
+	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_GET_POWER_MODE,
+				 &mode, sizeof(mode)) < 0)
+		return false;
+
+	mode &= ~MIPI_DCS_POWER_MODE_RESERVED_MASK;
+
+	return mode ==
+	       (MIPI_DCS_POWER_MODE_DISPLAY | MIPI_DCS_POWER_MODE_NORMAL_MODE |
+		MIPI_DCS_POWER_MODE_SLEEP_OUT);
+}
+
 int lcd_init(void)
 {
 	uint16_t supplier_elective_data;
+	bool already_on;
 	int ret;
 
 	spi_init(SPI_BUS_OLED_LCD);
@@ -169,8 +189,11 @@ int lcd_init(void)
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_OLED_LCD);
 	gpio_port_set(GPIO_BUS_1, GPIO1_PORT_LCD);
 
+	already_on = lcd_display_is_on();
+
 	/* Give the panel time to come out of reset */
-	mdelay(LCD_RESET_DELAY_MS);
+	if (!already_on)
+		mdelay(LCD_RESET_DELAY_MS);
 
 	/* Without a valid DDB, use the lists of the newest panels */
 	if (lcd_read_ddb(nullptr, &supplier_elective_data) < 0 ||
@@ -178,9 +201,11 @@ int lcd_init(void)
 		supplier_elective_data = LCD_DDB_INIT_3;
 	lcd_supplier_elective_data = supplier_elective_data;
 
-	ret = lcd_display_on(supplier_elective_data);
-	if (ret < 0)
-		return ret;
+	if (!already_on) {
+		ret = lcd_display_on(supplier_elective_data);
+		if (ret < 0)
+			return ret;
+	}
 	lcd_on = true;
 
 	lcd_bl_reset();
