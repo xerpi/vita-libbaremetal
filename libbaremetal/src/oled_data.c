@@ -1,5 +1,5 @@
 #include "oled_data.h"
-#include "spi.h"
+#include "spi_dbi.h"
 #include "mipi_dcs.h"
 
 /* clang-format off */

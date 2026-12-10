@@ -1,7 +1,7 @@
 #include "oled.h"
 #include "oled_data.h"
 #include "pervasive.h"
-#include "spi.h"
+#include "spi_dbi.h"
 #include "gpio.h"
 #include "timer.h"
 #include "utils.h"
