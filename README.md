@@ -12,7 +12,11 @@ Simultaneously, I have also been updating and documenting [wiki.henkaku.xyz](htt
 
 **Compilation**:
 
-* [vitasdk](https://vitasdk.org/) is needed.
+* An ARM GCC cross compiler with C23 support, such as the
+  [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
+  (`arm-none-eabi-gcc`). When that is not in the `PATH`, the
+  [vitasdk](https://vitasdk.org/) one is used. Set `CROSS_COMPILE` to pick
+  another, for example `make CROSS_COMPILE=/opt/arm/bin/arm-none-eabi-`.
 * Clone with the [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) submodule:
   ```
   git clone --recurse-submodules https://github.com/xerpi/vita-libbaremetal.git
@@ -23,6 +27,9 @@ Simultaneously, I have also been updating and documenting [wiki.henkaku.xyz](htt
   make -C libbaremetal install
   make -C sample
   ```
+  The library goes into the compiler's own target directory, for example
+  `/usr/arm-none-eabi` or `$VITASDK/arm-vita-eabi`, where the compiler
+  finds it. Set `PREFIX` to install it somewhere else.
 
 **Installation**:
 
