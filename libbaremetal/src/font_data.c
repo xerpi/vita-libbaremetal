@@ -1,7 +1,9 @@
 /*
  * PSP Software Development Kit - http://www.pspdev.org
  * -----------------------------------------------------------------------
- * Licensed under the BSD license, see LICENSE in PSPSDK root for details.
+ * Licensed under the BSD license, see LICENSES/PSPSDK.txt.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
  *
  * font.c - Debug Font.
  *
