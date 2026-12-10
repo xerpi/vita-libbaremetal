@@ -161,6 +161,20 @@
 	(DSI_CONTROL_TX_HS | DSI_CONTROL_HS_CLOCK_CONTINUOUS | \
 	 DSI_CONTROL_NOL(lanes))
 
+#define DSI_PIXEL_SIZE 24
+
+/*
+ * The timing generator words pack two values: two 13-bit line numbers, a
+ * line number and a count of transmitter clocks, or two clock counts.
+ */
+#define DSI_LINES(hi, lo) ((((hi) << 16) & 0x1FFF0000) | ((lo) & 0x1FFF))
+#define DSI_LINE_CLOCKS(line, clocks) \
+	((((line) << 16) & 0x1FFF0000) | ((clocks) & 0xFFFF))
+#define DSI_CLOCKS(hi, lo) (((hi) << 16) | ((lo) & 0xFFFF))
+
+/* Set in FIELD_CONTROL and FIELD_CONTROL_EVEN, meaning unknown */
+#define DSI_FIELD_CONTROL_BIT30 BIT(30)
+
 /*
  * The D-PHY timing of a link rate, written to 0x810..0x830. These are the
  * PPI timing registers of the TC358768 (0x210..0x230).
@@ -273,6 +287,28 @@ static const struct dsi_vic_mode dsi_vic_modes[] = {
 };
 /* clang-format on */
 
+static int dsi_lanes_for_bus[] = { [DSI_BUS_0] = 2, [DSI_BUS_1] = 3 };
+
+/*
+ * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
+ * Head 1: 1 selects the program with fixed blanking packets.
+ */
+static enum dsi_panel dsi_panel = DSI_PANEL_OLED;
+
+/* The fixed horizontal timing of the 30 bit three-lane modes */
+static const struct {
+	uint32_t vtotal;
+	uint32_t h_active;
+	uint32_t h_active_adjust;
+	uint32_t h_sync;
+	uint32_t h_sync_adjust;
+	uint32_t phase_adjust_0;
+	uint32_t phase_adjust_1;
+} dsi_30bpp_3lane_timings[] = {
+	{ 525, 0x130083A, 0x131083A, 0x9A0001, 0x9B0861, 0x440, 4 }, /* 480p */
+	{ 750, 0x28A0F0B, 0x2890F0B, 0x640001, 0x63101D, 0, 0x444 }, /* 720p */
+};
+
 static inline uint32_t dsi_read(volatile uint32_t *regs, uint32_t reg)
 {
 	return regs[reg / 4];
@@ -284,26 +320,11 @@ static inline void dsi_write(volatile uint32_t *regs, uint32_t reg,
 	regs[reg / 4] = val;
 }
 
-#define DSI_PIXEL_SIZE 24
-
-static int dsi_lanes_for_bus[] = { [DSI_BUS_0] = 2, [DSI_BUS_1] = 3 };
-
-/*
- * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
- * Head 1: 1 selects the program with fixed blanking packets.
- */
-static enum dsi_panel dsi_panel = DSI_PANEL_OLED;
-
 static int dsi_output_for_bus(enum dsi_bus bus)
 {
 	if (bus == DSI_BUS_0)
 		return dsi_panel == DSI_PANEL_LCD ? 1 : 0;
 	return 2;
-}
-
-void dsi_set_panel(enum dsi_panel panel)
-{
-	dsi_panel = panel;
 }
 
 static const struct dsi_mode *dsi_get_mode_for_vic(uint32_t vic)
@@ -338,54 +359,6 @@ static void dsi_set_lane_config_rev1(volatile uint32_t *regs, int lane)
 
 	dsi_write(regs, DSI_REG_LANE_CONFIG(lane),
 		  (val & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
-}
-
-void dsi_init(void)
-{
-	if (dsi_soc_rev1_or_later())
-		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev1, sizeof(dsi_phy_oled));
-	else
-		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev0, sizeof(dsi_phy_oled));
-}
-
-int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
-{
-	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	if (!mode)
-		return -1;
-
-	if (width) {
-		*width = mode->htotal - (mode->hbp + mode->hfp) - mode->hsw;
-		if (mode->flags & DSI_MODE_NARROW)
-			*width -= 2;
-	}
-
-	if (height) {
-		if (mode->interlaced == 1)
-			*height = mode->vtotal + 1 -
-				  2 * (mode->vfp + mode->vsw + mode->vbp);
-		else
-			*height = mode->vtotal - (mode->vbp + mode->vsw) -
-				  mode->vfp;
-	}
-
-	return 0;
-}
-
-int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
-{
-	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	if (!mode)
-		return -1;
-
-	if (pixelclock) {
-		if (bpp == 24)
-			*pixelclock = mode->pixelclock_24bpp;
-		else
-			*pixelclock = mode->pixelclock_30bpp;
-	}
-
-	return 0;
 }
 
 /* Head 0: the panel video program. */
@@ -696,6 +669,74 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	return p - program;
 }
 
+/*
+ * The CONTROL value of a start mode: start mode 1 on head 0, start mode 2 on
+ * head 1 and any start mode outside 1 to 4 write 1.
+ */
+static uint32_t dsi_start_mode_control(enum dsi_bus bus, uint32_t start_mode)
+{
+	static const uint32_t controls[] = { 2, 2, 3, 4 };
+
+	if ((start_mode == 1 && bus == DSI_BUS_0) ||
+	    (start_mode == 2 && bus == DSI_BUS_1) || start_mode - 1 > 3)
+		return 1;
+
+	return controls[start_mode - 1];
+}
+
+void dsi_set_panel(enum dsi_panel panel)
+{
+	dsi_panel = panel;
+}
+
+void dsi_init(void)
+{
+	if (dsi_soc_rev1_or_later())
+		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev1, sizeof(dsi_phy_oled));
+	else
+		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev0, sizeof(dsi_phy_oled));
+}
+
+int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
+{
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+	if (!mode)
+		return -1;
+
+	if (width) {
+		*width = mode->htotal - (mode->hbp + mode->hfp) - mode->hsw;
+		if (mode->flags & DSI_MODE_NARROW)
+			*width -= 2;
+	}
+
+	if (height) {
+		if (mode->interlaced == 1)
+			*height = mode->vtotal + 1 -
+				  2 * (mode->vfp + mode->vsw + mode->vbp);
+		else
+			*height = mode->vtotal - (mode->vbp + mode->vsw) -
+				  mode->vfp;
+	}
+
+	return 0;
+}
+
+int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
+{
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+	if (!mode)
+		return -1;
+
+	if (pixelclock) {
+		if (bpp == 24)
+			*pixelclock = mode->pixelclock_24bpp;
+		else
+			*pixelclock = mode->pixelclock_30bpp;
+	}
+
+	return 0;
+}
+
 void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 {
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
@@ -796,47 +837,6 @@ void dsi_stop_master(enum dsi_bus bus)
 	dsb();
 
 	pervasive_dsi_control_set(bus);
-}
-
-/*
- * The timing generator words pack two values: two 13-bit line numbers, a
- * line number and a count of transmitter clocks, or two clock counts.
- */
-#define DSI_LINES(hi, lo) ((((hi) << 16) & 0x1FFF0000) | ((lo) & 0x1FFF))
-#define DSI_LINE_CLOCKS(line, clocks) \
-	((((line) << 16) & 0x1FFF0000) | ((clocks) & 0xFFFF))
-#define DSI_CLOCKS(hi, lo) (((hi) << 16) | ((lo) & 0xFFFF))
-
-/* Set in FIELD_CONTROL and FIELD_CONTROL_EVEN, meaning unknown */
-#define DSI_FIELD_CONTROL_BIT30 BIT(30)
-
-/* The fixed horizontal timing of the 30 bit three-lane modes */
-static const struct {
-	uint32_t vtotal;
-	uint32_t h_active;
-	uint32_t h_active_adjust;
-	uint32_t h_sync;
-	uint32_t h_sync_adjust;
-	uint32_t phase_adjust_0;
-	uint32_t phase_adjust_1;
-} dsi_30bpp_3lane_timings[] = {
-	{ 525, 0x130083A, 0x131083A, 0x9A0001, 0x9B0861, 0x440, 4 }, /* 480p */
-	{ 750, 0x28A0F0B, 0x2890F0B, 0x640001, 0x63101D, 0, 0x444 }, /* 720p */
-};
-
-/*
- * The CONTROL value of a start mode: start mode 1 on head 0, start mode 2 on
- * head 1 and any start mode outside 1 to 4 write 1.
- */
-static uint32_t dsi_start_mode_control(enum dsi_bus bus, uint32_t start_mode)
-{
-	static const uint32_t controls[] = { 2, 2, 3, 4 };
-
-	if ((start_mode == 1 && bus == DSI_BUS_0) ||
-	    (start_mode == 2 && bus == DSI_BUS_1) || start_mode - 1 > 3)
-		return 1;
-
-	return controls[start_mode - 1];
 }
 
 void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
