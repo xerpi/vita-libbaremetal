@@ -3,8 +3,8 @@
 #include "pervasive.h"
 #include "utils.h"
 
-#define SPI_BASE_ADDR 0xE0A00000
-#define SPI_BASE(bus) ((void *)(SPI_BASE_ADDR + (bus) * 0x10000))
+#define SPI0_BASE ((void *)0xE0A00000)
+#define SPI2_BASE ((void *)0xE0A20000)
 
 #define SPI_REG_RX_FIFO	      0x00
 #define SPI_REG_TX_FIFO	      0x04
@@ -20,9 +20,14 @@
 
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 
+static void *const spi_bases[] = {
+	[SPI_BUS_0] = SPI0_BASE,
+	[SPI_BUS_2] = SPI2_BASE,
+};
+
 int spi_init(enum spi_bus bus)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 
 	pervasive_clock_enable_spi(bus);
 	pervasive_reset_exit_spi(bus);
@@ -44,7 +49,7 @@ int spi_init(enum spi_bus bus)
 /* Drop what is left in the RX FIFO from the previous transfer */
 void spi_rx_drain(enum spi_bus bus)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 
 	while (read32(base + SPI_REG_RX_FIFO_LEVEL))
 		read32(base + SPI_REG_RX_FIFO);
@@ -52,13 +57,13 @@ void spi_rx_drain(enum spi_bus bus)
 
 bool spi_rx_pending(enum spi_bus bus)
 {
-	return read32(SPI_BASE(bus) + SPI_REG_RX_FIFO_LEVEL) != 0;
+	return read32(spi_bases[bus] + SPI_REG_RX_FIFO_LEVEL) != 0;
 }
 
 /* Wait for a word in the RX FIFO and take it */
 bool spi_rx_pop(enum spi_bus bus, uint32_t *word)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 
 	if (!POLL_UNTIL(read32(base + SPI_REG_RX_FIFO_LEVEL), POLL_TRIES))
 		return false;
@@ -70,7 +75,7 @@ bool spi_rx_pop(enum spi_bus bus, uint32_t *word)
 /* Wait for room in the TX FIFO and add a word */
 bool spi_tx_push(enum spi_bus bus, uint32_t word)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 	bool room;
 
 	room = POLL_UNTIL(read32(base + SPI_REG_TX_FIFO_LEVEL) !=
@@ -83,7 +88,7 @@ bool spi_tx_push(enum spi_bus bus, uint32_t word)
 
 void spi_transfer_start(enum spi_bus bus, uint32_t control)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 
 	write32(control, base + SPI_REG_CONTROL);
 	write32(1, base + SPI_REG_START);
@@ -92,7 +97,7 @@ void spi_transfer_start(enum spi_bus bus, uint32_t control)
 /* Kick the transfer again and wait until the TX FIFO is empty */
 bool spi_transfer_flush(enum spi_bus bus)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 
 	write32(1, base + SPI_REG_START);
 
@@ -101,7 +106,7 @@ bool spi_transfer_flush(enum spi_bus bus)
 
 bool spi_transfer_stop(enum spi_bus bus)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 	bool stopped;
 
 	write32(0, base + SPI_REG_START);
@@ -117,7 +122,7 @@ bool spi_transfer_stop(enum spi_bus bus)
  */
 void spi_write(enum spi_bus bus, const void *buffer, size_t size)
 {
-	void *base = SPI_BASE(bus);
+	void *base = spi_bases[bus];
 	const uint8_t *data = buffer;
 	size_t i;
 
