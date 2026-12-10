@@ -23,12 +23,6 @@
 /* Brightness 1, the dimmest level */
 #define LCD_BL_BRIGHTNESS_MIN 0x19
 
-/* Backlight controller register write */
-struct lcd_bl_cmd {
-	uint8_t reg;
-	uint8_t data;
-};
-
 /* Ends a backlight register list */
 #define LCD_BL_END 0xFF
 
@@ -40,6 +34,15 @@ struct lcd_bl_cmd {
 #define LCD_MCS_ACCESS	      0xB0
 #define LCD_MCS_ACCESS_UNLOCK 0x00
 #define LCD_MCS_ACCESS_LOCK   0x03
+
+/* DCS read_DDB: supplier ID, supplier elective data, then the 0xFF exit code */
+#define LCD_DDB_EXIT_CODE 0xFF
+
+/* Backlight controller register write */
+struct lcd_bl_cmd {
+	uint8_t reg;
+	uint8_t data;
+};
 
 /* clang-format off */
 /* Backlight setup for the boards lcd_bl_reset() tells apart */
@@ -164,6 +167,14 @@ static const uint8_t lcd_brightness_lut[] = {
 };
 /* clang-format on */
 
+/* The DDB value lcd_init() picked the lists with, and the panel state */
+static uint16_t lcd_supplier_elective_data;
+static bool lcd_on;
+
+/* Command list variants lcd_display_on() sends */
+static constexpr bool lcd_colormode = false;
+static constexpr bool lcd_mode = false;
+
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_bl_cmd *cmd)
 {
 	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, LCD_BACKLIGHT_I2C_ADDR, cmd,
@@ -201,14 +212,6 @@ static void lcd_bl_reset(void)
 	lcd_i2c_bl_write_cmdlist(cmdlist);
 }
 
-/* The DDB value lcd_init() picked the lists with, and the panel state */
-static uint16_t lcd_supplier_elective_data;
-static bool lcd_on;
-
-/* Command list variants lcd_display_on() sends */
-static constexpr bool lcd_colormode = false;
-static constexpr bool lcd_mode = false;
-
 static int lcd_display_on(uint16_t supplier_elective_data)
 {
 	const uint8_t *cmdlist_init, *cmdlist_colormode, *cmdlist_mode;
@@ -239,9 +242,6 @@ static int lcd_display_on(uint16_t supplier_elective_data)
 	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_on);
 }
 
-/* DCS read_DDB: supplier ID, supplier elective data, then the 0xFF exit code */
-#define LCD_DDB_EXIT_CODE 0xFF
-
 static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 {
 	uint8_t ddb[6];
@@ -257,6 +257,25 @@ static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 		*supplier_elective_data = ddb[2] | (ddb[3] << 8);
 
 	return 0;
+}
+
+/*
+ * True if the panel is out of sleep and showing a picture, which is how the
+ * boot loader usually leaves it. Then the init lists can be skipped.
+ */
+static bool lcd_display_is_on(void)
+{
+	uint8_t mode;
+
+	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_GET_POWER_MODE,
+				 &mode, sizeof(mode)) < 0)
+		return false;
+
+	mode &= ~MIPI_DCS_POWER_MODE_RESERVED_MASK;
+
+	return mode ==
+	       (MIPI_DCS_POWER_MODE_DISPLAY | MIPI_DCS_POWER_MODE_NORMAL_MODE |
+		MIPI_DCS_POWER_MODE_SLEEP_OUT);
 }
 
 int lcd_set_brightness(uint32_t brightness)
@@ -293,25 +312,6 @@ int lcd_set_brightness(uint32_t brightness)
 	}
 
 	return 0;
-}
-
-/*
- * True if the panel is out of sleep and showing a picture, which is how the
- * boot loader usually leaves it. Then the init lists can be skipped.
- */
-static bool lcd_display_is_on(void)
-{
-	uint8_t mode;
-
-	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_GET_POWER_MODE,
-				 &mode, sizeof(mode)) < 0)
-		return false;
-
-	mode &= ~MIPI_DCS_POWER_MODE_RESERVED_MASK;
-
-	return mode ==
-	       (MIPI_DCS_POWER_MODE_DISPLAY | MIPI_DCS_POWER_MODE_NORMAL_MODE |
-		MIPI_DCS_POWER_MODE_SLEEP_OUT);
 }
 
 int lcd_init(void)
