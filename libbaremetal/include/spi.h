@@ -28,6 +28,10 @@ enum spi_bus {
 
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 
+/* CONTROL values: plain transfers, and the panel bus (MIPI DBI) */
+#define SPI_CONTROL_PLAIN 0
+#define SPI_CONTROL_DBI	  0x30001
+
 static inline uint32_t spi_reg_read(volatile uint32_t *regs, uint32_t reg)
 {
 	return regs[reg / 4];
@@ -40,6 +44,20 @@ static inline void spi_reg_write(volatile uint32_t *regs, uint32_t reg,
 }
 
 int spi_init(enum spi_bus bus);
+
+/*
+ * Transfer building blocks. The FIFOs hold 16 bit words, only the low half
+ * of each word written to the TX FIFO goes out. The waits give up after
+ * POLL_TRIES reads and return false.
+ */
+void spi_rx_drain(enum spi_bus bus);
+bool spi_rx_pending(enum spi_bus bus);
+bool spi_rx_pop(enum spi_bus bus, uint32_t *word);
+bool spi_tx_push(enum spi_bus bus, uint32_t word);
+void spi_transfer_start(enum spi_bus bus, uint32_t control);
+bool spi_transfer_flush(enum spi_bus bus);
+bool spi_transfer_stop(enum spi_bus bus);
+
 /*
  * Plain transfers: the data goes through the FIFOs as little endian 16 bit
  * words.
