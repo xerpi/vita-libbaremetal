@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef GPIO_H
 #define GPIO_H
 

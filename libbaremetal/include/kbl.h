@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef KBL_H
 #define KBL_H
 

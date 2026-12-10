@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef MMC_H
 #define MMC_H
 

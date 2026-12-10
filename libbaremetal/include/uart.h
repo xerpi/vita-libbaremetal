@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef UART_H
 #define UART_H
 

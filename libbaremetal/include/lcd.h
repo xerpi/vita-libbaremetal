@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef LCD_H
 #define LCD_H
 

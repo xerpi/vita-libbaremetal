@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "hdmi.h"
 #include "libc.h"
 #include "utils.h"

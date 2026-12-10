@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef CTRL_H
 #define CTRL_H
 

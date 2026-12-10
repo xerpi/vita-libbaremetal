@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "display.h"
 #include "pervasive.h"
 #include "dsi.h"

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef SDHCI_H
 #define SDHCI_H
 
