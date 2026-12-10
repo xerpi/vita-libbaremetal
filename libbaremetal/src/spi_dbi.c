@@ -3,13 +3,6 @@
 #include "timer.h"
 #include "utils.h"
 
-/* One command list entry */
-struct spi_dbi_cmd {
-	uint8_t cmd;
-	uint8_t size;
-	uint8_t data[];
-};
-
 /*
  * The controller shifts LSB first, so each byte is bit reversed to go out
  * MSB first after the D/CX bit.
@@ -18,6 +11,16 @@ struct spi_dbi_cmd {
 
 /* The D/CX bit and the 8 bits of a command or parameter */
 #define SPI_DBI_WORD_BITS 9
+
+/* One display frame, the unit of the command list delay entries */
+#define SPI_DBI_FRAME_US 16000
+
+/* One command list entry */
+struct spi_dbi_cmd {
+	uint8_t cmd;
+	uint8_t size;
+	uint8_t data[];
+};
 
 /*
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
@@ -145,9 +148,6 @@ int spi_dbi_command_read(enum spi_bus bus, uint8_t cmd, uint8_t *buffer,
 
 	return spi_dbi_read(bus, buffer, size, SPI_DBI_WORD_BITS);
 }
-
-/* One display frame, the unit of the command list delay entries */
-#define SPI_DBI_FRAME_US 16000
 
 int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 {
