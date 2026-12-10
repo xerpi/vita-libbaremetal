@@ -104,16 +104,10 @@ static int lcd_display_on(uint16_t supplier_elective_data)
 
 static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 {
-	static const struct spi_dbi_cmd read_ddb_cmd = {
-		.cmd = MIPI_DCS_READ_DDB_START,
-		.size = 6,
-		.data = { 0, 0, 0, 0, 0, 0 }
-	};
+	uint8_t ddb[6];
 
-	uint8_t ddb[12];
-
-	if (spi_dbi_write(SPI_BUS_OLED_LCD, &read_ddb_cmd) < 0 ||
-	    spi_dbi_read(SPI_BUS_OLED_LCD, ddb, 6, 9) < 0 ||
+	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_READ_DDB_START, ddb,
+				 sizeof(ddb)) < 0 ||
 	    ddb[4] != LCD_DDB_EXIT_CODE)
 		return -1;
 

@@ -3,11 +3,21 @@
 #include "timer.h"
 #include "utils.h"
 
+/* One command list entry */
+struct spi_dbi_cmd {
+	uint8_t cmd;
+	uint8_t size;
+	uint8_t data[];
+};
+
 /*
  * The controller shifts LSB first, so each byte is bit reversed to go out
  * MSB first after the D/CX bit.
  */
 #define SPI_DBI_DCX_DATA 1
+
+/* The D/CX bit and the 8 bits of a command or parameter */
+#define SPI_DBI_WORD_BITS 9
 
 /*
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
@@ -19,7 +29,7 @@ static inline bool spi_dbi_push_word(enum spi_bus bus, uint32_t *tmpbuff,
 	bool ok = true;
 
 	*tmpbuff |= word << *tmpbuff_size;
-	*tmpbuff_size += 9;
+	*tmpbuff_size += SPI_DBI_WORD_BITS;
 
 	while (*tmpbuff_size > 15) {
 		ok &= spi_tx_push(bus, *tmpbuff);
@@ -31,14 +41,15 @@ static inline bool spi_dbi_push_word(enum spi_bus bus, uint32_t *tmpbuff,
 }
 
 /*
- * The RX FIFO keeps what the panel sent back during the transfer, for
- * spi_dbi_read().
+ * Send a command and its parameters in one transfer. The RX FIFO keeps what
+ * the panel sent back meanwhile, for spi_dbi_read().
  */
-int spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
+static int spi_dbi_send(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
+			size_t size)
 {
 	uint32_t tmpbuff = 0;
 	uint32_t tmpbuff_size = 0;
-	uint32_t i;
+	size_t i;
 	bool done;
 
 	pervasive_clock_enable_spi(bus);
@@ -47,11 +58,11 @@ int spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
 	spi_transfer_start(bus, SPI_CONTROL_DBI);
 
 	done = spi_dbi_push_word(bus, &tmpbuff, &tmpbuff_size,
-				 bitrev8(cmd->cmd) << 1);
+				 bitrev8(cmd) << 1);
 
-	for (i = 0; i < cmd->size; i++) {
+	for (i = 0; i < size; i++) {
 		done &= spi_dbi_push_word(bus, &tmpbuff, &tmpbuff_size,
-					  (bitrev8(cmd->data[i]) << 1) |
+					  (bitrev8(data[i]) << 1) |
 						  SPI_DBI_DCX_DATA);
 	}
 
@@ -71,11 +82,11 @@ int spi_dbi_write(enum spi_bus bus, const struct spi_dbi_cmd *cmd)
  * Read the bytes the panel sent during the last spi_dbi_write(), skipping
  * the first dummy_bits bits.
  */
-int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
-		 uint32_t dummy_bits)
+static int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, size_t size,
+			uint32_t dummy_bits)
 {
 	int ret = 0;
-	uint32_t readcnt = 0;
+	size_t readcnt = 0;
 	uint32_t tmp_bits = 0;
 	uint32_t tmp = 0;
 	uint32_t word;
@@ -111,6 +122,30 @@ int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, uint32_t size,
 	return ret;
 }
 
+int spi_dbi_command_buf(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
+			size_t size)
+{
+	return spi_dbi_send(bus, cmd, data, size);
+}
+
+/*
+ * The reply comes in while the parameter slots go out, so send one zero
+ * parameter per byte to read, and skip the bits of the command word.
+ */
+int spi_dbi_command_read(enum spi_bus bus, uint8_t cmd, uint8_t *buffer,
+			 size_t size)
+{
+	static const uint8_t zeros[SPI_DBI_READ_MAX] = {};
+
+	if (size > SPI_DBI_READ_MAX)
+		return -1;
+
+	if (spi_dbi_send(bus, cmd, zeros, size) < 0)
+		return -1;
+
+	return spi_dbi_read(bus, buffer, size, SPI_DBI_WORD_BITS);
+}
+
 /* One display frame, the unit of the command list delay entries */
 #define SPI_DBI_FRAME_US 16000
 
@@ -126,7 +161,8 @@ int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 				udelay(SPI_DBI_FRAME_US);
 			cmd++;
 		} else {
-			if (spi_dbi_write(bus, cmd) < 0)
+			if (spi_dbi_send(bus, cmd->cmd, cmd->data, cmd->size) <
+			    0)
 				return -1;
 			cmd = (const struct spi_dbi_cmd *)&cmd->data[cmd->size];
 		}

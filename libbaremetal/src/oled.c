@@ -15,26 +15,14 @@ static bool oled_on;
 /* Gamma of the level, latched by the second SET_GAMMA, then the ELVSS */
 static int oled_write_gamma(uint32_t level)
 {
-	uint8_t cmdlist[2 + OLED_GAMMA_SIZE + 3 + 3 + 3 + 1];
-	uint8_t *p = cmdlist;
-	uint32_t i;
+	if (spi_dbi_command_buf(SPI_BUS_OLED_LCD, OLED_MCS_SET_GAMMA,
+				oled_gamma[level], OLED_GAMMA_SIZE) < 0 ||
+	    spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_SET_GAMMA, 0) < 0 ||
+	    spi_dbi_command(SPI_BUS_OLED_LCD, MIPI_DCS_SET_GAMMA_CURVE, 0) < 0)
+		return -1;
 
-	*p++ = OLED_MCS_SET_GAMMA;
-	*p++ = OLED_GAMMA_SIZE;
-	for (i = 0; i < OLED_GAMMA_SIZE; i++)
-		*p++ = oled_gamma[level][i];
-	*p++ = OLED_MCS_SET_GAMMA;
-	*p++ = 1;
-	*p++ = 0;
-	*p++ = MIPI_DCS_SET_GAMMA_CURVE;
-	*p++ = 1;
-	*p++ = 0;
-	*p++ = OLED_MCS_TEMP_SWIRE;
-	*p++ = 1;
-	*p++ = oled_elvss[level];
-	*p++ = SPI_DBI_CMD_END;
-
-	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist);
+	return spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_TEMP_SWIRE,
+			       oled_elvss[level]);
 }
 
 int oled_init(void)
