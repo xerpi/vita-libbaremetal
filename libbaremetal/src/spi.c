@@ -3,6 +3,23 @@
 #include "pervasive.h"
 #include "utils.h"
 
+#define SPI_BASE_ADDR 0xE0A00000
+#define SPI_BASE(bus) ((void *)(SPI_BASE_ADDR + (bus) * 0x10000))
+
+#define SPI_REG_RX_FIFO	      0x00
+#define SPI_REG_TX_FIFO	      0x04
+#define SPI_REG_CONTROL	      0x08
+#define SPI_REG_INT_CONTROL   0x0C
+#define SPI_REG_START	      0x10 /* Write 1 to start a transfer */
+#define SPI_REG_DMA_CONTROL   0x14
+#define SPI_REG_MODE	      0x20
+#define SPI_REG_INT_STATUS    0x24 /* Write 1 to clear */
+#define SPI_REG_RX_FIFO_LEVEL 0x28
+#define SPI_REG_TX_FIFO_LEVEL 0x2C
+#define SPI_TX_FIFO_FULL      0x7F
+
+#define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
+
 int spi_init(enum spi_bus bus)
 {
 	void *base = SPI_BASE(bus);
