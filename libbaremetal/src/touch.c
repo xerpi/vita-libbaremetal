@@ -5,6 +5,28 @@
 #include "timer.h"
 #include "utils.h"
 
+#define TOUCH_RAW_ID_NONE      BIT(7)
+#define TOUCH_RAW_PORT_REPORTS 10
+
+/* Report config bits ORed into the max report count */
+#define TOUCH_FRONT_REPORT_CFG	   0xE0
+#define TOUCH_BACK_REPORT_CFG	   0xB0
+#define TOUCH_BACK_REPORT_CFG_800A 0xD0
+#define TOUCH_BACK_VENDOR_ID_800A  0x800A
+
+/* Newer baryons report the panel firmware versions and take sampling cycles */
+#define TOUCH_BARYON_FW_VERSION 0x90002
+/* From this baryon on, one command reports everything about both panels */
+#define TOUCH_BARYON_INFO_EXT	0x1000600
+
+/* The panels report product ID 0 until they are up, retry a few times */
+#define TOUCH_INFO_TRIES    3
+#define TOUCH_INFO_RETRY_MS 20
+
+/* Reset pulse, then the time the panels need before they answer */
+#define TOUCH_RESET_MS 1
+#define TOUCH_START_MS 100
+
 /* SYSCON_CMD_TOUCH_READ reply */
 struct touch_raw_report {
 	uint8_t id; /* TOUCH_RAW_ID_NONE when the slot is empty */
@@ -16,28 +38,16 @@ struct touch_raw_report {
 };
 static_assert(sizeof(struct touch_raw_report) == 6);
 
-#define TOUCH_RAW_ID_NONE      BIT(7)
-#define TOUCH_RAW_PORT_REPORTS 10
-
 struct touch_raw_data {
 	struct touch_raw_report front[TOUCH_RAW_PORT_REPORTS];
 	struct touch_raw_report back[TOUCH_RAW_PORT_REPORTS];
 };
 static_assert(sizeof(struct touch_raw_data) == 120);
 
-/* Report config bits ORed into the max report count */
-#define TOUCH_FRONT_REPORT_CFG	   0xE0
-#define TOUCH_BACK_REPORT_CFG	   0xB0
-#define TOUCH_BACK_REPORT_CFG_800A 0xD0
-#define TOUCH_BACK_VENDOR_ID_800A  0x800A
-
 struct touch_port_state {
 	struct touch_panel_info info;
 	uint8_t report_cfg;
 };
-
-static struct touch_port_state g_front;
-static struct touch_port_state g_back;
 
 /* SYSCON_CMD_TOUCH_GET_DEVICE_INFO reply, big endian */
 struct touch_device_info {
@@ -58,18 +68,8 @@ struct touch_port_info {
 };
 static_assert(sizeof(struct touch_port_info) == 10);
 
-/* Newer baryons report the panel firmware versions and take sampling cycles */
-#define TOUCH_BARYON_FW_VERSION 0x90002
-/* From this baryon on, one command reports everything about both panels */
-#define TOUCH_BARYON_INFO_EXT	0x1000600
-
-/* The panels report product ID 0 until they are up, retry a few times */
-#define TOUCH_INFO_TRIES    3
-#define TOUCH_INFO_RETRY_MS 20
-
-/* Reset pulse, then the time the panels need before they answer */
-#define TOUCH_RESET_MS 1
-#define TOUCH_START_MS 100
+static struct touch_port_state g_front;
+static struct touch_port_state g_back;
 
 static void touch_read_panel_info(void)
 {
@@ -118,6 +118,26 @@ static void touch_read_panel_info_ext(void)
 	g_back.info.vendor_id = bswap16(info[1].vendor_id);
 	g_back.info.product_id = bswap16(info[1].product_id);
 	g_back.info.fw_version = bswap16(info[1].fw_version);
+}
+
+static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
+				    int count, struct touch_report *reports)
+{
+	uint32_t num = 0;
+	int i;
+
+	for (i = 0; i < count; i++) {
+		if (raw[i].id & TOUCH_RAW_ID_NONE)
+			continue;
+
+		reports[num].id = raw[i].id;
+		reports[num].force = raw[i].force;
+		reports[num].x = raw[i].x_lo | ((raw[i].x_hi & 7) << 8);
+		reports[num].y = raw[i].y_lo | ((raw[i].y_hi & 7) << 8);
+		num++;
+	}
+
+	return num;
 }
 
 void touch_init(void)
@@ -189,26 +209,6 @@ void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
 
 	syscon_cmd(SYSCON_CMD_TOUCH_SET_SAMPLING_CYCLE, params, sizeof(params),
 		   nullptr, 0);
-}
-
-static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
-				    int count, struct touch_report *reports)
-{
-	uint32_t num = 0;
-	int i;
-
-	for (i = 0; i < count; i++) {
-		if (raw[i].id & TOUCH_RAW_ID_NONE)
-			continue;
-
-		reports[num].id = raw[i].id;
-		reports[num].force = raw[i].force;
-		reports[num].x = raw[i].x_lo | ((raw[i].x_hi & 7) << 8);
-		reports[num].y = raw[i].y_lo | ((raw[i].y_hi & 7) << 8);
-		num++;
-	}
-
-	return num;
 }
 
 void touch_read(int port_mask, struct touch_data *data)
