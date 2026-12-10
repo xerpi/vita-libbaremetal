@@ -9,28 +9,6 @@
 #define PERVASIVE_MISC_BASE_ADDR    0xE3100000
 #define PERVASIVE2_BASE_ADDR	    0xE3110000
 
-/*
- * Devices in the reset and clock gate blocks, one register each, numbered
- * as in psp2ref (github.com/SKGleba/psp2ref)
- */
-enum pervasive_dev {
-	PERVASIVE_DEV_DSI0 = 32,
-	PERVASIVE_DEV_DSI1 = 33,
-	PERVASIVE_DEV_IFTU = 34,
-	PERVASIVE_DEV_SDIF0 = 40,
-	PERVASIVE_DEV_SDIF1 = 41,
-	PERVASIVE_DEV_SDIF2 = 42,
-	PERVASIVE_DEV_SDIF3 = 43,
-	PERVASIVE_DEV_MSIF = 44,
-	PERVASIVE_DEV_GPIO = 64,
-	PERVASIVE_DEV_SPI0 = 65,
-	PERVASIVE_DEV_SPI1 = 66,
-	PERVASIVE_DEV_SPI2 = 67,
-	PERVASIVE_DEV_I2C0 = 68,
-	PERVASIVE_DEV_I2C1 = 69,
-	PERVASIVE_DEV_UART0 = 72,
-};
-
 #define PERVASIVE_DEV_DSI(bus)	(PERVASIVE_DEV_DSI0 + (bus))
 #define PERVASIVE_DEV_SDIF(bus) (PERVASIVE_DEV_SDIF0 + (bus))
 #define PERVASIVE_DEV_SPI(bus)	(PERVASIVE_DEV_SPI0 + (bus))
@@ -71,6 +49,28 @@ enum pervasive_dev {
 
 /* Bit 4 of the PLL configuration: the PLL is used, with these coefficients */
 #define PERVASIVE_PIXEL_CLOCK_PLL_USED 0x10
+
+/*
+ * Devices in the reset and clock gate blocks, one register each, numbered
+ * as in psp2ref (github.com/SKGleba/psp2ref)
+ */
+enum pervasive_dev {
+	PERVASIVE_DEV_DSI0 = 32,
+	PERVASIVE_DEV_DSI1 = 33,
+	PERVASIVE_DEV_IFTU = 34,
+	PERVASIVE_DEV_SDIF0 = 40,
+	PERVASIVE_DEV_SDIF1 = 41,
+	PERVASIVE_DEV_SDIF2 = 42,
+	PERVASIVE_DEV_SDIF3 = 43,
+	PERVASIVE_DEV_MSIF = 44,
+	PERVASIVE_DEV_GPIO = 64,
+	PERVASIVE_DEV_SPI0 = 65,
+	PERVASIVE_DEV_SPI1 = 66,
+	PERVASIVE_DEV_SPI2 = 67,
+	PERVASIVE_DEV_I2C0 = 68,
+	PERVASIVE_DEV_I2C1 = 69,
+	PERVASIVE_DEV_UART0 = 72,
+};
 
 struct pervasive_pixel_clock {
 	uint32_t pll_config;
