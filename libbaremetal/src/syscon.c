@@ -5,10 +5,6 @@
 #include "utils.h"
 #include "libc.h"
 
-static uint32_t g_baryon_version;
-static uint32_t g_hardware_info;
-static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
-
 /* Packet layout */
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
 #define SYSCON_TX_MAX_SIZE    32
@@ -25,6 +21,10 @@ static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 
 /* How many busy or retry replies to accept before giving up */
 #define SYSCON_MAX_TRIES 100000
+
+static uint32_t g_baryon_version;
+static uint32_t g_hardware_info;
+static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
 
 static void syscon_raw_write(const uint8_t *packet, size_t size)
 {
