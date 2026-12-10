@@ -49,3 +49,8 @@ size_t strlen(const char *str)
 
 	return s - str;
 }
+
+/* The character output of printf and vprintf. There is no console, so drop it. */
+void putchar_(char c)
+{
+}
