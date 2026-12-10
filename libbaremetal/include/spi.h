@@ -13,7 +13,7 @@ enum spi_bus {
 };
 
 #define SPI_BASE_ADDR 0xE0A00000
-#define SPI_REGS(bus) ((volatile uint32_t *)(SPI_BASE_ADDR + (bus) * 0x10000))
+#define SPI_BASE(bus) ((void *)(SPI_BASE_ADDR + (bus) * 0x10000))
 
 #define SPI_REG_RX_FIFO	      0x00
 #define SPI_REG_TX_FIFO	      0x04
@@ -32,17 +32,6 @@ enum spi_bus {
 /* CONTROL values: plain transfers, and the panel bus (MIPI DBI) */
 #define SPI_CONTROL_PLAIN 0
 #define SPI_CONTROL_DBI	  0x30001
-
-static inline uint32_t spi_reg_read(volatile uint32_t *regs, uint32_t reg)
-{
-	return regs[reg / 4];
-}
-
-static inline void spi_reg_write(volatile uint32_t *regs, uint32_t reg,
-				 uint32_t val)
-{
-	regs[reg / 4] = val;
-}
 
 int spi_init(enum spi_bus bus);
 
