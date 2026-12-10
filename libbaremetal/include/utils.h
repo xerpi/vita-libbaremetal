@@ -73,6 +73,23 @@ static inline void write32(uint32_t val, volatile void *addr)
 	*(volatile uint32_t *)addr = val;
 }
 
+/* Read a register, clear the bits in clear, set the bits in set, write it back */
+static inline void clrsetbits32(volatile void *addr, uint32_t clear,
+				uint32_t set)
+{
+	write32((read32(addr) & ~clear) | set, addr);
+}
+
+static inline void setbits32(volatile void *addr, uint32_t set)
+{
+	write32(read32(addr) | set, addr);
+}
+
+static inline void clrbits32(volatile void *addr, uint32_t clear)
+{
+	write32(read32(addr) & ~clear, addr);
+}
+
 static inline uint64_t be_uint64_t_load(const void *addr)
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
