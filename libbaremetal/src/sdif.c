@@ -104,6 +104,7 @@ static void sdif_misc_setup(enum sdif_host host)
 			if (host == SDIF_HOST_EMMC)
 				pervasive_sdif_set_mode(0, 5);
 			else if (host == SDIF_HOST_GC)
+				/* TODO: mode 6 when the slot holds an SD card */
 				pervasive_sdif_set_mode(1, 3);
 			else if (host == SDIF_HOST_WLAN_BT)
 				pervasive_sdif_set_mode(2, 3);
@@ -116,6 +117,7 @@ static void sdif_reset_enter(enum sdif_host host)
 	if (host != SDIF_HOST_EMMC) {
 		pervasive_reset_enter_sdif(host);
 	} else {
+		/* TODO: allow skipping this when the eMMC is already set up */
 		pervasive_reset_enter_sdif(0);
 		smc(SMC_SECURE_CMD, 3, 0, 0, 0);
 	}
@@ -226,7 +228,10 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 			 SDHCI_CLOCK_INT_STABLE))
 			;
 
-		/* Leave the card clock on */
+		/*
+		 * Leave the card clock on. TODO: it could be gated between
+		 * commands on every host but WLAN/BT.
+		 */
 		tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
 		tmp16 |= SDHCI_CLOCK_CARD_EN;
 		sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
