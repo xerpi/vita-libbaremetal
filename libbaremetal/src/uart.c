@@ -4,11 +4,18 @@
 #include "uart.h"
 #include "utils.h"
 
-#define UART_REG_BASE_ADDR	 0xE2030000
-#define UARTCLKGEN_REG_BASE_ADDR 0xE3105000
+#define UART0_BASE ((void *)0xE2030000)
+#define UART1_BASE ((void *)0xE2040000)
+#define UART2_BASE ((void *)0xE2050000)
+#define UART3_BASE ((void *)0xE2060000)
+#define UART4_BASE ((void *)0xE2070000)
+#define UART5_BASE ((void *)0xE2080000)
+#define UART6_BASE ((void *)0xE2090000)
 
-#define UART_BASE(i)	   ((void *)(UART_REG_BASE_ADDR + (i) * 0x10000))
-#define UARTCLKGEN_BASE(i) ((void *)(UARTCLKGEN_REG_BASE_ADDR + (i) * 4))
+#define UARTCLKGEN_BASE ((void *)0xE3105000)
+
+/* Clock generator, one register per bus */
+#define UARTCLKGEN_REG(bus) (4 * (bus))
 
 #define UART_REG_ENABLE	       0x04
 #define UART_REG_CONTROL       0x10
@@ -58,6 +65,11 @@ static const struct uart_baudrate baudrate_table[] = {
 };
 /* clang-format on */
 
+static void *const uart_bases[] = {
+	UART0_BASE, UART1_BASE, UART2_BASE, UART3_BASE,
+	UART4_BASE, UART5_BASE, UART6_BASE,
+};
+
 static uint32_t value_for_baudrate(uint32_t baudrate)
 {
 	for (size_t i = 0; i < ARRAY_SIZE(baudrate_table); i++) {
@@ -70,7 +82,7 @@ static uint32_t value_for_baudrate(uint32_t baudrate)
 
 int uart_init(int bus, uint32_t baudrate)
 {
-	void *base = UART_BASE(bus);
+	void *base = uart_bases[bus];
 	uint32_t value;
 
 	value = value_for_baudrate(baudrate);
@@ -79,7 +91,7 @@ int uart_init(int bus, uint32_t baudrate)
 
 	write32(0, base + UART_REG_ENABLE);
 
-	write32(value, UARTCLKGEN_BASE(bus));
+	write32(value, UARTCLKGEN_BASE + UARTCLKGEN_REG(bus));
 
 	write32(3, base + UART_REG_MODE);
 	write32(1, base + UART_REG_CONTROL);
@@ -98,7 +110,7 @@ int uart_init(int bus, uint32_t baudrate)
 
 void uart_wait_ready(int bus)
 {
-	void *base = UART_BASE(bus);
+	void *base = uart_bases[bus];
 
 	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_READY))
 		dmb();
@@ -106,7 +118,7 @@ void uart_wait_ready(int bus)
 
 void uart_write(int bus, uint32_t data)
 {
-	void *base = UART_BASE(bus);
+	void *base = uart_bases[bus];
 
 	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_TX_READY))
 		dmb();
@@ -116,7 +128,7 @@ void uart_write(int bus, uint32_t data)
 
 uint32_t uart_read_fifo_data_available(int bus)
 {
-	return read32(UART_BASE(bus) + UART_REG_RX_FIFO_LEVEL) &
+	return read32(uart_bases[bus] + UART_REG_RX_FIFO_LEVEL) &
 	       UART_RX_FIFO_LEVEL_MASK;
 }
 
@@ -124,7 +136,7 @@ uint32_t uart_read(int bus)
 {
 	uint32_t result;
 
-	void *base = UART_BASE(bus);
+	void *base = uart_bases[bus];
 
 	while (!(read32(base + UART_REG_RX_FIFO_LEVEL) &
 		 UART_RX_FIFO_LEVEL_MASK))
