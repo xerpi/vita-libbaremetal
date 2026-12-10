@@ -42,25 +42,6 @@ static inline bool i2c_wait_busy(volatile uint32_t *i2c_regs)
 	return POLL_UNTIL(!i2c_reg_read(i2c_regs, I2C_REG_BUSY), POLL_TRIES);
 }
 
-void i2c_init_bus(enum i2c_bus bus)
-{
-	volatile uint32_t *i2c_regs = I2C_REGS(bus);
-
-	i2c_reg_write(i2c_regs, I2C_REG_INT_ENABLE, 0x100F70F);
-	i2c_reg_write(i2c_regs, I2C_REG_TX_FIFO_RESET, 1);
-	i2c_reg_write(i2c_regs, I2C_REG_RX_FIFO_RESET, 1);
-	i2c_reg_write(i2c_regs, I2C_REG_COMMAND, I2C_CMD_INIT);
-	dsb();
-
-	i2c_wait_busy(i2c_regs);
-
-	i2c_reg_write(i2c_regs, I2C_REG_INT_STATUS,
-		      i2c_reg_read(i2c_regs, I2C_REG_INT_STATUS));
-	i2c_reg_write(i2c_regs, I2C_REG_INT_ENABLE, 0x1000000);
-
-	i2c_reg_write(i2c_regs, I2C_REG_SPEED, 4);
-}
-
 static void i2c_start(volatile uint32_t *i2c_regs, uint8_t addr)
 {
 	i2c_reg_write(i2c_regs, I2C_REG_TX_FIFO_RESET, 1);
@@ -85,6 +66,25 @@ static void i2c_pull(volatile uint32_t *i2c_regs, uint8_t *buffer, size_t size)
 {
 	for (size_t i = 0; i < size; i++)
 		buffer[i] = i2c_reg_read(i2c_regs, I2C_REG_RX_FIFO);
+}
+
+void i2c_init_bus(enum i2c_bus bus)
+{
+	volatile uint32_t *i2c_regs = I2C_REGS(bus);
+
+	i2c_reg_write(i2c_regs, I2C_REG_INT_ENABLE, 0x100F70F);
+	i2c_reg_write(i2c_regs, I2C_REG_TX_FIFO_RESET, 1);
+	i2c_reg_write(i2c_regs, I2C_REG_RX_FIFO_RESET, 1);
+	i2c_reg_write(i2c_regs, I2C_REG_COMMAND, I2C_CMD_INIT);
+	dsb();
+
+	i2c_wait_busy(i2c_regs);
+
+	i2c_reg_write(i2c_regs, I2C_REG_INT_STATUS,
+		      i2c_reg_read(i2c_regs, I2C_REG_INT_STATUS));
+	i2c_reg_write(i2c_regs, I2C_REG_INT_ENABLE, 0x1000000);
+
+	i2c_reg_write(i2c_regs, I2C_REG_SPEED, 4);
 }
 
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
