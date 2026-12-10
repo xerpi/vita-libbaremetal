@@ -89,6 +89,29 @@
 #define IFTU_PLANE_CONFIG_SRC_X		  0xD0
 #define IFTU_PLANE_CONFIG_SRC_Y		  0xD4
 
+/* Bytes per pixel of the single plane formats, 0 for the planar ones */
+static uint32_t iftu_bytes_per_pixel(enum iftu_fb_pixelformat pixelformat)
+{
+	switch (pixelformat) {
+	case IFTU_FB_PIXELFORMAT_BGR565:
+	case IFTU_FB_PIXELFORMAT_RGB565:
+	case IFTU_FB_PIXELFORMAT_BGRA5551:
+	case IFTU_FB_PIXELFORMAT_RGBA5551:
+		return 2;
+	case IFTU_FB_PIXELFORMAT_BGRX8888:
+	case IFTU_FB_PIXELFORMAT_RGBX8888:
+	case IFTU_FB_PIXELFORMAT_BGRA1010102:
+	case IFTU_FB_PIXELFORMAT_RGBA1010102:
+	case IFTU_FB_PIXELFORMAT_RGBX8888_MULT:
+	case IFTU_FB_PIXELFORMAT_BGRX8888_MULT:
+	case IFTU_FB_PIXELFORMAT_RGBA1010102_MULT:
+	case IFTU_FB_PIXELFORMAT_BGRA1010102_MULT:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
 void iftu_bus_enable(enum iftu_bus bus)
 {
 	uintptr_t cregs = IFTU_CREGS(bus);
@@ -189,29 +212,6 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 		regs + IFTU_PLANE_CSC1_POST_CLAMP_MIN_1_2);
 
 	dmb();
-}
-
-/* Bytes per pixel of the single plane formats, 0 for the planar ones */
-static uint32_t iftu_bytes_per_pixel(enum iftu_fb_pixelformat pixelformat)
-{
-	switch (pixelformat) {
-	case IFTU_FB_PIXELFORMAT_BGR565:
-	case IFTU_FB_PIXELFORMAT_RGB565:
-	case IFTU_FB_PIXELFORMAT_BGRA5551:
-	case IFTU_FB_PIXELFORMAT_RGBA5551:
-		return 2;
-	case IFTU_FB_PIXELFORMAT_BGRX8888:
-	case IFTU_FB_PIXELFORMAT_RGBX8888:
-	case IFTU_FB_PIXELFORMAT_BGRA1010102:
-	case IFTU_FB_PIXELFORMAT_RGBA1010102:
-	case IFTU_FB_PIXELFORMAT_RGBX8888_MULT:
-	case IFTU_FB_PIXELFORMAT_BGRX8888_MULT:
-	case IFTU_FB_PIXELFORMAT_RGBA1010102_MULT:
-	case IFTU_FB_PIXELFORMAT_BGRA1010102_MULT:
-		return 4;
-	default:
-		return 0;
-	}
 }
 
 void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
