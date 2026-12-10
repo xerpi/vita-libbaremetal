@@ -47,6 +47,11 @@ Specially the [Team Molecule](https://twitter.com/teammolecule) (formed by [Dave
 
 This project is licensed under the MIT License, see [LICENSE](LICENSE).
 
+The debug font in `libbaremetal/src/font_data.c` comes from the
+[PSPSDK](https://github.com/pspdev/pspsdk) and is under its BSD 3-Clause
+license, see [LICENSES/PSPSDK.txt](LICENSES/PSPSDK.txt). Binaries that
+include the font must reproduce that notice.
+
 The `printf` family in `libbaremetal/external/printf` is
 [eyalroz/printf](https://github.com/eyalroz/printf) v6.4.1, under the MIT
 License, see [its LICENSE](libbaremetal/external/printf/LICENSE).
