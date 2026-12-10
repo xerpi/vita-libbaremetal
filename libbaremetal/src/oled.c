@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "oled.h"
 #include "pervasive.h"
 #include "spi_dbi.h"

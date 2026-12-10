@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * For more information about the memory card authentication check
  * https://github.com/motoharu-gosuto/psvcmd56

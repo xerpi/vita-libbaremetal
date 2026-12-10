@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 TARGET	= libbaremetal
 SRCDIR	= src
 INCDIR	= include

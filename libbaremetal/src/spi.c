@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "spi.h"
 #include "pervasive.h"
 #include "utils.h"

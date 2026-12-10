@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef PERVASIVE_H
 #define PERVASIVE_H
 

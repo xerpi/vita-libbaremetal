@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef SYSROOT_H
 #define SYSROOT_H
 

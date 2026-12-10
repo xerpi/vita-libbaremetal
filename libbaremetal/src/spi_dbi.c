@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "spi_dbi.h"
 #include "pervasive.h"
 #include "timer.h"

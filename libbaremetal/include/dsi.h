@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef DSI_H
 #define DSI_H
 

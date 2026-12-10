@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 TARGET	= baremetal-sample
 SRCDIR	= src
 INCDIR	= include

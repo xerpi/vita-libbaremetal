@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef MIPI_DCS_H
 #define MIPI_DCS_H
 

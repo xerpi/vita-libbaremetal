@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef DES_H
 #define DES_H
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "des.h"
 
 #define DES_ROUNDS 16

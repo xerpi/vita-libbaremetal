@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef IFTU_H
 #define IFTU_H
 

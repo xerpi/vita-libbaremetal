@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef FONT_H
 #define FONT_H
 

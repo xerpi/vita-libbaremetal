@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef SPI_DBI_H
 #define SPI_DBI_H
 

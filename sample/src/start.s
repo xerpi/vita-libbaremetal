@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 	.cpu cortex-a9
 	.align 4
 	.code 32

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "sysroot.h"
 #include "kbl.h"
 #include "syscon.h"

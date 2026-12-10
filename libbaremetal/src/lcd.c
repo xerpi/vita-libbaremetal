@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "lcd.h"
 #include "mipi_dcs.h"
 #include "pervasive.h"

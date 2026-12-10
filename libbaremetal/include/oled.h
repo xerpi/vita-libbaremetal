@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef OLED_H
 #define OLED_H
 

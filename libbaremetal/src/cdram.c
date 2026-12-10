@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #include "cdram.h"
 #include "utils.h"
 
