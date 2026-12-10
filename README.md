@@ -17,11 +17,6 @@ Simultaneously, I have also been updating and documenting [wiki.henkaku.xyz](htt
   (`arm-none-eabi-gcc`). When that is not in the `PATH`, the
   [vitasdk](https://vitasdk.org/) one is used. Set `CROSS_COMPILE` to pick
   another, for example `make CROSS_COMPILE=/opt/arm/bin/arm-none-eabi-`.
-* Clone with the [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) submodule:
-  ```
-  git clone --recurse-submodules https://github.com/xerpi/vita-libbaremetal.git
-  ```
-  In an existing clone, run `git submodule update --init --depth 1`.
 * Build and install the library, then build the sample:
   ```
   make -C libbaremetal install
