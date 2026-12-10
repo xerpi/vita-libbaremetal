@@ -5,8 +5,8 @@
 #include "libc.h"
 #include "utils.h"
 
-#define DSI_BASE_ADDR 0xE5050000
-#define DSI_BASE(bus) ((void *)(DSI_BASE_ADDR + (bus) * 0x10000))
+#define DSI0_BASE ((void *)0xE5050000)
+#define DSI1_BASE ((void *)0xE5060000)
 
 /* Timing generator */
 #define DSI_REG_CONTROL		    0x000 /* Start mode, 0 stops the output */
@@ -308,6 +308,11 @@ static const struct {
 } dsi_30bpp_3lane_timings[] = {
 	{ 525, 0x130083A, 0x131083A, 0x9A0001, 0x9B0861, 0x440, 4 }, /* 480p */
 	{ 750, 0x28A0F0B, 0x2890F0B, 0x640001, 0x63101D, 0, 0x444 }, /* 720p */
+};
+
+static void *const dsi_bases[] = {
+	[DSI_BUS_0] = DSI0_BASE,
+	[DSI_BUS_1] = DSI1_BASE,
 };
 
 static int dsi_output_for_bus(enum dsi_bus bus)
@@ -733,7 +738,7 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	uint32_t program_length;
 	const struct dsi_phy_timing *phy;
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	void *base = DSI_BASE(bus);
+	void *base = dsi_bases[bus];
 	int lanes = dsi_lanes_for_bus[bus];
 	int output = dsi_output_for_bus(bus);
 	uint32_t i;
@@ -808,7 +813,7 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 
 void dsi_stop_master(enum dsi_bus bus)
 {
-	void *base = DSI_BASE(bus);
+	void *base = dsi_bases[bus];
 	int lanes = dsi_lanes_for_bus[bus];
 
 	POLL_UNTIL((read32(base + DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
@@ -832,7 +837,7 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	void *base = DSI_BASE(bus);
+	void *base = dsi_bases[bus];
 	int lanes = dsi_lanes_for_bus[bus];
 	uint32_t htotal = mode->htotal;
 	uint32_t vtotal = mode->vtotal;
