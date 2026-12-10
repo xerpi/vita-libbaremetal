@@ -2,10 +2,9 @@
 #include "i2c.h"
 #include "utils.h"
 
-#define I2C0_BASE_ADDR 0xE0500000
-#define I2C1_BASE_ADDR 0xE0510000
+#define I2C_BASE_ADDR 0xE0500000
 
-#define I2C_BASE(i) ((void *)((i) == 0 ? I2C0_BASE_ADDR : I2C1_BASE_ADDR))
+#define I2C_BASE(bus) ((void *)(I2C_BASE_ADDR + (bus) * 0x10000))
 
 #define I2C_REG_TX_FIFO	      0x00
 #define I2C_REG_RX_FIFO	      0x04
