@@ -2,7 +2,7 @@
 #include "lcd_data.h"
 #include "mipi_dcs.h"
 #include "pervasive.h"
-#include "spi.h"
+#include "spi_dbi.h"
 #include "i2c.h"
 #include "gpio.h"
 #include "sysroot.h"
