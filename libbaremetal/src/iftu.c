@@ -2,8 +2,8 @@
 #include "iftu.h"
 #include "utils.h"
 
-#define IFTU_BASE_ADDR	    0xE5020000
-#define IFTU_CREG_BASE_ADDR 0xE5022000
+#define IFTU_BASE_ADDR	    ((void *)0xE5020000)
+#define IFTU_CREG_BASE_ADDR ((void *)0xE5022000)
 
 /* Control registers, one block per bus */
 #define IFTU_CREGS(bus) (IFTU_CREG_BASE_ADDR + (bus) * 0x10000)
@@ -115,7 +115,7 @@ static uint32_t iftu_bytes_per_pixel(enum iftu_fb_pixelformat pixelformat)
 
 void iftu_bus_enable(enum iftu_bus bus)
 {
-	uintptr_t cregs = IFTU_CREGS(bus);
+	void *cregs = IFTU_CREGS(bus);
 
 	write32(IFTU_CREG_CONTROL_ENABLE, cregs + IFTU_CREG_CONTROL);
 	write32(IFTU_CREG_PLANE_CONTROL_ALPHA_BLENDING,
@@ -126,7 +126,7 @@ void iftu_bus_enable(enum iftu_bus bus)
 void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
 				  enum iftu_plane_config config)
 {
-	uintptr_t cregs = IFTU_CREGS(bus);
+	void *cregs = IFTU_CREGS(bus);
 
 	write32(config, cregs + IFTU_CREG_PLANE_CONFIG_SELECT(plane));
 	dmb();
@@ -134,7 +134,7 @@ void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
 
 void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl)
 {
-	uintptr_t cregs = IFTU_CREGS(bus);
+	void *cregs = IFTU_CREGS(bus);
 
 	write32(ctrl, cregs + IFTU_CREG_BLENDING_CONTROL);
 	dmb();
@@ -143,7 +143,7 @@ void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl)
 void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 			  uint32_t alpha)
 {
-	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
+	void *regs = IFTU_PLANE_REGS(bus, plane);
 
 	if (alpha == IFTU_PLANE_ALPHA_OPAQUE)
 		write32(0, regs + IFTU_PLANE_ALPHA_VALUE);
@@ -161,7 +161,7 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
 				bool enabled)
 {
-	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
+	void *regs = IFTU_PLANE_REGS(bus, plane);
 
 	write32(enabled ? IFTU_PLANE_CSC_CONTROL_ENABLE : 0,
 		regs + IFTU_PLANE_CSC_CONTROL);
@@ -172,7 +172,7 @@ void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
 void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc)
 {
-	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
+	void *regs = IFTU_PLANE_REGS(bus, plane);
 
 	write32(csc->post_add_0, regs + IFTU_PLANE_CSC0_POST_ADD_0);
 	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC0_POST_ADD_1_2);
@@ -192,7 +192,7 @@ void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane,
 void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc)
 {
-	uintptr_t regs = IFTU_PLANE_REGS(bus, plane);
+	void *regs = IFTU_PLANE_REGS(bus, plane);
 
 	write32(csc->post_add_0, regs + IFTU_PLANE_CSC1_POST_ADD_0);
 	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC1_POST_ADD_1_2);
@@ -221,7 +221,7 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 				  uint32_t dst_x, uint32_t dst_y,
 				  uint32_t dst_w, uint32_t dst_h)
 {
-	uintptr_t regs = IFTU_PLANE_CONFIG_REGS(bus, plane, config);
+	void *regs = IFTU_PLANE_CONFIG_REGS(bus, plane, config);
 
 	/*
 	 * The source size is aligned to 16 pixels by 8 rows, the crop
@@ -264,7 +264,7 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 void iftu_plane_config_set_enabled(enum iftu_bus bus, enum iftu_plane plane,
 				   enum iftu_plane_config config, bool enabled)
 {
-	uintptr_t regs = IFTU_PLANE_CONFIG_REGS(bus, plane, config);
+	void *regs = IFTU_PLANE_CONFIG_REGS(bus, plane, config);
 
 	write32(enabled ? 0 : IFTU_PLANE_CONFIG_CONTROL_DISABLE,
 		regs + IFTU_PLANE_CONFIG_CONTROL);

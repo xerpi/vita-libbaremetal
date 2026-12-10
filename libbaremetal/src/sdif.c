@@ -7,10 +7,10 @@
 #include "timer.h"
 #include "utils.h"
 
-#define SDIF_EMMC_BASE_ADDR	0xE0B00000
-#define SDIF_GC_BASE_ADDR	0xE0C00000
-#define SDIF_WLAN_BT_BASE_ADDR	0xE0C10000
-#define SDIF_MICRO_SD_BASE_ADDR 0xE0C20000
+#define SDIF_EMMC_BASE_ADDR	((void *)0xE0B00000)
+#define SDIF_GC_BASE_ADDR	((void *)0xE0C00000)
+#define SDIF_WLAN_BT_BASE_ADDR	((void *)0xE0C10000)
+#define SDIF_MICRO_SD_BASE_ADDR ((void *)0xE0C20000)
 
 /* Check pattern echoed back by SD_CMD_SEND_IF_COND */
 #define SDIF_IF_COND_CHECK 0xAA
@@ -23,7 +23,7 @@ static struct sdif_host_status {
 	uint32_t voltages;
 } g_sdif_host_status[SDIF_HOST__MAX];
 
-static inline uintptr_t sdif_registers(enum sdif_host host)
+static inline void *sdif_registers(enum sdif_host host)
 {
 	switch (host) {
 	case SDIF_HOST_EMMC:
@@ -35,7 +35,7 @@ static inline uintptr_t sdif_registers(enum sdif_host host)
 	case SDIF_HOST_MICRO_SD:
 		return SDIF_MICRO_SD_BASE_ADDR;
 	default:
-		return 0;
+		return NULL;
 	}
 }
 
