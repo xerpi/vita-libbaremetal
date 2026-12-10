@@ -2,9 +2,8 @@
 #include "i2c.h"
 #include "utils.h"
 
-#define I2C_BASE_ADDR 0xE0500000
-
-#define I2C_BASE(bus) ((void *)(I2C_BASE_ADDR + (bus) * 0x10000))
+#define I2C0_BASE ((void *)0xE0500000)
+#define I2C1_BASE ((void *)0xE0510000)
 
 #define I2C_REG_TX_FIFO	      0x00
 #define I2C_REG_RX_FIFO	      0x04
@@ -24,6 +23,11 @@
 #define I2C_CMD_RESTART	 0x05
 #define I2C_CMD_INIT	 0x07
 #define I2C_CMD_READ	 0x13
+
+static void *const i2c_bases[] = {
+	[I2C_BUS_0] = I2C0_BASE,
+	[I2C_BUS_1] = I2C1_BASE,
+};
 
 /* False if the controller stays busy, a device holding the bus */
 static inline bool i2c_wait_busy(void *base)
@@ -58,7 +62,7 @@ static void i2c_pull(void *base, uint8_t *buffer, size_t size)
 
 void i2c_init_bus(enum i2c_bus bus)
 {
-	void *base = I2C_BASE(bus);
+	void *base = i2c_bases[bus];
 
 	write32(0x100F70F, base + I2C_REG_INT_ENABLE);
 	write32(1, base + I2C_REG_TX_FIFO_RESET);
@@ -77,7 +81,7 @@ void i2c_init_bus(enum i2c_bus bus)
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
 		       size_t size)
 {
-	void *base = I2C_BASE(bus);
+	void *base = i2c_bases[bus];
 	bool ok;
 
 	i2c_start(base, addr);
@@ -90,7 +94,7 @@ int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
 
 int i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer, size_t size)
 {
-	void *base = I2C_BASE(bus);
+	void *base = i2c_bases[bus];
 	bool ok;
 
 	i2c_start(base, addr);
@@ -105,7 +109,7 @@ int i2c_transfer_write_read(enum i2c_bus bus, uint8_t addr,
 			    const void *write_buffer, size_t write_size,
 			    void *read_buffer, size_t read_size)
 {
-	void *base = I2C_BASE(bus);
+	void *base = i2c_bases[bus];
 	bool ok;
 
 	i2c_start(base, addr);
