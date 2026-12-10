@@ -6,7 +6,7 @@
 #include "utils.h"
 
 #define DSI_BASE_ADDR 0xE5050000
-#define DSI_REGS(bus) ((volatile uint32_t *)(DSI_BASE_ADDR + (bus) * 0x10000))
+#define DSI_BASE(bus) ((void *)(DSI_BASE_ADDR + (bus) * 0x10000))
 
 /* Timing generator */
 #define DSI_REG_CONTROL		    0x000 /* Start mode, 0 stops the output */
@@ -310,17 +310,6 @@ static const struct {
 	{ 750, 0x28A0F0B, 0x2890F0B, 0x640001, 0x63101D, 0, 0x444 }, /* 720p */
 };
 
-static inline uint32_t dsi_read(volatile uint32_t *regs, uint32_t reg)
-{
-	return regs[reg / 4];
-}
-
-static inline void dsi_write(volatile uint32_t *regs, uint32_t reg,
-			     uint32_t val)
-{
-	regs[reg / 4] = val;
-}
-
 static int dsi_output_for_bus(enum dsi_bus bus)
 {
 	if (bus == DSI_BUS_0)
@@ -354,12 +343,10 @@ static int dsi_soc_rev1_or_later(void)
 	       0xFF;
 }
 
-static void dsi_set_lane_config_rev1(volatile uint32_t *regs, int lane)
+static void dsi_set_lane_config_rev1(void *base, int lane)
 {
-	uint32_t val = dsi_read(regs, DSI_REG_LANE_CONFIG(lane));
-
-	dsi_write(regs, DSI_REG_LANE_CONFIG(lane),
-		  (val & ~DSI_LANE_CONFIG_MASK) | DSI_LANE_CONFIG_REV1);
+	clrsetbits32(base + DSI_REG_LANE_CONFIG(lane), DSI_LANE_CONFIG_MASK,
+		     DSI_LANE_CONFIG_REV1);
 }
 
 /* Head 0: the panel video program. */
@@ -746,29 +733,29 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	uint32_t program_length;
 	const struct dsi_phy_timing *phy;
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	volatile uint32_t *regs = DSI_REGS(bus);
+	void *base = DSI_BASE(bus);
 	int lanes = dsi_lanes_for_bus[bus];
 	int output = dsi_output_for_bus(bus);
 	uint32_t i;
 
 	pervasive_dsi_control_clear(bus);
 
-	dsi_write(regs, DSI_REG_INTERRUPT_ENABLE, 0);
-	dsi_write(regs, DSI_REG_DSI_START, 1);
+	write32(0, base + DSI_REG_INTERRUPT_ENABLE);
+	write32(1, base + DSI_REG_DSI_START);
 
 	if (dsi_soc_rev1_or_later()) {
-		dsi_set_lane_config_rev1(regs, 0);
-		dsi_set_lane_config_rev1(regs, 1);
-		dsi_set_lane_config_rev1(regs, 2);
+		dsi_set_lane_config_rev1(base, 0);
+		dsi_set_lane_config_rev1(base, 1);
+		dsi_set_lane_config_rev1(base, 2);
 		if (lanes == 3)
-			dsi_set_lane_config_rev1(regs, 3);
+			dsi_set_lane_config_rev1(base, 3);
 	}
 
-	dsi_write(regs, DSI_REG_LANE_POWER(0), DSI_LANE_POWER_ON);
-	dsi_write(regs, DSI_REG_LANE_POWER(1), DSI_LANE_POWER_ON);
-	dsi_write(regs, DSI_REG_LANE_POWER(2), DSI_LANE_POWER_ON);
+	write32(DSI_LANE_POWER_ON, base + DSI_REG_LANE_POWER(0));
+	write32(DSI_LANE_POWER_ON, base + DSI_REG_LANE_POWER(1));
+	write32(DSI_LANE_POWER_ON, base + DSI_REG_LANE_POWER(2));
 	if (lanes == 3)
-		dsi_write(regs, DSI_REG_LANE_POWER(3), DSI_LANE_POWER_ON);
+		write32(DSI_LANE_POWER_ON, base + DSI_REG_LANE_POWER(3));
 
 	if (pixel_size == 24)
 		phy = mode->phy_24bpp;
@@ -776,24 +763,24 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 		phy = mode->phy_30bpp;
 
 	if (phy) {
-		dsi_write(regs, DSI_REG_LINEINITCNT, phy->lineinitcnt);
-		dsi_write(regs, DSI_REG_LPTXTIMECNT, phy->lptxtimecnt);
-		dsi_write(regs, DSI_REG_TCLK_HEADERCNT, phy->tclk_headercnt);
-		dsi_write(regs, DSI_REG_TCLK_TRAILCNT, phy->tclk_trailcnt);
-		dsi_write(regs, DSI_REG_THS_HEADERCNT, phy->ths_headercnt);
-		dsi_write(regs, DSI_REG_TWAKEUP, phy->twakeup);
-		dsi_write(regs, DSI_REG_TCLK_POSTCNT, phy->tclk_postcnt);
-		dsi_write(regs, DSI_REG_THS_TRAILCNT, phy->ths_trailcnt);
-		dsi_write(regs, DSI_REG_HSTXVREGCNT, phy->hstxvregcnt);
-		dsi_write(regs, DSI_REG_CLOCK_LANE_TIMING,
-			  phy->lptxtimecnt | (phy->lptxtimecnt << 16));
+		write32(phy->lineinitcnt, base + DSI_REG_LINEINITCNT);
+		write32(phy->lptxtimecnt, base + DSI_REG_LPTXTIMECNT);
+		write32(phy->tclk_headercnt, base + DSI_REG_TCLK_HEADERCNT);
+		write32(phy->tclk_trailcnt, base + DSI_REG_TCLK_TRAILCNT);
+		write32(phy->ths_headercnt, base + DSI_REG_THS_HEADERCNT);
+		write32(phy->twakeup, base + DSI_REG_TWAKEUP);
+		write32(phy->tclk_postcnt, base + DSI_REG_TCLK_POSTCNT);
+		write32(phy->ths_trailcnt, base + DSI_REG_THS_TRAILCNT);
+		write32(phy->hstxvregcnt, base + DSI_REG_HSTXVREGCNT);
+		write32(phy->lptxtimecnt | (phy->lptxtimecnt << 16),
+			base + DSI_REG_CLOCK_LANE_TIMING);
 	}
 
 	if (bus == DSI_BUS_1) {
-		dsi_write(regs, DSI_REG_LANE_ENABLE, DSI_LANE_ENABLE(3));
-		dsi_write(regs, DSI_REG_CONTINUOUS_CLOCK, 0);
-		dsi_write(regs, DSI_REG_PHY_RESET, 1);
-		dsi_write(regs, DSI_REG_PROGRAM_RESET, 0xFFFFFFFF);
+		write32(DSI_LANE_ENABLE(3), base + DSI_REG_LANE_ENABLE);
+		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
+		write32(1, base + DSI_REG_PHY_RESET);
+		write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
 
 		if (output == 1)
 			program_length =
@@ -805,36 +792,36 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 			program_length = dsi_build_interlaced_program(
 				program, mode, lanes, pixel_size);
 	} else {
-		dsi_write(regs, DSI_REG_LANE_ENABLE, DSI_LANE_ENABLE(2));
-		dsi_write(regs, DSI_REG_CONTINUOUS_CLOCK, 0);
-		dsi_write(regs, DSI_REG_PHY_RESET, 1);
-		dsi_write(regs, DSI_REG_PROGRAM_RESET, 0xFFFFFFFF);
+		write32(DSI_LANE_ENABLE(2), base + DSI_REG_LANE_ENABLE);
+		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
+		write32(1, base + DSI_REG_PHY_RESET);
+		write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
 
 		program_length = dsi_build_panel_program(program, mode, output);
 	}
 
 	for (i = 0; i < program_length; i++)
-		dsi_write(regs, DSI_REG_DSI_CONFW, program[i]);
+		write32(program[i], base + DSI_REG_DSI_CONFW);
 
-	dsi_write(regs, DSI_REG_COMMAND_MODE, 1);
+	write32(1, base + DSI_REG_COMMAND_MODE);
 }
 
 void dsi_stop_master(enum dsi_bus bus)
 {
-	volatile uint32_t *regs = DSI_REGS(bus);
+	void *base = DSI_BASE(bus);
 	int lanes = dsi_lanes_for_bus[bus];
 
-	POLL_UNTIL((dsi_read(regs, DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
+	POLL_UNTIL((read32(base + DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
 		   POLL_TRIES);
 
-	dsi_write(regs, DSI_REG_PROGRAM_RESET, 0xFFFFFFFF);
-	dsi_write(regs, DSI_REG_LANE_POWER(0), DSI_LANE_POWER_OFF);
-	dsi_write(regs, DSI_REG_LANE_POWER(1), DSI_LANE_POWER_OFF);
-	dsi_write(regs, DSI_REG_LANE_POWER(2), DSI_LANE_POWER_OFF);
+	write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
+	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(0));
+	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(1));
+	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(2));
 	if (lanes == 3)
-		dsi_write(regs, DSI_REG_LANE_POWER(3), DSI_LANE_POWER_OFF);
-	dsi_write(regs, DSI_REG_LANE_ENABLE, 0);
-	dsi_write(regs, DSI_REG_PHY_RESET, 1);
+		write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(3));
+	write32(0, base + DSI_REG_LANE_ENABLE);
+	write32(1, base + DSI_REG_PHY_RESET);
 	dsb();
 
 	pervasive_dsi_control_set(bus);
@@ -845,7 +832,7 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	volatile uint32_t *regs = DSI_REGS(bus);
+	void *base = DSI_BASE(bus);
 	int lanes = dsi_lanes_for_bus[bus];
 	uint32_t htotal = mode->htotal;
 	uint32_t vtotal = mode->vtotal;
@@ -874,35 +861,35 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 	htotal_clocks = htotal * clocks_per_pixel >> 1;
 	hhalf_clocks = htotal * clocks_per_pixel >> 2;
 
-	dsi_write(regs, DSI_REG_VIDEO_MODE,
-		  interlaced ? DSI_VIDEO_MODE_INTERLACED
-			     : DSI_VIDEO_MODE_PROGRESSIVE);
-	dsi_write(regs, DSI_REG_H_TOTAL, htotal_clocks);
-	dsi_write(regs, DSI_REG_V_TOTAL,
-		  interlaced ? DSI_LINES(vtotal, field) : vtotal);
-	dsi_write(regs, DSI_REG_H_START, DSI_CLOCKS(1, 1));
-	dsi_write(regs, DSI_REG_H_ACTIVE,
-		  DSI_CLOCKS(hblank * clocks_per_pixel >> 1,
-			     ((width + hblank) * clocks_per_pixel >> 1) + 1));
+	write32(interlaced ? DSI_VIDEO_MODE_INTERLACED
+			   : DSI_VIDEO_MODE_PROGRESSIVE,
+		base + DSI_REG_VIDEO_MODE);
+	write32(htotal_clocks, base + DSI_REG_H_TOTAL);
+	write32(interlaced ? DSI_LINES(vtotal, field) : vtotal,
+		base + DSI_REG_V_TOTAL);
+	write32(DSI_CLOCKS(1, 1), base + DSI_REG_H_START);
+	write32(DSI_CLOCKS(hblank * clocks_per_pixel >> 1,
+			   ((width + hblank) * clocks_per_pixel >> 1) + 1),
+		base + DSI_REG_H_ACTIVE);
 	if (interlaced) {
-		dsi_write(regs, DSI_REG_V_ACTIVE,
-			  DSI_LINES(vblank - 1, field - vfp));
-		dsi_write(regs, DSI_REG_V_ACTIVE_EVEN,
-			  DSI_LINES(vblank + ((vtotal - 1) >> 1),
-				    vtotal + 1 - vfp));
+		write32(DSI_LINES(vblank - 1, field - vfp),
+			base + DSI_REG_V_ACTIVE);
+		write32(DSI_LINES(vblank + ((vtotal - 1) >> 1),
+				  vtotal + 1 - vfp),
+			base + DSI_REG_V_ACTIVE_EVEN);
 	} else {
-		dsi_write(regs, DSI_REG_V_ACTIVE,
-			  DSI_LINES(vblank, vtotal + 1 - vfp));
+		write32(DSI_LINES(vblank, vtotal + 1 - vfp),
+			base + DSI_REG_V_ACTIVE);
 	}
-	dsi_write(regs, DSI_REG_H_SYNC,
-		  DSI_CLOCKS(mode->hsw * clocks_per_pixel >> 1, 1));
-	dsi_write(regs, DSI_REG_V_START, DSI_LINE_CLOCKS(1, 1));
-	dsi_write(regs, DSI_REG_V_SYNC, DSI_LINE_CLOCKS(vsw, htotal_clocks));
+	write32(DSI_CLOCKS(mode->hsw * clocks_per_pixel >> 1, 1),
+		base + DSI_REG_H_SYNC);
+	write32(DSI_LINE_CLOCKS(1, 1), base + DSI_REG_V_START);
+	write32(DSI_LINE_CLOCKS(vsw, htotal_clocks), base + DSI_REG_V_SYNC);
 	if (interlaced) {
-		dsi_write(regs, DSI_REG_V_SYNC_EVEN,
-			  DSI_LINE_CLOCKS(field, hhalf_clocks + 1));
-		dsi_write(regs, DSI_REG_V_SYNC_EVEN_END,
-			  DSI_LINE_CLOCKS(vsw + field, hhalf_clocks));
+		write32(DSI_LINE_CLOCKS(field, hhalf_clocks + 1),
+			base + DSI_REG_V_SYNC_EVEN);
+		write32(DSI_LINE_CLOCKS(vsw + field, hhalf_clocks),
+			base + DSI_REG_V_SYNC_EVEN_END);
 	}
 
 	if (lanes == 3 && pixel_size == 30) {
@@ -910,60 +897,60 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 			if (dsi_30bpp_3lane_timings[i].vtotal != vtotal)
 				continue;
 
-			dsi_write(regs, DSI_REG_H_ACTIVE,
-				  dsi_30bpp_3lane_timings[i].h_active);
-			dsi_write(regs, DSI_REG_H_ACTIVE_ADJUST,
-				  dsi_30bpp_3lane_timings[i].h_active_adjust);
-			dsi_write(regs, DSI_REG_H_SYNC,
-				  dsi_30bpp_3lane_timings[i].h_sync);
-			dsi_write(regs, DSI_REG_H_SYNC_ADJUST,
-				  dsi_30bpp_3lane_timings[i].h_sync_adjust);
-			dsi_write(regs, DSI_REG_PHASE_ADJUST_0,
-				  dsi_30bpp_3lane_timings[i].phase_adjust_0);
-			dsi_write(regs, DSI_REG_PHASE_ADJUST_1,
-				  dsi_30bpp_3lane_timings[i].phase_adjust_1);
-			dsi_write(regs, DSI_REG_VIDEO_MODE,
-				  dsi_read(regs, DSI_REG_VIDEO_MODE) |
-					  DSI_VIDEO_MODE_PHASE_ADJUST);
+			write32(dsi_30bpp_3lane_timings[i].h_active,
+				base + DSI_REG_H_ACTIVE);
+			write32(dsi_30bpp_3lane_timings[i].h_active_adjust,
+				base + DSI_REG_H_ACTIVE_ADJUST);
+			write32(dsi_30bpp_3lane_timings[i].h_sync,
+				base + DSI_REG_H_SYNC);
+			write32(dsi_30bpp_3lane_timings[i].h_sync_adjust,
+				base + DSI_REG_H_SYNC_ADJUST);
+			write32(dsi_30bpp_3lane_timings[i].phase_adjust_0,
+				base + DSI_REG_PHASE_ADJUST_0);
+			write32(dsi_30bpp_3lane_timings[i].phase_adjust_1,
+				base + DSI_REG_PHASE_ADJUST_1);
+			write32(read32(base + DSI_REG_VIDEO_MODE) |
+					DSI_VIDEO_MODE_PHASE_ADJUST,
+				base + DSI_REG_VIDEO_MODE);
 			break;
 		}
 	}
 
-	dsi_write(regs, DSI_REG_TIMING_ENABLE, 1);
-	dsi_write(regs, DSI_REG_LINE_INTERRUPT,
-		  DSI_LINES(field + vblank - 8, vblank - 8));
+	write32(1, base + DSI_REG_TIMING_ENABLE);
+	write32(DSI_LINES(field + vblank - 8, vblank - 8),
+		base + DSI_REG_LINE_INTERRUPT);
 
 	if (interlaced) {
-		dsi_write(regs, DSI_REG_FIELD_START, DSI_LINE_CLOCKS(field, 1));
-		dsi_write(regs, DSI_REG_ACTIVE_START,
-			  DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1));
-		dsi_write(regs, DSI_REG_FIELD_CONTROL,
-			  DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) |
-				  DSI_FIELD_CONTROL_BIT30);
-		dsi_write(regs, DSI_REG_FIELD_START_EVEN,
-			  DSI_LINE_CLOCKS(vtotal, 1));
-		dsi_write(regs, DSI_REG_ACTIVE_START_EVEN,
-			  DSI_LINE_CLOCKS(vblank - 1, 1));
-		dsi_write(regs, DSI_REG_FIELD_CONTROL_EVEN,
-			  DSI_LINE_CLOCKS(((vtotal + 1) * 3) >> 2, 1) |
-				  DSI_FIELD_CONTROL_BIT30);
+		write32(DSI_LINE_CLOCKS(field, 1), base + DSI_REG_FIELD_START);
+		write32(DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1),
+			base + DSI_REG_ACTIVE_START);
+		write32(DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) |
+				DSI_FIELD_CONTROL_BIT30,
+			base + DSI_REG_FIELD_CONTROL);
+		write32(DSI_LINE_CLOCKS(vtotal, 1),
+			base + DSI_REG_FIELD_START_EVEN);
+		write32(DSI_LINE_CLOCKS(vblank - 1, 1),
+			base + DSI_REG_ACTIVE_START_EVEN);
+		write32(DSI_LINE_CLOCKS(((vtotal + 1) * 3) >> 2, 1) |
+				DSI_FIELD_CONTROL_BIT30,
+			base + DSI_REG_FIELD_CONTROL_EVEN);
 	} else {
-		dsi_write(regs, DSI_REG_FIELD_START, DSI_LINE_CLOCKS(1, 1));
-		dsi_write(regs, DSI_REG_ACTIVE_START,
-			  DSI_LINE_CLOCKS(vblank, 1));
-		dsi_write(regs, DSI_REG_FIELD_CONTROL,
-			  DSI_LINE_CLOCKS(vblank + (vtotal >> 1), 1) |
-				  DSI_FIELD_CONTROL_BIT30);
-		dsi_write(regs, DSI_REG_FIELD_CONTROL_EVEN, 0);
+		write32(DSI_LINE_CLOCKS(1, 1), base + DSI_REG_FIELD_START);
+		write32(DSI_LINE_CLOCKS(vblank, 1),
+			base + DSI_REG_ACTIVE_START);
+		write32(DSI_LINE_CLOCKS(vblank + (vtotal >> 1), 1) |
+				DSI_FIELD_CONTROL_BIT30,
+			base + DSI_REG_FIELD_CONTROL);
+		write32(0, base + DSI_REG_FIELD_CONTROL_EVEN);
 	}
 
-	dsi_write(regs, DSI_REG_INTERRUPT_STATUS,
-		  dsi_read(regs, DSI_REG_INTERRUPT_STATUS));
-	dsi_write(regs, DSI_REG_INTERRUPT_ENABLE, DSI_INTERRUPT_FRAME);
-	dsi_write(regs, DSI_REG_CONTINUOUS_CLOCK, bus ? 1 : 0);
-	dsi_write(regs, DSI_REG_VIDEO_PROGRAM_START, 0xFFFFFFFF);
-	dsi_write(regs, DSI_REG_CONTROL,
-		  dsi_start_mode_control(bus, start_mode));
+	write32(read32(base + DSI_REG_INTERRUPT_STATUS),
+		base + DSI_REG_INTERRUPT_STATUS);
+	write32(DSI_INTERRUPT_FRAME, base + DSI_REG_INTERRUPT_ENABLE);
+	write32(bus ? 1 : 0, base + DSI_REG_CONTINUOUS_CLOCK);
+	write32(0xFFFFFFFF, base + DSI_REG_VIDEO_PROGRAM_START);
+	write32(dsi_start_mode_control(bus, start_mode),
+		base + DSI_REG_CONTROL);
 
 	dmb();
 }
