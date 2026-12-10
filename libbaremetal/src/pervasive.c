@@ -4,9 +4,9 @@
 #include "timer.h"
 #include "utils.h"
 
-#define PERVASIVE_RESET_BASE_ADDR   0xE3101000
-#define PERVASIVE_GATE_BASE_ADDR    0xE3102000
-#define PERVASIVE_BASECLK_BASE_ADDR 0xE3103000
+#define PERVASIVE_RESET_BASE_ADDR   ((void *)0xE3101000)
+#define PERVASIVE_GATE_BASE_ADDR    ((void *)0xE3102000)
+#define PERVASIVE_BASECLK_BASE_ADDR ((void *)0xE3103000)
 #define PERVASIVE_MISC_BASE_ADDR    ((void *)0xE3100000)
 #define PERVASIVE2_BASE_ADDR	    ((void *)0xE3110000)
 
@@ -40,13 +40,8 @@
 #define PERVASIVE2_REG_MSIF_CARD_INSERT 0xF40
 #define PERVASIVE2_REG_MSIF_INTERRUPT 0xF44 /* Bit 0 removed, bit 1 inserted */
 
-#define PERVASIVE_BASECLK_MSIF \
-	((void *)(PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_MSIF))
-#define PERVASIVE_BASECLK_DSI_REGS(bus) \
-	((void *)(PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_DSI(bus)))
-#define PERVASIVE_BASECLK_CEC_CLOCK_OUT         \
-	((void *)(PERVASIVE_BASECLK_BASE_ADDR + \
-		  PERVASIVE_BASECLK_REG_CEC_CLOCK_OUT))
+#define PERVASIVE_PIXEL_CLOCK_BASE(bus) \
+	(PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_DSI(bus))
 
 /* Bit 4 of the PLL configuration: the PLL is used, with these coefficients */
 #define PERVASIVE_PIXEL_CLOCK_PLL_USED 0x10
@@ -150,18 +145,7 @@ static const struct pervasive_pixel_clock_entry pervasive_pixel_clocks[] = {
 };
 /* clang-format on */
 
-static inline uint32_t pervasive_reg_read(volatile uint32_t *regs, uint32_t reg)
-{
-	return regs[reg / 4];
-}
-
-static inline void pervasive_reg_write(volatile uint32_t *regs, uint32_t reg,
-				       uint32_t val)
-{
-	regs[reg / 4] = val;
-}
-
-static inline void pervasive_mask_or(uint32_t addr, uint32_t val)
+static inline void pervasive_mask_or(volatile void *addr, uint32_t val)
 {
 	volatile unsigned long tmp;
 
@@ -175,7 +159,7 @@ static inline void pervasive_mask_or(uint32_t addr, uint32_t val)
 			 : "r"(addr), "r"(val));
 }
 
-static inline void pervasive_mask_and_not(uint32_t addr, uint32_t val)
+static inline void pervasive_mask_and_not(volatile void *addr, uint32_t val)
 {
 	volatile unsigned long tmp;
 
@@ -325,94 +309,80 @@ void pervasive_reset_enter_sdif(int bus)
 
 void pervasive_dsi_set_pixelclock(int bus, int pixelclock)
 {
-	volatile uint32_t *regs = PERVASIVE_BASECLK_DSI_REGS(bus);
+	void *base = PERVASIVE_PIXEL_CLOCK_BASE(bus);
 	const struct pervasive_pixel_clock *clock =
 		pervasive_find_pixel_clock(pixelclock);
 
 	/* Hold the output and the dividers in reset */
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET, 1);
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET, 1);
-	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
+	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);
+	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
 	dsb();
 
 	/* Set up the PLL, and let it run if this clock uses it */
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_CONFIG,
-			    clock->pll_config);
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET, 1);
-	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
+	write32(clock->pll_config, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_CONFIG);
+	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
 	dsb();
 
 	if (clock->pll_config & PERVASIVE_PIXEL_CLOCK_PLL_USED) {
-		pervasive_reg_write(
-			regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(0),
-			clock->pll_coefficient[0]);
-		pervasive_reg_write(
-			regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(1),
-			clock->pll_coefficient[1]);
-		pervasive_reg_write(
-			regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(2),
-			clock->pll_coefficient[2]);
-		pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET,
-				    0);
-		pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
+		write32(clock->pll_coefficient[0],
+			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(0));
+		write32(clock->pll_coefficient[1],
+			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(1));
+		write32(clock->pll_coefficient[2],
+			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(2));
+		write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
+		read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
 		dsb();
 
 		udelay(1000);
 	}
 
 	/* Set the dividers and the source, then release them and the output */
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(0),
-			    clock->divider[0]);
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(1),
-			    clock->divider[1]);
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(2),
-			    clock->divider[2]);
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_SOURCE,
-			    clock->source);
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET, 0);
-	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
+	write32(clock->divider[0], base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(0));
+	write32(clock->divider[1], base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(1));
+	write32(clock->divider[2], base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(2));
+	write32(clock->source, base + PERVASIVE_PIXEL_CLOCK_REG_SOURCE);
+	write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
 	dsb();
 
 	udelay(1000);
 
-	pervasive_reg_write(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET, 0);
-	pervasive_reg_read(regs, PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);
+	write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);
 	dsb();
 }
 
 void pervasive_dsi_control_clear(int bus)
 {
-	volatile uint32_t *pervasive_misc_regs =
-		(void *)PERVASIVE_MISC_BASE_ADDR;
-
 	if (bus)
-		pervasive_reg_write(pervasive_misc_regs,
-				    PERVASIVE_MISC_REG_DSI1_CONTROL, 0);
+		write32(0, PERVASIVE_MISC_BASE_ADDR +
+				   PERVASIVE_MISC_REG_DSI1_CONTROL);
 	else
-		pervasive_reg_write(pervasive_misc_regs,
-				    PERVASIVE_MISC_REG_DSI0_CONTROL, 0);
+		write32(0, PERVASIVE_MISC_BASE_ADDR +
+				   PERVASIVE_MISC_REG_DSI0_CONTROL);
 
 	dmb();
 }
 
 void pervasive_dsi_control_set(int bus)
 {
-	volatile uint32_t *pervasive_misc_regs =
-		(void *)PERVASIVE_MISC_BASE_ADDR;
-
 	if (bus)
-		pervasive_reg_write(pervasive_misc_regs,
-				    PERVASIVE_MISC_REG_DSI1_CONTROL, 1);
+		write32(1, PERVASIVE_MISC_BASE_ADDR +
+				   PERVASIVE_MISC_REG_DSI1_CONTROL);
 	else
-		pervasive_reg_write(pervasive_misc_regs,
-				    PERVASIVE_MISC_REG_DSI0_CONTROL, 1);
+		write32(1, PERVASIVE_MISC_BASE_ADDR +
+				   PERVASIVE_MISC_REG_DSI0_CONTROL);
 
 	dmb();
 }
 
 void pervasive_cec_clock_out_set_enabled(bool enable)
 {
-	*(volatile uint32_t *)PERVASIVE_BASECLK_CEC_CLOCK_OUT = enable;
+	write32(enable, PERVASIVE_BASECLK_BASE_ADDR +
+				PERVASIVE_BASECLK_REG_CEC_CLOCK_OUT);
 	dmb();
 }
 
@@ -425,13 +395,10 @@ int pervasive_msif_get_card_insert_state(void)
 uint32_t pervasive_msif_clear_interrupt(void)
 {
 	uint32_t val;
-	volatile uint32_t *pervasive2_regs = (void *)PERVASIVE2_BASE_ADDR;
 
-	val = pervasive_reg_read(pervasive2_regs,
-				 PERVASIVE2_REG_MSIF_INTERRUPT);
-	pervasive_reg_write(pervasive2_regs, PERVASIVE2_REG_MSIF_INTERRUPT,
-			    val);
-	pervasive_reg_read(pervasive2_regs, PERVASIVE2_REG_MSIF_INTERRUPT);
+	val = read32(PERVASIVE2_BASE_ADDR + PERVASIVE2_REG_MSIF_INTERRUPT);
+	write32(val, PERVASIVE2_BASE_ADDR + PERVASIVE2_REG_MSIF_INTERRUPT);
+	read32(PERVASIVE2_BASE_ADDR + PERVASIVE2_REG_MSIF_INTERRUPT);
 	dsb();
 
 	return val;
@@ -440,7 +407,6 @@ uint32_t pervasive_msif_clear_interrupt(void)
 void pervasive_msif_set_clock(uint32_t clock)
 {
 	uint32_t val;
-	volatile uint32_t *baseclk_msif_regs = PERVASIVE_BASECLK_MSIF;
 
 	if ((clock & ~(1 << 2)) > 2)
 		return;
@@ -450,7 +416,8 @@ void pervasive_msif_set_clock(uint32_t clock)
 	else
 		val = 0;
 
-	*baseclk_msif_regs = (clock & 0b11) | val;
+	write32((clock & 0b11) | val,
+		PERVASIVE_BASECLK_BASE_ADDR + PERVASIVE_BASECLK_REG_MSIF);
 	dmb();
 }
 
@@ -466,12 +433,9 @@ void pervasive_sdif_set_config(int bus, uint32_t value)
 void pervasive_sdif_set_1v8(int bus, uint32_t value)
 {
 	if ((bus < 4) && (value < 2)) {
-		uint32_t tmp = read32(PERVASIVE_MISC_BASE_ADDR +
-				      PERVASIVE_MISC_REG_SDIF_VOLTAGE);
-		tmp &= ~(1 << (bus & 0xff));
-		tmp |= value << (bus & 0xff);
-		write32(tmp, PERVASIVE_MISC_BASE_ADDR +
-				     PERVASIVE_MISC_REG_SDIF_VOLTAGE);
+		clrsetbits32(PERVASIVE_MISC_BASE_ADDR +
+				     PERVASIVE_MISC_REG_SDIF_VOLTAGE,
+			     1 << (bus & 0xff), value << (bus & 0xff));
 		dmb();
 	}
 }
@@ -479,12 +443,9 @@ void pervasive_sdif_set_1v8(int bus, uint32_t value)
 void pervasive_sdif_set_mode(int bus, uint32_t value)
 {
 	if ((bus < 4) && (value < 7)) {
-		uint32_t tmp = read32(PERVASIVE_MISC_BASE_ADDR +
-				      PERVASIVE_MISC_REG_SDIF_MODE);
-		tmp &= ~(7 << ((bus << 3) & 0xff));
-		tmp |= value << ((bus << 3) & 0xff);
-		write32(tmp, PERVASIVE_MISC_BASE_ADDR +
-				     PERVASIVE_MISC_REG_SDIF_MODE);
+		clrsetbits32(
+			PERVASIVE_MISC_BASE_ADDR + PERVASIVE_MISC_REG_SDIF_MODE,
+			7 << ((bus << 3) & 0xff), value << ((bus << 3) & 0xff));
 		dmb();
 	}
 }
