@@ -18,6 +18,14 @@
 
 static const struct kbl_param *kbl;
 
+static bool sysroot_hardware_info_is_dolce(void)
+{
+	const uint32_t model =
+		kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
+
+	return model == 0x700000 || model == 0x720000 || model == 0x510000;
+}
+
 void sysroot_init(const struct kbl_param *kbl_param)
 {
 	kbl = kbl_param;
@@ -26,14 +34,6 @@ void sysroot_init(const struct kbl_param *kbl_param)
 uint32_t sysroot_get_hardware_info(void)
 {
 	return kbl->hardware_info;
-}
-
-static bool sysroot_hardware_info_is_dolce(void)
-{
-	const uint32_t model =
-		kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
-
-	return model == 0x700000 || model == 0x720000 || model == 0x510000;
 }
 
 bool sysroot_model_is_vita(void)
