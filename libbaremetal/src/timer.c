@@ -3,7 +3,7 @@
 #include "utils.h"
 
 /* The last long timer of the SoC, which the boot loader leaves running */
-#define TIMER_BASE_ADDR ((void *)0xE20B6000)
+#define TIMER_BASE ((void *)0xE20B6000)
 
 #define TIMER_REG_COUNT_LO   0x00
 #define TIMER_REG_COUNT_HI   0x04
@@ -18,24 +18,23 @@
 
 static void timer_start(void)
 {
-	write32(TIMER_CONTROL_1MHZ, TIMER_BASE_ADDR + TIMER_REG_CONTROL);
-	write32(0, TIMER_BASE_ADDR + TIMER_REG_COUNT_LO);
-	write32(0, TIMER_BASE_ADDR + TIMER_REG_COUNT_HI);
+	write32(TIMER_CONTROL_1MHZ, TIMER_BASE + TIMER_REG_CONTROL);
+	write32(0, TIMER_BASE + TIMER_REG_COUNT_LO);
+	write32(0, TIMER_BASE + TIMER_REG_COUNT_HI);
 	/* No compare match, so no interrupt */
-	write32(0xFFFFFFFF, TIMER_BASE_ADDR + TIMER_REG_COMPARE_LO);
-	write32(0xFFFFFFFF, TIMER_BASE_ADDR + TIMER_REG_COMPARE_HI);
+	write32(0xFFFFFFFF, TIMER_BASE + TIMER_REG_COMPARE_LO);
+	write32(0xFFFFFFFF, TIMER_BASE + TIMER_REG_COMPARE_HI);
 	write32(TIMER_CONTROL_1MHZ | TIMER_CONTROL_START,
-		TIMER_BASE_ADDR + TIMER_REG_CONTROL);
+		TIMER_BASE + TIMER_REG_CONTROL);
 	dsb();
 }
 
 uint32_t timer_get_us(void)
 {
-	if (!(read32(TIMER_BASE_ADDR + TIMER_REG_CONTROL) &
-	      TIMER_CONTROL_RUNNING))
+	if (!(read32(TIMER_BASE + TIMER_REG_CONTROL) & TIMER_CONTROL_RUNNING))
 		timer_start();
 
-	return read32(TIMER_BASE_ADDR + TIMER_REG_COUNT_LO);
+	return read32(TIMER_BASE + TIMER_REG_COUNT_LO);
 }
 
 void udelay(uint32_t us)
