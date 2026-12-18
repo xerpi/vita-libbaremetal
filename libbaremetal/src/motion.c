@@ -91,6 +91,7 @@
 #define MOTION_MCU_RECORD_HEADER_SIZE 2
 
 /* Record types */
+#define MOTION_MCU_RECORD_SAMPLES	  0x02
 #define MOTION_MCU_RECORD_CONTROL	  0x06
 #define MOTION_MCU_RECORD_DEVICE_INFO	  0x07 /* reply */
 #define MOTION_MCU_RECORD_GET_DEVICE_INFO 0x0C
@@ -101,6 +102,33 @@
 #define MOTION_MCU_DEVICE_INFO_MIN_SIZE 24
 #define MOTION_MCU_DEVICE_INFO_FIRMWARE 2
 #define MOTION_MCU_DEVICE_INFO_HARDWARE 4
+
+/*
+ * Samples record: format, timestamp step, sequence (16 bits), entry flags
+ * (32 bits, 4 per entry) and the entries. Each entry holds the parts its
+ * flags name, in flag order, as little endian offset binary 16 bit words.
+ */
+#define MOTION_MCU_SAMPLES_FORMAT      2
+#define MOTION_MCU_SAMPLES_FLAGS       6
+#define MOTION_MCU_SAMPLES_DATA	       10
+#define MOTION_MCU_SAMPLES_MAX_ENTRIES 8
+/* This format sends a second gyroscope reading after the first */
+#define MOTION_MCU_FORMAT_TWO_GYROS    0
+
+#define MOTION_MCU_ENTRY_STATUS BIT(0)
+#define MOTION_MCU_ENTRY_GYRO	BIT(1)
+#define MOTION_MCU_ENTRY_ACCEL	BIT(2)
+#define MOTION_MCU_ENTRY_MAGN	BIT(3)
+
+#define MOTION_MCU_STATUS_SIZE 4
+#define MOTION_MCU_VECTOR_SIZE 6
+
+/*
+ * From this firmware version on the microcontroller sends samples on its
+ * own, and needs a reset to run again once stopped. Older versions want a
+ * samples record and an empty frame.
+ */
+#define MOTION_MCU_FIRMWARE_STREAMS 0x2000
 
 /* Control record value that turns the sensors on */
 #define MOTION_MCU_CONTROL_SENSORS 1
@@ -495,6 +523,140 @@ int motion_init(void)
 	return motion_mcu_init();
 }
 
+static bool motion_mcu_streams(void)
+{
+	return g_mcu_firmware_version >= MOTION_MCU_FIRMWARE_STREAMS;
+}
+
+static int motion_mcu_wake(void)
+{
+	uint8_t reply[MOTION_MCU_FRAME_SIZE];
+
+	if (!g_mcu_stopped)
+		return 0;
+
+	if (motion_mcu_streams())
+		motion_mcu_reset();
+	else if (motion_mcu_transfer(nullptr, 0, reply) < 0)
+		return -1;
+
+	g_mcu_stopped = false;
+	return 0;
+}
+
+static int motion_mcu_start(void)
+{
+	if (motion_mcu_wake() < 0)
+		return -1;
+
+	return motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
+				      MOTION_MCU_MODE_RUN);
+}
+
+static int motion_mcu_stop(void)
+{
+	if (g_mcu_stopped)
+		return 0;
+
+	g_mcu_stopped = true;
+	return motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
+				      MOTION_MCU_MODE_STOP);
+}
+
+static void motion_mcu_vector(const uint8_t *data, int16_t *vector)
+{
+	int i;
+
+	for (i = 0; i < 3; i++)
+		vector[i] = (int16_t)(le_uint16_t_load(&data[2 * i]) ^ 0x8000);
+}
+
+static int motion_mcu_decode(const uint8_t *record,
+			     struct motion_sample *samples, int max)
+{
+	const uint8_t *data = &record[MOTION_MCU_SAMPLES_DATA];
+	bool two_gyros = record[MOTION_MCU_SAMPLES_FORMAT] ==
+			 MOTION_MCU_FORMAT_TWO_GYROS;
+	uint32_t flags;
+	int left, entry, count = 0;
+
+	if (record[1] < MOTION_MCU_SAMPLES_DATA)
+		return -1;
+
+	left = record[1] - MOTION_MCU_SAMPLES_DATA;
+	flags = le_uint32_t_load(&record[MOTION_MCU_SAMPLES_FLAGS]);
+
+	for (entry = 0; entry < MOTION_MCU_SAMPLES_MAX_ENTRIES && count < max;
+	     entry++) {
+		uint8_t parts = (flags >> (4 * entry)) & 0xF;
+		struct motion_sample *sample = &samples[count];
+		int size = 0;
+
+		if (parts & MOTION_MCU_ENTRY_STATUS)
+			size += MOTION_MCU_STATUS_SIZE;
+		if (parts & MOTION_MCU_ENTRY_GYRO)
+			size += (two_gyros ? 2 : 1) * MOTION_MCU_VECTOR_SIZE;
+		if (parts & MOTION_MCU_ENTRY_ACCEL)
+			size += MOTION_MCU_VECTOR_SIZE;
+		if (parts & MOTION_MCU_ENTRY_MAGN)
+			size += MOTION_MCU_VECTOR_SIZE;
+		if (!size || size > left)
+			break;
+		left -= size;
+
+		sample->flags = 0;
+		if (parts & MOTION_MCU_ENTRY_STATUS)
+			data += MOTION_MCU_STATUS_SIZE;
+		if (parts & MOTION_MCU_ENTRY_GYRO) {
+			motion_mcu_vector(data, sample->gyro);
+			sample->flags |= MOTION_SAMPLE_GYRO;
+			data += (two_gyros ? 2 : 1) * MOTION_MCU_VECTOR_SIZE;
+		}
+		if (parts & MOTION_MCU_ENTRY_ACCEL) {
+			motion_mcu_vector(data, sample->accel);
+			sample->flags |= MOTION_SAMPLE_ACCEL;
+			data += MOTION_MCU_VECTOR_SIZE;
+		}
+		if (parts & MOTION_MCU_ENTRY_MAGN)
+			data += MOTION_MCU_VECTOR_SIZE;
+
+		if (sample->flags)
+			count++;
+	}
+
+	return count;
+}
+
+static int motion_mcu_read(struct motion_sample *samples, int max)
+{
+	uint8_t request[] = { MOTION_MCU_RECORD_SAMPLES,
+			      MOTION_MCU_RECORD_HEADER_SIZE,
+			      MOTION_MCU_RECORD_MODE,
+			      MOTION_MCU_RECORD_HEADER_SIZE + 1,
+			      MOTION_MCU_MODE_RUN };
+	uint8_t reply[MOTION_MCU_FRAME_SIZE];
+	const uint8_t *record;
+	size_t skip;
+	int length;
+
+	if (motion_mcu_wake() < 0)
+		return -1;
+
+	/* Newer firmware only needs the mode record */
+	skip = motion_mcu_streams() ? MOTION_MCU_RECORD_HEADER_SIZE : 0;
+
+	length = motion_mcu_transfer(&request[skip], sizeof(request) - skip,
+				     reply);
+	if (length <= 0)
+		return length;
+
+	record = motion_mcu_find(reply, length, MOTION_MCU_RECORD_SAMPLES);
+	if (!record)
+		return 0;
+
+	return motion_mcu_decode(record, samples, max);
+}
+
 void motion_get_info(struct motion_info *info)
 {
 	info->direct = g_direct;
@@ -517,7 +679,7 @@ int motion_start(void)
 	if (g_direct)
 		return icm20608_start();
 
-	return -1;
+	return motion_mcu_start();
 }
 
 int motion_stop(void)
@@ -525,7 +687,7 @@ int motion_stop(void)
 	if (g_direct)
 		return icm20608_stop();
 
-	return -1;
+	return motion_mcu_stop();
 }
 
 int motion_read(struct motion_sample *samples, int max)
@@ -533,5 +695,5 @@ int motion_read(struct motion_sample *samples, int max)
 	if (g_direct)
 		return icm20608_read_fifo(samples, max);
 
-	return -1;
+	return motion_mcu_read(samples, max);
 }
