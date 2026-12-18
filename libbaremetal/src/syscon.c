@@ -17,9 +17,14 @@
 #define SYSCON_PARAMS_MAX_SIZE (SYSCON_TX_MAX_SIZE - SYSCON_TX_HEADER_SIZE - 1)
 #define SYSCON_REPLY_MAX_SIZE  (SYSCON_RX_MAX_SIZE - SYSCON_RX_HEADER_SIZE)
 
-/* Results that mean syscon could not take the command yet */
-#define SYSCON_RESULT_BUSY  0x80
-#define SYSCON_RESULT_RETRY 0x81
+/* Commands with this bit in the low byte run in the background */
+#define SYSCON_CMD_BACKGROUND BIT(7)
+
+/* Any command: syscon could not take the packet, send it again */
+#define SYSCON_RESULT_RESEND BIT(6)
+/* Background commands: still running, send the packet again for the result */
+#define SYSCON_RESULT_BUSY   0x80
+#define SYSCON_RESULT_RETRY  0x81
 
 /* How many busy or retry replies to accept before giving up */
 #define SYSCON_MAX_TRIES 100000
@@ -74,6 +79,15 @@ static int syscon_check_reply(const uint8_t *rx, int received)
 	return length - 2;
 }
 
+static bool syscon_must_resend(uint16_t cmd, uint8_t result)
+{
+	if (result & SYSCON_RESULT_RESEND)
+		return true;
+
+	return (cmd & SYSCON_CMD_BACKGROUND) &&
+	       (result == SYSCON_RESULT_BUSY || result == SYSCON_RESULT_RETRY);
+}
+
 int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	       void *reply, size_t reply_size)
 {
@@ -113,9 +127,7 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 		if (data_size < 0)
 			return -1;
 		result = rx[SYSCON_RX_RESULT];
-	} while ((result == SYSCON_RESULT_BUSY ||
-		  result == SYSCON_RESULT_RETRY) &&
-		 --tries);
+	} while (syscon_must_resend(cmd, result) && --tries);
 
 	if (!tries)
 		return -1;
