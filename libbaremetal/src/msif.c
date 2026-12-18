@@ -503,6 +503,33 @@ static int ms_set_short_data_size(uint32_t size)
 	return 0;
 }
 
+/* EX_SET_CMD of a one sector command, then wait until the card wants data */
+static void ms_ex_set_cmd(uint8_t cmd, uint32_t address)
+{
+	const uint32_t count = 1;
+	uint8_t data[7];
+
+	data[0] = cmd;
+	data[1] = (count >> 8) & 0xFF;
+	data[2] = count & 0xFF;
+	data[3] = (address >> 24) & 0xFF;
+	data[4] = (address >> 16) & 0xFF;
+	data[5] = (address >> 8) & 0xFF;
+	data[6] = address & 0xFF;
+
+	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
+	ms_reg_int_wait_breq();
+}
+
+/* A one sector read command through the FIFO */
+static void ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
+{
+	ms_ex_set_cmd(cmd, address);
+
+	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	ms_reg_int_wait_ced();
+}
+
 /* Reset the sequencer and restore the config register afterwards */
 static void msif_seq_reset(void)
 {
@@ -1038,22 +1065,7 @@ void msif_get_info(struct msif_info *info)
 
 void msif_read_sector(uint32_t sector, void *buff)
 {
-	const uint32_t count = 1;
-	uint8_t data[7];
-
-	data[0] = MSPRO_CMD_READ_DATA;
-	data[1] = (count >> 8) & 0xFF;
-	data[2] = count & 0xFF;
-	data[3] = (sector >> 24) & 0xFF;
-	data[4] = (sector >> 16) & 0xFF;
-	data[5] = (sector >> 8) & 0xFF;
-	data[6] = sector & 0xFF;
-
-	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
-	ms_reg_int_wait_breq();
-
-	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, count * MS_SECTOR_SIZE, true);
-	ms_reg_int_wait_ced();
+	ms_read_long_data(MSPRO_CMD_READ_DATA, sector, buff);
 }
 
 int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
@@ -1074,22 +1086,7 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 
 void msif_read_atrb(uint32_t address, void *buff)
 {
-	const uint32_t count = 1;
-	uint8_t data[7];
-
-	data[0] = MSPRO_CMD_READ_ATRB;
-	data[1] = (count >> 8) & 0xFF;
-	data[2] = count & 0xFF;
-	data[3] = (address >> 24) & 0xFF;
-	data[4] = (address >> 16) & 0xFF;
-	data[5] = (address >> 8) & 0xFF;
-	data[6] = address & 0xFF;
-
-	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
-	ms_reg_int_wait_breq();
-
-	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, count * MS_SECTOR_SIZE, true);
-	ms_reg_int_wait_ced();
+	ms_read_long_data(MSPRO_CMD_READ_ATRB, address, buff);
 }
 
 void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size)
