@@ -4,7 +4,7 @@ SRCDIR	= src
 INCDIR	= include
 PRINTF	= external/printf/src
 OBJS	= libc.o utils.o timer.o pervasive.o cdram.o uart.o gpio.o i2c.o iftu.o dsi.o display.o spi.o spi_dbi.o \
-	  syscon.o hdmi.o oled.o lcd.o ctrl.o sysroot.o msif.o sdif.o touch.o draw.o font.o \
+	  syscon.o hdmi.o oled.o lcd.o ctrl.o sysroot.o msif.o sdif.o touch.o motion.o draw.o font.o \
 	  printf.o font_data.o aes.o des.o
 
 ifneq ($(shell command -v arm-none-eabi-gcc),)
