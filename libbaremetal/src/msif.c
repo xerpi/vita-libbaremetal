@@ -7,7 +7,8 @@
  * https://github.com/TheOfficialFloW/dejavu
  *
  * TPC codes and card registers are named as in Linux
- * include/linux/memstick.h
+ * include/linux/memstick.h, host status bits as in
+ * drivers/memstick/host/tifm_ms.c
  */
 
 #include <string.h>
@@ -126,7 +127,7 @@
 #define MSIF_STATUS_TIMEOUT   0x0100
 #define MSIF_STATUS_CRC_ERROR 0x0200
 #define MSIF_STATUS_READY     0x1000
-#define MSIF_STATUS_UNK1      0x2000
+#define MSIF_STATUS_MSINT     0x2000 /* The card raised INT */
 #define MSIF_STATUS_FIFO_RW   0x4000
 
 #define MSIF_SYSTEM_RESET	0x8000
@@ -395,9 +396,9 @@ static void ms_wait_fifo_rw(uint32_t *status)
 	POLL_UNTIL(ms_read_status(status) & MSIF_STATUS_FIFO_RW, MS_POLL_TRIES);
 }
 
-static void ms_wait_unk1(uint32_t *status)
+static void ms_wait_msint(uint32_t *status)
 {
-	POLL_UNTIL((ms_read_status(status), *status & MSIF_STATUS_UNK1),
+	POLL_UNTIL((ms_read_status(status), *status & MSIF_STATUS_MSINT),
 		   MS_POLL_TRIES);
 }
 
@@ -472,7 +473,7 @@ static int ms_tpc_read(uint32_t tpc, void *buff, uint32_t size, bool wait_int)
 
 	ret = ms_wait_ready(&status);
 	if (wait_int)
-		ms_wait_unk1(&status);
+		ms_wait_msint(&status);
 
 	return ret;
 }
@@ -488,7 +489,7 @@ static int ms_tpc_write(uint32_t tpc, const void *buff, uint32_t size,
 
 	ret = ms_wait_ready(&status);
 	if (wait_int)
-		ms_wait_unk1(&status);
+		ms_wait_msint(&status);
 
 	return ret;
 }
