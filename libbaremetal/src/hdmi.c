@@ -6,11 +6,15 @@
 #include "gpio.h"
 #include "pervasive.h"
 #include "syscon.h"
+#include "timer.h"
 
 #define HDMI_I2C_ADDR 0x7A
 
 /* Configurable addresses */
 #define HDMI_I2C_CEC_ADDR 0x7C
+
+/* How long to wait for the TV to answer the HDCP handshake */
+#define HDMI_BKSV_TIMEOUT_US 1000000
 
 /* ADV7533 Main registers */
 #define ADV7533_REG_PACKET_ENABLE0   0x40
@@ -162,6 +166,7 @@ int hdmi_connect(void)
 {
 	constexpr uint32_t lanes = 3;
 
+	uint32_t start;
 	int i;
 
 	hdmi_update_bits(HDMI_I2C_ADDR, ADV7533_REG_POWER,
@@ -234,10 +239,13 @@ int hdmi_connect(void)
 	/* Set HDCP */
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG, 0x96);
 
-	/* Wait for the BKSV flag */
+	/* Wait for the BKSV flag, a TV in standby never sends it */
+	start = timer_get_us();
 	while (!(hdmi_read(HDMI_I2C_ADDR, ADV7533_REG_INT(1)) &
-		 ADV7533_INT1_BKSV))
-		;
+		 ADV7533_INT1_BKSV)) {
+		if (timer_get_us() - start > HDMI_BKSV_TIMEOUT_US)
+			return -1;
+	}
 
 	/* Acknowledge it, the interrupt flags are write 1 to clear */
 	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
