@@ -46,8 +46,12 @@ struct msif_info {
 void msif_init(void);
 void msif_setup(const uint8_t key[32]);
 void msif_get_info(struct msif_info *info);
-void msif_read_sector(uint32_t sector, void *buff);
-void msif_write_sector(uint32_t sector, const void *buff);
+/*
+ * One sector through the FIFO. Like the functions below, they return MSIF_OK
+ * or a negative enum msif_error.
+ */
+int msif_read_sector(uint32_t sector, void *buff);
+int msif_write_sector(uint32_t sector, const void *buff);
 /*
  * Read count sectors, at most 65535, into buff, with the sequencer and DMA
  * unless msif_set_dma_enabled() turned that off.
@@ -70,8 +74,9 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff);
  * off they go through the FIFO, one sector at a time.
  */
 void msif_set_dma_enabled(bool enabled);
-void msif_read_atrb(uint32_t address, void *buff);
-void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
-void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size);
+int msif_read_atrb(uint32_t address, void *buff);
+/* size is 32, 64, 128 or 256, else MSIF_ERROR_ARGUMENT */
+int msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
+int msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size);
 
 #endif

@@ -640,16 +640,16 @@ static int ms_set_short_data_size(uint32_t size)
 	else
 		return MSIF_ERROR_ARGUMENT;
 
-	ms_write_reg(MS_PARAM_REG_TPC_PARAM, &tpc_param, sizeof(tpc_param));
-
-	return MSIF_OK;
+	return ms_write_reg(MS_PARAM_REG_TPC_PARAM, &tpc_param,
+			    sizeof(tpc_param));
 }
 
 /* EX_SET_CMD of a one sector command, then wait until the card wants data */
-static void ms_ex_set_cmd(uint8_t cmd, uint32_t address)
+static int ms_ex_set_cmd(uint8_t cmd, uint32_t address)
 {
 	const uint32_t count = 1;
 	uint8_t data[7];
+	int ret;
 
 	data[0] = cmd;
 	data[1] = (count >> 8) & 0xFF;
@@ -659,17 +659,26 @@ static void ms_ex_set_cmd(uint8_t cmd, uint32_t address)
 	data[5] = (address >> 8) & 0xFF;
 	data[6] = address & 0xFF;
 
-	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
-	ms_reg_int_wait(MS_INT_REG_BREQ);
+	ret = ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_BREQ);
 }
 
 /* A one sector read command through the FIFO */
-static void ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
+static int ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
 {
-	ms_ex_set_cmd(cmd, address);
+	int ret = ms_ex_set_cmd(cmd, address);
 
-	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, MS_SECTOR_SIZE, true);
-	ms_reg_int_wait(MS_INT_REG_CED);
+	if (ret)
+		return ret;
+
+	ret = ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_CED);
 }
 
 /* Reset the sequencer and restore the config register afterwards */
@@ -1223,9 +1232,9 @@ void msif_get_info(struct msif_info *info)
 	/* TODO */
 }
 
-void msif_read_sector(uint32_t sector, void *buff)
+int msif_read_sector(uint32_t sector, void *buff)
 {
-	ms_read_long_data(MSPRO_CMD_READ_DATA, sector, buff);
+	return ms_read_long_data(MSPRO_CMD_READ_DATA, sector, buff);
 }
 
 /*
@@ -1261,8 +1270,13 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 					 MSPRO_CMD_READ_DATA, sector, count,
 					 buff);
 
-	for (uint32_t i = 0; i < count; i++)
-		msif_read_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+	for (uint32_t i = 0; i < count; i++) {
+		int ret =
+			msif_read_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+
+		if (ret)
+			return ret;
+	}
 
 	return MSIF_OK;
 }
@@ -1283,46 +1297,76 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 					 MSPRO_CMD_WRITE_DATA, sector, count,
 					 buff);
 
-	for (uint32_t i = 0; i < count; i++)
-		msif_write_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+	for (uint32_t i = 0; i < count; i++) {
+		int ret =
+			msif_write_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+
+		if (ret)
+			return ret;
+	}
 
 	return MSIF_OK;
 }
 
 /* Writes take the same BREQ, data, CED steps as reads */
-void msif_write_sector(uint32_t sector, const void *buff)
+int msif_write_sector(uint32_t sector, const void *buff)
 {
-	ms_ex_set_cmd(MSPRO_CMD_WRITE_DATA, sector);
+	int ret = ms_ex_set_cmd(MSPRO_CMD_WRITE_DATA, sector);
 
-	ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
-	ms_reg_int_wait(MS_INT_REG_CED);
+	if (ret)
+		return ret;
+
+	ret = ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_CED);
 }
 
-void msif_read_atrb(uint32_t address, void *buff)
+int msif_read_atrb(uint32_t address, void *buff)
 {
-	ms_read_long_data(MSPRO_CMD_READ_ATRB, address, buff);
+	return ms_read_long_data(MSPRO_CMD_READ_ATRB, address, buff);
 }
 
-void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size)
+/* SET_CMD of a short data command, then wait until the card wants data */
+static int ms_set_short_cmd(uint8_t cmd, uint32_t size)
 {
-	if (ms_set_short_data_size(size))
-		return;
+	int ret = ms_set_short_data_size(size);
 
-	ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
-	ms_reg_int_wait(MS_INT_REG_BREQ);
+	if (ret)
+		return ret;
 
-	ms_tpc_read(MS_TPC_READ_SHORT_DATA, buff, size, true);
-	ms_reg_int_wait(MS_INT_REG_CED);
+	ret = ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_BREQ);
 }
 
-void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size)
+int msif_read_short_data(uint8_t cmd, void *buff, uint32_t size)
 {
-	if (ms_set_short_data_size(size))
-		return;
+	int ret = ms_set_short_cmd(cmd, size);
 
-	ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
-	ms_reg_int_wait(MS_INT_REG_BREQ);
+	if (ret)
+		return ret;
 
-	ms_tpc_write(MS_TPC_WRITE_SHORT_DATA, buff, size, true);
-	ms_reg_int_wait(MS_INT_REG_CED);
+	ret = ms_tpc_read(MS_TPC_READ_SHORT_DATA, buff, size, true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_CED);
+}
+
+int msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size)
+{
+	int ret = ms_set_short_cmd(cmd, size);
+
+	if (ret)
+		return ret;
+
+	ret = ms_tpc_write(MS_TPC_WRITE_SHORT_DATA, buff, size, true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_CED);
 }
