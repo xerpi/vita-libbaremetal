@@ -66,6 +66,51 @@ static const uint32_t touch_colors[] = {
 	RED, GREEN, BLUE, YELLOW, WHITE, CYAN, ORANGE, PINK, LIME, PURPLE,
 };
 
+/* Mark every touch of both panels */
+static void draw_touch(void)
+{
+	struct touch_data touch;
+
+	touch_read(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, &touch);
+
+	for (int i = 0; i < touch.num_front; i++) {
+		draw_rectangle((touch.front[i].x * 960) / 1920,
+			       (touch.front[i].y * 544) / 1088, 6, 6,
+			       touch_colors[i % ARRAY_SIZE(touch_colors)]);
+	}
+
+	for (int i = 0; i < touch.num_back; i++) {
+		draw_rectangle((touch.back[i].x * 960) / 1920,
+			       (touch.back[i].y * 544) / 1088, 6, 6,
+			       touch_colors[(touch.num_front + i) %
+					    ARRAY_SIZE(touch_colors)]);
+	}
+
+	font_draw_stringf(670, 10, WHITE, "%02d %03d %04d %04d",
+			  touch.front[0].id, touch.front[0].force,
+			  touch.front[0].x, touch.front[0].y);
+}
+
+/* Show the newest accelerometer and gyroscope values, kept in last */
+static void draw_motion(struct motion_sample *last)
+{
+	struct motion_sample motion[16];
+	int motion_num = motion_read(motion, ARRAY_SIZE(motion));
+
+	for (int i = 0; i < motion_num; i++) {
+		if (motion[i].flags & MOTION_SAMPLE_ACCEL)
+			memcpy(last->accel, motion[i].accel,
+			       sizeof(last->accel));
+		if (motion[i].flags & MOTION_SAMPLE_GYRO)
+			memcpy(last->gyro, motion[i].gyro, sizeof(last->gyro));
+	}
+
+	font_draw_stringf(50, 240, WHITE, "Accel: %6d %6d %6d", last->accel[0],
+			  last->accel[1], last->accel[2]);
+	font_draw_stringf(50, 260, WHITE, "Gyro:  %6d %6d %6d", last->gyro[0],
+			  last->gyro[1], last->gyro[2]);
+}
+
 int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 {
 	unsigned int frame = 0;
@@ -120,19 +165,25 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	ctrl_set_analog_sampling(true);
 
-	touch_init();
-	touch_configure(TOUCH_PORT_FRONT | TOUCH_PORT_BACK,
-			TOUCH_MAX_REPORT_FRONT, TOUCH_MAX_REPORT_BACK);
-	touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0xFF, 0xFF);
-
-	struct motion_info motion_info;
+	/* The PSTV has no touch panels and no motion sensor */
+	bool handheld = !sysroot_model_is_dolce();
+	struct motion_info motion_info = {};
 	struct motion_sample motion_last = {};
-	int motion_ret = motion_init();
+	int motion_ret = -1;
 
-	if (motion_ret == 0)
-		motion_ret = motion_start();
-	motion_get_info(&motion_info);
-	LOG("Motion init: %d\n", motion_ret);
+	if (handheld) {
+		touch_init();
+		touch_configure(TOUCH_PORT_FRONT | TOUCH_PORT_BACK,
+				TOUCH_MAX_REPORT_FRONT, TOUCH_MAX_REPORT_BACK);
+		touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0xFF,
+				      0xFF);
+
+		motion_ret = motion_init();
+		if (motion_ret == 0)
+			motion_ret = motion_start();
+		motion_get_info(&motion_info);
+		LOG("Motion init: %d\n", motion_ret);
+	}
 
 	LOG("Init done!\n");
 
@@ -159,10 +210,14 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08" PRIX32,
 			  syscon_get_hardware_info());
 
-	font_draw_stringf(50, 220, WHITE,
-			  "Motion: %s, init %d, firmware 0x%04X",
-			  motion_info.direct ? "ICM-20608" : "microcontroller",
-			  motion_ret, motion_info.firmware_version);
+	if (handheld)
+		font_draw_stringf(
+			50, 220, WHITE, "Motion: %s, init %d, firmware 0x%04X",
+			motion_info.direct ? "ICM-20608" : "microcontroller",
+			motion_ret, motion_info.firmware_version);
+	else
+		font_draw_string(50, 220, WHITE,
+				 "No touch or motion on the PSTV");
 
 	while (1) {
 		struct ctrl_data ctrl;
@@ -173,45 +228,10 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_rectangle(960 / 2 + ctrl.rx - 128,
 			       544 / 2 + ctrl.ry - 128 - 4, 8, 8, CYAN);
 
-		struct touch_data touch;
-		touch_read(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, &touch);
-
-		for (int i = 0; i < touch.num_front; i++) {
-			draw_rectangle(
-				(touch.front[i].x * 960) / 1920,
-				(touch.front[i].y * 544) / 1088, 6, 6,
-				touch_colors[i % ARRAY_SIZE(touch_colors)]);
+		if (handheld) {
+			draw_touch();
+			draw_motion(&motion_last);
 		}
-
-		for (int i = 0; i < touch.num_back; i++) {
-			draw_rectangle((touch.back[i].x * 960) / 1920,
-				       (touch.back[i].y * 544) / 1088, 6, 6,
-				       touch_colors[(touch.num_front + i) %
-						    ARRAY_SIZE(touch_colors)]);
-		}
-
-		font_draw_stringf(670, 10, WHITE, "%02d %03d %04d %04d",
-				  touch.front[0].id, touch.front[0].force,
-				  touch.front[0].x, touch.front[0].y);
-
-		struct motion_sample motion[16];
-		int motion_num = motion_read(motion, ARRAY_SIZE(motion));
-
-		for (int i = 0; i < motion_num; i++) {
-			if (motion[i].flags & MOTION_SAMPLE_ACCEL)
-				memcpy(motion_last.accel, motion[i].accel,
-				       sizeof(motion_last.accel));
-			if (motion[i].flags & MOTION_SAMPLE_GYRO)
-				memcpy(motion_last.gyro, motion[i].gyro,
-				       sizeof(motion_last.gyro));
-		}
-
-		font_draw_stringf(50, 240, WHITE, "Accel: %6d %6d %6d",
-				  motion_last.accel[0], motion_last.accel[1],
-				  motion_last.accel[2]);
-		font_draw_stringf(50, 260, WHITE, "Gyro:  %6d %6d %6d",
-				  motion_last.gyro[0], motion_last.gyro[1],
-				  motion_last.gyro[2]);
 
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))
 			break;
@@ -225,8 +245,10 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		mdelay(16);
 	}
 
-	motion_stop();
-	motion_fini();
+	if (handheld) {
+		motion_stop();
+		motion_fini();
+	}
 
 	syscon_reset_device(SYSCON_RESET_TYPE_COLD_RESET, 0);
 
