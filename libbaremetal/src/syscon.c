@@ -220,7 +220,7 @@ int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size)
 {
 	uint8_t params[3];
 
-	if (size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
+	if (!size || size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
 	    offset + size > SYSCON_SCRATCHPAD_SIZE)
 		return -1;
 
@@ -228,17 +228,15 @@ int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size)
 	params[1] = offset >> 8;
 	params[2] = size;
 
-	syscon_cmd(SYSCON_CMD_SCRATCHPAD_READ, params, sizeof(params), buffer,
-		   size);
-
-	return 0;
+	return syscon_cmd(SYSCON_CMD_SCRATCHPAD_READ, params, sizeof(params),
+			  buffer, size);
 }
 
 int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size)
 {
 	uint8_t params[3 + SYSCON_SCRATCHPAD_MAX_TRANSFER];
 
-	if (size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
+	if (!size || size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
 	    offset + size > SYSCON_SCRATCHPAD_SIZE)
 		return -1;
 
@@ -247,9 +245,8 @@ int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size)
 	params[2] = size;
 	memcpy(&params[3], buffer, size);
 
-	syscon_cmd(SYSCON_CMD_SCRATCHPAD_WRITE, params, 3 + size, nullptr, 0);
-
-	return 0;
+	return syscon_cmd(SYSCON_CMD_SCRATCHPAD_WRITE, params, 3 + size,
+			  nullptr, 0);
 }
 
 uint32_t syscon_get_baryon_version(void)
