@@ -10,6 +10,7 @@
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
 #define SYSCON_TX_MAX_SIZE    32
 #define SYSCON_RX_HEADER_SIZE 4 /* status (16 bits), length, result */
+#define SYSCON_RX_LENGTH      2 /* result, data and checksum */
 #define SYSCON_RX_RESULT      3
 #define SYSCON_RX_MAX_SIZE    128
 
@@ -52,6 +53,27 @@ static int syscon_raw_read(uint8_t *buffer, size_t size)
 	return size;
 }
 
+/* Returns the number of data bytes of a well formed reply, or -1 */
+static int syscon_check_reply(const uint8_t *rx, int received)
+{
+	uint8_t sum = 0;
+	int length, i;
+
+	if (received < SYSCON_RX_HEADER_SIZE)
+		return -1;
+
+	length = rx[SYSCON_RX_LENGTH];
+	if (length < 2 || length + 3 > received)
+		return -1;
+
+	for (i = 0; i < length + 2; i++)
+		sum += rx[i];
+	if (rx[length + 2] != (uint8_t)~sum)
+		return -1;
+
+	return length - 2;
+}
+
 int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	       void *reply, size_t reply_size)
 {
@@ -60,12 +82,16 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	const uint8_t *p = params;
 	size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
 	size_t length, i;
-	int received, tries = SYSCON_MAX_TRIES;
+	int received, data_size, tries = SYSCON_MAX_TRIES;
 	uint8_t sum, result;
 
 	if (params_size > SYSCON_PARAMS_MAX_SIZE ||
 	    reply_size > SYSCON_REPLY_MAX_SIZE)
 		return -1;
+
+	/* Callers read the reply even when the command fails */
+	if (reply_size)
+		memset(reply, 0, reply_size);
 
 	tx[0] = cmd & 0xFF;
 	tx[1] = cmd >> 8;
@@ -81,7 +107,10 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	do {
 		syscon_raw_write(tx, tx_size + 1);
 		received = syscon_raw_read(rx, sizeof(rx));
-		if (received < 0)
+		if (received > (int)sizeof(rx))
+			received = sizeof(rx);
+		data_size = syscon_check_reply(rx, received);
+		if (data_size < 0)
 			return -1;
 		result = rx[SYSCON_RX_RESULT];
 	} while ((result == SYSCON_RESULT_BUSY ||
@@ -91,19 +120,11 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	if (!tries)
 		return -1;
 
-	/* Copy the data syscon sent and clear the rest */
-	if ((size_t)received > sizeof(rx))
-		received = sizeof(rx);
-	length = 0;
-	if (received > SYSCON_RX_HEADER_SIZE)
-		length = received - SYSCON_RX_HEADER_SIZE;
+	length = data_size;
 	if (length > reply_size)
 		length = reply_size;
-
 	if (length)
 		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], length);
-	if (length < reply_size)
-		memset((uint8_t *)reply + length, 0, reply_size - length);
 
 	return result;
 }
