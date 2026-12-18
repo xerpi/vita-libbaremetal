@@ -39,12 +39,6 @@ struct touch_raw_report {
 };
 static_assert(sizeof(struct touch_raw_report) == 6);
 
-struct touch_raw_data {
-	struct touch_raw_report front[TOUCH_RAW_PORT_REPORTS];
-	struct touch_raw_report back[TOUCH_RAW_PORT_REPORTS];
-};
-static_assert(sizeof(struct touch_raw_data) == 120);
-
 struct touch_port_state {
 	struct touch_panel_info info;
 	uint8_t report_cfg;
@@ -214,7 +208,9 @@ void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
 
 void touch_read(int port_mask, struct touch_data *data)
 {
-	static struct touch_raw_data raw;
+	/* The reply holds the requested ports one after the other, front first */
+	struct touch_raw_report raw[2][TOUCH_RAW_PORT_REPORTS];
+	const struct touch_raw_report *back;
 	uint8_t ports;
 
 	if ((port_mask & 3) == 3)
@@ -222,16 +218,16 @@ void touch_read(int port_mask, struct touch_data *data)
 	else
 		ports = port_mask & 3;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, &raw,
-		   sizeof(raw));
+	syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, raw, sizeof(raw));
 
 	data->num_front = 0;
 	if (port_mask & TOUCH_PORT_FRONT)
 		data->num_front = touch_parse_reports(
-			raw.front, TOUCH_MAX_REPORT_FRONT, data->front);
+			raw[0], TOUCH_MAX_REPORT_FRONT, data->front);
 
+	back = (port_mask & TOUCH_PORT_FRONT) ? raw[1] : raw[0];
 	data->num_back = 0;
 	if (port_mask & TOUCH_PORT_BACK)
 		data->num_back = touch_parse_reports(
-			raw.back, TOUCH_MAX_REPORT_BACK, data->back);
+			back, TOUCH_MAX_REPORT_BACK, data->back);
 }
