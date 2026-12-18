@@ -25,8 +25,14 @@ static const uint8_t msif_key[32] = { 0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5,
 				      0x63, 0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55,
 				      0x41, 0xD9, 0x2E, 0xC4 };
 
+static const uint32_t touch_colors[] = {
+	RED, GREEN, BLUE, YELLOW, WHITE, CYAN, ORANGE, PINK, LIME, PURPLE,
+};
+
 int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 {
+	unsigned int frame = 0;
+
 	if (cpu_id != 0) {
 		while (1)
 			wfe();
@@ -104,8 +110,6 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			  syscon_get_hardware_info());
 
 	while (1) {
-		static int i = 0;
-
 		struct ctrl_data ctrl;
 		ctrl_read(&ctrl);
 
@@ -114,11 +118,6 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_rectangle(960 / 2 + ctrl.rx - 128,
 			       544 / 2 + ctrl.ry - 128 - 4, 8, 8, CYAN);
 
-		static const uint32_t colors[] = {
-			RED,  GREEN,  BLUE, YELLOW, WHITE,
-			CYAN, ORANGE, PINK, LIME,   PURPLE,
-		};
-
 		struct touch_data touch;
 		touch_read(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, &touch);
 
@@ -126,15 +125,14 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			draw_rectangle(
 				(touch.front[i].x * 960) / 1920,
 				(touch.front[i].y * 544) / 1088, 6, 6,
-				colors[i % (sizeof(colors) / sizeof(*colors))]);
+				touch_colors[i % ARRAY_SIZE(touch_colors)]);
 		}
 
 		for (int i = 0; i < touch.num_back; i++) {
-			draw_rectangle(
-				(touch.back[i].x * 960) / 1920,
-				(touch.back[i].y * 544) / 1088, 6, 6,
-				colors[(touch.num_front + i) %
-				       (sizeof(colors) / sizeof(*colors))]);
+			draw_rectangle((touch.back[i].x * 960) / 1920,
+				       (touch.back[i].y * 544) / 1088, 6, 6,
+				       touch_colors[(touch.num_front + i) %
+						    ARRAY_SIZE(touch_colors)]);
 		}
 
 		font_draw_stringf(670, 10, WHITE, "%02d %03d %04d %04d",
@@ -144,7 +142,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))
 			break;
 
-		if (i++ % 10 < 5)
+		if (frame++ % 10 < 5)
 			gpio_port_set(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 		else
 			gpio_port_clear(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
