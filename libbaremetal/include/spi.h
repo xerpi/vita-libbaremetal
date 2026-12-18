@@ -16,13 +16,13 @@ enum spi_bus {
 #define SPI_CONTROL_PLAIN 0
 #define SPI_CONTROL_DBI	  0x30001
 
-/* INT_CONTROL values for spi_init_dbi(), by panel */
-#define SPI_INT_CONTROL_OLED 3
-#define SPI_INT_CONTROL_LCD  4
+/* Clock dividers for spi_init_dbi(), by panel */
+#define SPI_CLOCK_DIV_OLED 3
+#define SPI_CLOCK_DIV_LCD  4
 
 int spi_init(enum spi_bus bus);
 /* Set the bus up for MIPI DBI panel commands */
-int spi_init_dbi(enum spi_bus bus, uint32_t int_control);
+int spi_init_dbi(enum spi_bus bus, uint32_t clock_div);
 
 /*
  * Transfer building blocks. The FIFOs hold 16 bit words, only the low half

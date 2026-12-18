@@ -142,7 +142,7 @@ static int oled_write_gamma(uint32_t level)
 
 int oled_init(void)
 {
-	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_INT_CONTROL_OLED);
+	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_CLOCK_DIV_OLED);
 	pervasive_clock_disable_spi(SPI_BUS_OLED_LCD);
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_OLED_LCD,

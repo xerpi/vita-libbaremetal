@@ -9,7 +9,8 @@
 #define SPI_REG_RX_FIFO	      0x00
 #define SPI_REG_TX_FIFO	      0x04
 #define SPI_REG_CONTROL	      0x08
-#define SPI_REG_INT_CONTROL   0x0C
+/* Bus clock divider, the formula is unknown */
+#define SPI_REG_CLOCK_DIV     0x0C
 #define SPI_REG_START	      0x10 /* Write 1 to start a transfer */
 #define SPI_REG_DMA_CONTROL   0x14
 #define SPI_REG_MODE	      0x20
@@ -49,7 +50,7 @@ int spi_init(enum spi_bus bus)
 	return 0;
 }
 
-int spi_init_dbi(enum spi_bus bus, uint32_t int_control)
+int spi_init_dbi(enum spi_bus bus, uint32_t clock_div)
 {
 	void *base = spi_bases[bus];
 
@@ -57,7 +58,7 @@ int spi_init_dbi(enum spi_bus bus, uint32_t int_control)
 
 	write32(SPI_CONTROL_DBI, base + SPI_REG_CONTROL);
 	write32(SPI_DMA_CONTROL_DBI, base + SPI_REG_DMA_CONTROL);
-	write32(int_control, base + SPI_REG_INT_CONTROL);
+	write32(clock_div, base + SPI_REG_CLOCK_DIV);
 
 	spi_clear_mode(base);
 
