@@ -15,7 +15,10 @@
 
 #define MSIF_BASE ((void *)0xE0900000)
 
-#define MSIF_REG_CONTROL 0x04
+/* Sequencer, a small microcode engine that runs whole card commands */
+#define MSIF_REG_SEQ_RESET 0x04
+
+/* Transfer engine, one TPC at a time through the FIFO */
 #define MSIF_REG_COMMAND 0x30
 #define MSIF_REG_DATA	 0x34
 #define MSIF_REG_STATUS	 0x38
@@ -25,8 +28,8 @@
 #define MSIF_COMMAND_TPC_SHIFT 12
 #define MSIF_COMMAND_SIZE_MASK 0x7FF
 
-#define MSIF_CONTROL_RESET 0x0001
-#define MSIF_CONTROL_UNK2  0x0004
+#define MSIF_SEQ_RESET_START 0x0001
+#define MSIF_SEQ_RESET_UNK2  0x0004
 
 #define MSIF_STATUS_TIMEOUT   0x0100
 #define MSIF_STATUS_CRC_ERROR 0x0200
@@ -391,21 +394,21 @@ static void msif_reset(void)
 
 	msif_set_clock_for_bus_mode(1);
 
-	/* Reset the controller and restore the config register afterwards */
+	/* Reset the sequencer and restore the config register afterwards */
 	val = read32(MSIF_BASE + MSIF_REG_CONFIG);
 
-	tmp = read16(MSIF_BASE + MSIF_REG_CONTROL);
-	tmp |= MSIF_CONTROL_RESET;
-	write16(tmp, MSIF_BASE + MSIF_REG_CONTROL);
+	tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+	tmp |= MSIF_SEQ_RESET_START;
+	write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
 
 	while (1) {
-		tmp = read16(MSIF_BASE + MSIF_REG_CONTROL);
-		if (!(tmp & MSIF_CONTROL_RESET)) {
+		tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+		if (!(tmp & MSIF_SEQ_RESET_START)) {
 			write32(val, MSIF_BASE + MSIF_REG_CONFIG);
 
-			tmp = read16(MSIF_BASE + MSIF_REG_CONTROL);
-			tmp |= MSIF_CONTROL_UNK2;
-			write16(tmp, MSIF_BASE + MSIF_REG_CONTROL);
+			tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+			tmp |= MSIF_SEQ_RESET_UNK2;
+			write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
 			break;
 		}
 	}
