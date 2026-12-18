@@ -84,7 +84,11 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
 	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
-	iftu_plane_set_csc1(bus, plane, &display_csc_rgb_full_to_limited);
+	/* HDMI sinks expect limited range RGB, the panels take the full range */
+	iftu_plane_set_csc1(bus, plane,
+			    bus == IFTU_BUS_HDMI
+				    ? &display_csc_rgb_full_to_limited
+				    : &display_csc_identity);
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
 	fb_cfg.paddr = dispcfg->addr;
