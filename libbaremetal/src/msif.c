@@ -274,6 +274,8 @@ static const uint16_t msif_seq_write_program[] = {
 /* clang-format on */
 
 static alignas(64) struct msif_dma_desc msif_dma_descs[MSIF_DMA_DESCRIPTORS];
+/* The sector transfers use DMA, else the FIFO one sector at a time */
+static bool msif_dma_enabled = true;
 
 static void auth_get_random_data(uint8_t *buf, int size)
 {
@@ -686,12 +688,6 @@ static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
 {
 	int ret;
 
-	if (count == 0)
-		return 0;
-	if (!buff || count > MSIF_DMA_MAX_SECTORS ||
-	    ((uintptr_t)buff & (MSIF_DMA_ALIGN - 1)))
-		return -1;
-
 	/* So the wait only sees this command finish */
 	msif_seq_ack_done();
 	if (read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) & MSIF_SEQ_CONTROL_DONE)
@@ -1068,20 +1064,65 @@ void msif_read_sector(uint32_t sector, void *buff)
 	ms_read_long_data(MSPRO_CMD_READ_DATA, sector, buff);
 }
 
+/*
+ * The same limits with and without DMA, so callers work either way. The
+ * range must not wrap past the last sector.
+ */
+static bool msif_sectors_valid(uint32_t sector, uint32_t count,
+			       const void *buff)
+{
+	return buff && count <= MSIF_DMA_MAX_SECTORS &&
+	       count - 1 <= UINT32_MAX - sector &&
+	       !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
+}
+
+void msif_set_dma_enabled(bool enabled)
+{
+	msif_dma_enabled = enabled;
+}
+
 int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 {
-	return msif_seq_transfer(msif_seq_read_program,
-				 ARRAY_SIZE(msif_seq_read_program),
-				 MSIF_SEQ_CONTROL_READ, MSPRO_CMD_READ_DATA,
-				 sector, count, buff);
+	uint8_t *ptr = buff;
+
+	if (count == 0)
+		return 0;
+	if (!msif_sectors_valid(sector, count, buff))
+		return -1;
+
+	if (msif_dma_enabled)
+		return msif_seq_transfer(msif_seq_read_program,
+					 ARRAY_SIZE(msif_seq_read_program),
+					 MSIF_SEQ_CONTROL_READ,
+					 MSPRO_CMD_READ_DATA, sector, count,
+					 buff);
+
+	for (uint32_t i = 0; i < count; i++)
+		msif_read_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+
+	return 0;
 }
 
 int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 {
-	return msif_seq_transfer(msif_seq_write_program,
-				 ARRAY_SIZE(msif_seq_write_program),
-				 MSIF_SEQ_CONTROL_WRITE, MSPRO_CMD_WRITE_DATA,
-				 sector, count, buff);
+	const uint8_t *ptr = buff;
+
+	if (count == 0)
+		return 0;
+	if (!msif_sectors_valid(sector, count, buff))
+		return -1;
+
+	if (msif_dma_enabled)
+		return msif_seq_transfer(msif_seq_write_program,
+					 ARRAY_SIZE(msif_seq_write_program),
+					 MSIF_SEQ_CONTROL_WRITE,
+					 MSPRO_CMD_WRITE_DATA, sector, count,
+					 buff);
+
+	for (uint32_t i = 0; i < count; i++)
+		msif_write_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+
+	return 0;
 }
 
 /* Writes take the same BREQ, data, CED steps as reads */
