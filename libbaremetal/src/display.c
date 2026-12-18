@@ -107,14 +107,12 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 
 static void display_iftu_setup(enum iftu_bus bus)
 {
-	display_init_iftu_plane(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_0,
-				&current_config);
-	display_init_iftu_plane(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_1,
-				&current_config);
-	display_init_iftu_plane(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_0,
-				&current_config);
-	display_init_iftu_plane(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1,
-				&current_config);
+	for (int plane = IFTU_PLANE_A; plane <= IFTU_PLANE_B; plane++) {
+		for (int config = IFTU_PLANE_CONFIG_0;
+		     config <= IFTU_PLANE_CONFIG_1; config++)
+			display_init_iftu_plane(bus, plane, config,
+						&current_config);
+	}
 
 	/*
 	 * Enable the first plane and select the first plane config.
