@@ -34,7 +34,10 @@
 #define MSIF_STATUS_UNK1      0x2000
 #define MSIF_STATUS_FIFO_RW   0x4000
 
-#define MSIF_SYSTEM_RESET 0x8000
+#define MSIF_SYSTEM_RESET  0x8000
+/* Host interface mode, the same bits as MS_SYS_*. Neither set: parallel 4 */
+#define MSIF_SYSTEM_SERIAL 0x0080
+#define MSIF_SYSTEM_PAR8   0x0040
 
 /* TPC codes, as in Linux include/linux/memstick.h */
 #define MS_TPC_READ_LONG_DATA	0x02
@@ -336,12 +339,11 @@ static void msif_set_bus_mode(uint32_t bus_mode)
 
 	val = read16(MSIF_BASE + MSIF_REG_SYSTEM);
 
+	val &= ~(MSIF_SYSTEM_SERIAL | MSIF_SYSTEM_PAR8);
 	if (bus_mode == 1)
-		val = (val & 0xFFBF) | 0x80;
+		val |= MSIF_SYSTEM_SERIAL;
 	else if (bus_mode == 5)
-		val = (val & 0xFF7F) | 0x40;
-	else
-		val = val & 0xFF3F;
+		val |= MSIF_SYSTEM_PAR8;
 
 	write16(val, MSIF_BASE + MSIF_REG_SYSTEM);
 
