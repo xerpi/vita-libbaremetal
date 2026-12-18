@@ -16,9 +16,9 @@ enum iftu_plane {
 	IFTU_PLANE_B = 1
 };
 
-enum iftu_plane_config {
-	IFTU_PLANE_CONFIG_0 = 0,
-	IFTU_PLANE_CONFIG_1 = 1
+enum iftu_bank {
+	IFTU_BANK_0 = 0,
+	IFTU_BANK_1 = 1
 };
 
 /* Pixel format names as in the vitasdk SceIftuPixelformat */
@@ -65,8 +65,8 @@ struct iftu_csc_params {
 };
 
 void iftu_bus_enable(enum iftu_bus bus);
-void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
-				  enum iftu_plane_config config);
+void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
+			    enum iftu_bank bank);
 /* Blending modes for iftu_bus_alpha_blending_control() */
 #define IFTU_BLENDING_NORMAL	  0
 #define IFTU_BLENDING_SUBTRACTIVE 0x1
@@ -86,12 +86,11 @@ void iftu_plane_set_csc2(enum iftu_bus bus, enum iftu_plane plane,
 void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc);
 
-void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
-				  enum iftu_plane_config config,
-				  const struct iftu_framebuf *fb,
-				  uint32_t dst_x, uint32_t dst_y,
-				  uint32_t dst_w, uint32_t dst_h);
-void iftu_plane_config_set_enabled(enum iftu_bus bus, enum iftu_plane plane,
-				   enum iftu_plane_config config, bool enabled);
+void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
+			  enum iftu_bank bank, const struct iftu_framebuf *fb,
+			  uint32_t dst_x, uint32_t dst_y, uint32_t dst_w,
+			  uint32_t dst_h);
+void iftu_plane_set_bank_enabled(enum iftu_bus bus, enum iftu_plane plane,
+				 enum iftu_bank bank, bool enabled);
 
 #endif

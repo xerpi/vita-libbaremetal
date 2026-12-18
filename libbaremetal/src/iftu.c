@@ -17,7 +17,7 @@
 #define IFTU_CREG_PLANE_CONTROL_PLANE_B	       BIT(4)
 
 /* Selects the configuration bank of a plane */
-#define IFTU_CREG_PLANE_CONFIG_SELECT(plane) (0x10 + (plane) * 0x08)
+#define IFTU_CREG_PLANE_BANK_SELECT(plane) (0x10 + (plane) * 0x08)
 
 #define IFTU_CREG_BLENDING_CONTROL 0x20
 
@@ -62,32 +62,32 @@
 #define IFTU_PLANE_CSC1_POST_CLAMP_MIN_1_2 0x168
 
 /* Configuration banks of a plane */
-#define IFTU_PLANE_CONFIG_BASE(bus, plane, cfg) \
-	(IFTU_PLANE_BASE(bus, plane) + 0x200 + (cfg) * 0x100)
+#define IFTU_PLANE_BANK_BASE(bus, plane, bank) \
+	(IFTU_PLANE_BASE(bus, plane) + 0x200 + (bank) * 0x100)
 
-#define IFTU_PLANE_CONFIG_FB_PADDR 0x00
-#define IFTU_PLANE_CONFIG_SRC_CONFIG(n) \
+#define IFTU_PLANE_BANK_FB_PADDR 0x00
+#define IFTU_PLANE_BANK_SRC_CONFIG(n) \
 	(0x20 + 4 * (n)) /* One per source plane */
-#define IFTU_PLANE_CONFIG_SRC_PIXELFMT	  0x40
-#define IFTU_PLANE_CONFIG_SRC_WIDTH	  0x44 /* Aligned to 16 pixels */
-#define IFTU_PLANE_CONFIG_SRC_HEIGHT	  0x48 /* Aligned to 8 rows */
-#define IFTU_PLANE_CONFIG_CONTROL	  0x4C
-#define IFTU_PLANE_CONFIG_CONTROL_DISABLE BIT(0)
-#define IFTU_PLANE_CONFIG_SRC_ROW_PAD	  0x54 /* Bytes after each row */
-#define IFTU_PLANE_CONFIG_SRC_CROP_TOP	  0x60
-#define IFTU_PLANE_CONFIG_SRC_CROP_BOTTOM 0x64
-#define IFTU_PLANE_CONFIG_SRC_CROP_LEFT	  0x68
-#define IFTU_PLANE_CONFIG_SRC_CROP_RIGHT  0x6C
-#define IFTU_PLANE_CONFIG_DST_PIXELFMT	  0xA0
-#define IFTU_PLANE_CONFIG_DST_WIDTH	  0xA4
-#define IFTU_PLANE_CONFIG_DST_HEIGHT	  0xA8
-#define IFTU_PLANE_CONFIG_SCALE_X_INV	  0xC0 /* 16.16 fixed point */
-#define IFTU_PLANE_CONFIG_SCALE_Y_INV	  0xC4 /* 16.16 fixed point */
-#define IFTU_PLANE_CONFIG_SCALE_1_0	  0x10000
-#define IFTU_PLANE_CONFIG_DST_X		  0xC8
-#define IFTU_PLANE_CONFIG_DST_Y		  0xCC
-#define IFTU_PLANE_CONFIG_SRC_X		  0xD0
-#define IFTU_PLANE_CONFIG_SRC_Y		  0xD4
+#define IFTU_PLANE_BANK_SRC_PIXELFMT	0x40
+#define IFTU_PLANE_BANK_SRC_WIDTH	0x44 /* Aligned to 16 pixels */
+#define IFTU_PLANE_BANK_SRC_HEIGHT	0x48 /* Aligned to 8 rows */
+#define IFTU_PLANE_BANK_CONTROL		0x4C
+#define IFTU_PLANE_BANK_CONTROL_DISABLE BIT(0)
+#define IFTU_PLANE_BANK_SRC_ROW_PAD	0x54 /* Bytes after each row */
+#define IFTU_PLANE_BANK_SRC_CROP_TOP	0x60
+#define IFTU_PLANE_BANK_SRC_CROP_BOTTOM 0x64
+#define IFTU_PLANE_BANK_SRC_CROP_LEFT	0x68
+#define IFTU_PLANE_BANK_SRC_CROP_RIGHT	0x6C
+#define IFTU_PLANE_BANK_DST_PIXELFMT	0xA0
+#define IFTU_PLANE_BANK_DST_WIDTH	0xA4
+#define IFTU_PLANE_BANK_DST_HEIGHT	0xA8
+#define IFTU_PLANE_BANK_SCALE_X_INV	0xC0 /* 16.16 fixed point */
+#define IFTU_PLANE_BANK_SCALE_Y_INV	0xC4 /* 16.16 fixed point */
+#define IFTU_PLANE_BANK_SCALE_1_0	0x10000
+#define IFTU_PLANE_BANK_DST_X		0xC8
+#define IFTU_PLANE_BANK_DST_Y		0xCC
+#define IFTU_PLANE_BANK_SRC_X		0xD0
+#define IFTU_PLANE_BANK_SRC_Y		0xD4
 
 static void *const iftu_bases[] = {
 	[IFTU_BUS_0] = IFTU0_BASE,
@@ -127,12 +127,12 @@ void iftu_bus_enable(enum iftu_bus bus)
 	dmb();
 }
 
-void iftu_bus_plane_config_select(enum iftu_bus bus, enum iftu_plane plane,
-				  enum iftu_plane_config config)
+void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
+			    enum iftu_bank bank)
 {
 	void *cregs = IFTU_CREG_BASE(bus);
 
-	write32(config, cregs + IFTU_CREG_PLANE_CONFIG_SELECT(plane));
+	write32(bank, cregs + IFTU_CREG_PLANE_BANK_SELECT(plane));
 	dmb();
 }
 
@@ -219,13 +219,12 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 	dmb();
 }
 
-void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
-				  enum iftu_plane_config config,
-				  const struct iftu_framebuf *fb,
-				  uint32_t dst_x, uint32_t dst_y,
-				  uint32_t dst_w, uint32_t dst_h)
+void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
+			  enum iftu_bank bank, const struct iftu_framebuf *fb,
+			  uint32_t dst_x, uint32_t dst_y, uint32_t dst_w,
+			  uint32_t dst_h)
 {
-	void *regs = IFTU_PLANE_CONFIG_BASE(bus, plane, config);
+	void *regs = IFTU_PLANE_BANK_BASE(bus, plane, bank);
 
 	/*
 	 * The source size is aligned to 16 pixels by 8 rows, the crop
@@ -238,40 +237,38 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 	uint32_t row_pad =
 		(pitch - width) * iftu_bytes_per_pixel(fb->pixelformat);
 
-	write32(fb->paddr, regs + IFTU_PLANE_CONFIG_FB_PADDR);
-	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CONFIG(1));
-	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CONFIG(2));
-	write32(fb->pixelformat, regs + IFTU_PLANE_CONFIG_SRC_PIXELFMT);
-	write32(width, regs + IFTU_PLANE_CONFIG_SRC_WIDTH);
-	write32(height, regs + IFTU_PLANE_CONFIG_SRC_HEIGHT);
+	write32(fb->paddr, regs + IFTU_PLANE_BANK_FB_PADDR);
+	write32(0, regs + IFTU_PLANE_BANK_SRC_CONFIG(1));
+	write32(0, regs + IFTU_PLANE_BANK_SRC_CONFIG(2));
+	write32(fb->pixelformat, regs + IFTU_PLANE_BANK_SRC_PIXELFMT);
+	write32(width, regs + IFTU_PLANE_BANK_SRC_WIDTH);
+	write32(height, regs + IFTU_PLANE_BANK_SRC_HEIGHT);
 	/* Writing 0 also enables the plane */
-	write32(0, regs + IFTU_PLANE_CONFIG_CONTROL);
-	write32(row_pad, regs + IFTU_PLANE_CONFIG_SRC_ROW_PAD);
-	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CROP_TOP);
-	write32(height - fb->height, regs + IFTU_PLANE_CONFIG_SRC_CROP_BOTTOM);
-	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CROP_LEFT);
-	write32(width - fb->width, regs + IFTU_PLANE_CONFIG_SRC_CROP_RIGHT);
+	write32(0, regs + IFTU_PLANE_BANK_CONTROL);
+	write32(row_pad, regs + IFTU_PLANE_BANK_SRC_ROW_PAD);
+	write32(0, regs + IFTU_PLANE_BANK_SRC_CROP_TOP);
+	write32(height - fb->height, regs + IFTU_PLANE_BANK_SRC_CROP_BOTTOM);
+	write32(0, regs + IFTU_PLANE_BANK_SRC_CROP_LEFT);
+	write32(width - fb->width, regs + IFTU_PLANE_BANK_SRC_CROP_RIGHT);
 	write32(IFTU_PIXELFORMAT_BGRX8888_MULT,
-		regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
-	write32(dst_w, regs + IFTU_PLANE_CONFIG_DST_WIDTH);
-	write32(dst_h, regs + IFTU_PLANE_CONFIG_DST_HEIGHT);
-	write32(IFTU_PLANE_CONFIG_SCALE_1_0,
-		regs + IFTU_PLANE_CONFIG_SCALE_X_INV);
-	write32(IFTU_PLANE_CONFIG_SCALE_1_0,
-		regs + IFTU_PLANE_CONFIG_SCALE_Y_INV);
-	write32(dst_x, regs + IFTU_PLANE_CONFIG_DST_X);
-	write32(dst_y, regs + IFTU_PLANE_CONFIG_DST_Y);
+		regs + IFTU_PLANE_BANK_DST_PIXELFMT);
+	write32(dst_w, regs + IFTU_PLANE_BANK_DST_WIDTH);
+	write32(dst_h, regs + IFTU_PLANE_BANK_DST_HEIGHT);
+	write32(IFTU_PLANE_BANK_SCALE_1_0, regs + IFTU_PLANE_BANK_SCALE_X_INV);
+	write32(IFTU_PLANE_BANK_SCALE_1_0, regs + IFTU_PLANE_BANK_SCALE_Y_INV);
+	write32(dst_x, regs + IFTU_PLANE_BANK_DST_X);
+	write32(dst_y, regs + IFTU_PLANE_BANK_DST_Y);
 
 	dmb();
 }
 
-void iftu_plane_config_set_enabled(enum iftu_bus bus, enum iftu_plane plane,
-				   enum iftu_plane_config config, bool enabled)
+void iftu_plane_set_bank_enabled(enum iftu_bus bus, enum iftu_plane plane,
+				 enum iftu_bank bank, bool enabled)
 {
-	void *regs = IFTU_PLANE_CONFIG_BASE(bus, plane, config);
+	void *regs = IFTU_PLANE_BANK_BASE(bus, plane, bank);
 
-	write32(enabled ? 0 : IFTU_PLANE_CONFIG_CONTROL_DISABLE,
-		regs + IFTU_PLANE_CONFIG_CONTROL);
+	write32(enabled ? 0 : IFTU_PLANE_BANK_CONTROL_DISABLE,
+		regs + IFTU_PLANE_BANK_CONTROL);
 
 	dmb();
 }

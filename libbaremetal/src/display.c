@@ -77,7 +77,7 @@ static const struct iftu_csc_params display_csc_rgb_full_to_limited = {
 static struct display_config current_config;
 
 static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
-				    enum iftu_plane_config config,
+				    enum iftu_bank bank,
 				    const struct display_config *dispcfg)
 {
 	struct iftu_framebuf fb_cfg;
@@ -93,31 +93,28 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 	fb_cfg.height = dispcfg->height;
 	fb_cfg.pitch = dispcfg->pitch;
 
-	iftu_plane_config_set_config(bus, plane, config, &fb_cfg, 0, 0,
-				     dispcfg->width, dispcfg->height);
+	iftu_plane_load_bank(bus, plane, bank, &fb_cfg, 0, 0, dispcfg->width,
+			     dispcfg->height);
 }
 
 static void display_iftu_setup(enum iftu_bus bus)
 {
 	for (int plane = IFTU_PLANE_A; plane <= IFTU_PLANE_B; plane++) {
-		for (int config = IFTU_PLANE_CONFIG_0;
-		     config <= IFTU_PLANE_CONFIG_1; config++)
-			display_init_iftu_plane(bus, plane, config,
+		for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++)
+			display_init_iftu_plane(bus, plane, bank,
 						&current_config);
 	}
 
 	/*
-	 * Enable the first plane and select the first plane config.
+	 * Enable the first plane and select its first bank.
 	 */
-	iftu_bus_plane_config_select(bus, IFTU_PLANE_A, IFTU_PLANE_CONFIG_0);
+	iftu_plane_select_bank(bus, IFTU_PLANE_A, IFTU_BANK_0);
 
 	/*
 	 * Disable the second plane.
 	 */
-	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_0,
-				      false);
-	iftu_plane_config_set_enabled(bus, IFTU_PLANE_B, IFTU_PLANE_CONFIG_1,
-				      false);
+	iftu_plane_set_bank_enabled(bus, IFTU_PLANE_B, IFTU_BANK_0, false);
+	iftu_plane_set_bank_enabled(bus, IFTU_PLANE_B, IFTU_BANK_1, false);
 
 	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
 
