@@ -106,8 +106,11 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
 				    : &display_csc_identity);
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
-	for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++)
+	/* HDMI stays black while a plane has no size, even with its banks off */
+	for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++) {
+		display_load_bank(plane, bank);
 		iftu_plane_set_bank_enabled(bus, plane, bank, false);
+	}
 }
 
 /* Plane A shows the framebuffer once one is set, plane B stays off */
