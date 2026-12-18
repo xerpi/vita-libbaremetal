@@ -25,6 +25,14 @@ void display_init(enum display_type type);
  * at least the width aligned to 16, 0 picks that.
  */
 void display_set_framebuffer(uint32_t paddr, uint32_t pitch);
+/*
+ * Show the framebuffer at paddr from the next frame on, without tearing. It
+ * takes the pitch of display_set_framebuffer(). Draw into the buffer shown
+ * before only once display_wait_flip() returned.
+ */
+void display_flip(uint32_t paddr);
+/* Wait until the last flip is on screen, false if that takes over 100 ms */
+bool display_wait_flip(void);
 const struct display_config *display_get_current_config(void);
 
 #endif

@@ -6,10 +6,14 @@
 #include "lcd.h"
 #include "hdmi.h"
 #include "libc.h"
+#include "timer.h"
 #include "utils.h"
 
 /* The IFTU wants the pitch in pixels aligned to this */
 #define DISPLAY_PITCH_ALIGN 16
+
+/* A few frames at any refresh rate */
+#define DISPLAY_FLIP_TIMEOUT_US 100000
 
 /* clang-format off */
 static const struct iftu_csc_params display_csc_identity = {
@@ -200,6 +204,33 @@ void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
 	display_load_bank(IFTU_BANK_0);
 	display_load_bank(IFTU_BANK_1);
 	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, IFTU_BANK_0);
+}
+
+void display_flip(uint32_t paddr)
+{
+	enum iftu_bank shown =
+		iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A);
+	/* Load the bank that is not on screen, it takes over at the next frame */
+	enum iftu_bank bank = shown == IFTU_BANK_0 ? IFTU_BANK_1 : IFTU_BANK_0;
+
+	current_config.addr = paddr;
+	display_load_bank(bank);
+	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, bank);
+}
+
+bool display_wait_flip(void)
+{
+	enum iftu_bank bank =
+		iftu_plane_get_selected_bank(current_bus, IFTU_PLANE_A);
+	uint32_t start = timer_get_us();
+
+	/* The plane reports the bank it scans out, it switches at a frame */
+	while (iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A) != bank) {
+		if (timer_get_us() - start > DISPLAY_FLIP_TIMEOUT_US)
+			return false;
+	}
+
+	return true;
 }
 
 const struct display_config *display_get_current_config(void)
