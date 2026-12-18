@@ -5,6 +5,9 @@
  *
  * The sequencer programs are the ones dejavu loads
  * https://github.com/TheOfficialFloW/dejavu
+ *
+ * TPC codes and card registers are named as in Linux
+ * include/linux/memstick.h
  */
 
 #include <string.h>
@@ -95,7 +98,7 @@
 #define MSIF_SYSTEM_SERIAL	0x0080
 #define MSIF_SYSTEM_PAR8	0x0040
 
-/* TPC codes, as in Linux include/linux/memstick.h */
+/* TPC codes */
 #define MS_TPC_READ_LONG_DATA	0x02
 #define MS_TPC_READ_SHORT_DATA	0x03
 #define MS_TPC_READ_REG		0x04
@@ -142,7 +145,7 @@
 /* CMAC (NIST SP 800-38B) constant for 64 bit blocks */
 #define CMAC_RB_64 0x1B
 
-/* Status and ID registers, named as in Linux include/linux/memstick.h */
+/* Status and ID registers */
 struct ms_status_registers {
 	uint8_t reserved;
 	uint8_t interrupt;
