@@ -5,6 +5,7 @@
 #include "gpio.h"
 #include "utils.h"
 #include "libc.h"
+#include "timer.h"
 
 /* Packet layout */
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
@@ -26,12 +27,25 @@
 #define SYSCON_RESULT_BUSY   0x80
 #define SYSCON_RESULT_RETRY  0x81
 
-/* How many busy or retry replies to accept before giving up */
-#define SYSCON_MAX_TRIES 100000
+/* Gaps syscon needs after a transfer before it takes the next packet */
+#define SYSCON_PACKET_DELAY_US		  4
+#define SYSCON_BACKGROUND_PACKET_DELAY_US 4000
+#define SYSCON_RESEND_DELAY_US		  20000
+
+/* How many resends to accept before giving up, a second of resend delays */
+#define SYSCON_MAX_TRIES 50
 
 static uint32_t g_baryon_version;
 static uint32_t g_hardware_info;
 static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
+static uint32_t g_last_transfer_us;
+
+/* Wait until us microseconds have passed since the last transfer ended */
+static void syscon_wait_since_transfer(uint32_t us)
+{
+	while (timer_get_us() - g_last_transfer_us < us)
+		;
+}
 
 static void syscon_raw_write(const uint8_t *packet, size_t size)
 {
@@ -46,6 +60,7 @@ static int syscon_raw_read(uint8_t *buffer, size_t size)
 	if (!POLL_UNTIL(gpio_query_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN),
 			POLL_TRIES)) {
 		gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
+		g_last_transfer_us = timer_get_us();
 		return -1;
 	}
 
@@ -54,6 +69,7 @@ static int syscon_raw_read(uint8_t *buffer, size_t size)
 	size = spi_read(SPI_BUS_SYSCON, buffer, size);
 
 	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
+	g_last_transfer_us = timer_get_us();
 
 	return size;
 }
@@ -118,6 +134,10 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 		sum += tx[i];
 	tx[tx_size] = ~sum;
 
+	syscon_wait_since_transfer(cmd & SYSCON_CMD_BACKGROUND
+					   ? SYSCON_BACKGROUND_PACKET_DELAY_US
+					   : SYSCON_PACKET_DELAY_US);
+
 	do {
 		syscon_raw_write(tx, tx_size + 1);
 		received = syscon_raw_read(rx, sizeof(rx));
@@ -127,7 +147,10 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 		if (data_size < 0)
 			return -1;
 		result = rx[SYSCON_RX_RESULT];
-	} while (syscon_must_resend(cmd, result) && --tries);
+		if (!syscon_must_resend(cmd, result))
+			break;
+		syscon_wait_since_transfer(SYSCON_RESEND_DELAY_US);
+	} while (--tries);
 
 	if (!tries)
 		return -1;
