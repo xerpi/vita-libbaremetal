@@ -24,6 +24,11 @@
 #define PERVASIVE_MISC_REG_DSI1_CONTROL 0x148
 #define PERVASIVE_MISC_REG_SDIF_MODE	0x310 /* 3 bits per bus, at bus * 8 */
 
+#define PERVASIVE_SDIF_CONFIG_MASK	  0x700
+#define PERVASIVE_SDIF_VOLTAGE_SHIFT(bus) (bus)
+#define PERVASIVE_SDIF_MODE_SHIFT(bus)	  (8 * (bus))
+#define PERVASIVE_SDIF_MODE_FIELD	  7
+
 #define PERVASIVE_BASECLK_REG_MSIF	    0x0B0
 #define PERVASIVE_BASECLK_REG_DSI(bus)	    (0x180 - (bus) * 0x80)
 #define PERVASIVE_BASECLK_REG_CEC_CLOCK_OUT 0x1D0
@@ -421,7 +426,7 @@ void pervasive_msif_set_clock(uint32_t clock)
 
 void pervasive_sdif_set_config(int bus, uint32_t value)
 {
-	if ((bus < 4) && ((value & 0xfffff8ff) == 0)) {
+	if ((bus < 4) && ((value & ~PERVASIVE_SDIF_CONFIG_MASK) == 0)) {
 		write32(value, PERVASIVE_MISC_BASE +
 				       PERVASIVE_MISC_REG_SDIF_CONFIG(bus));
 		dmb();
@@ -433,17 +438,19 @@ void pervasive_sdif_set_1v8(int bus, uint32_t value)
 	if ((bus < 4) && (value < 2)) {
 		clrsetbits32(PERVASIVE_MISC_BASE +
 				     PERVASIVE_MISC_REG_SDIF_VOLTAGE,
-			     1 << (bus & 0xff), value << (bus & 0xff));
+			     1 << PERVASIVE_SDIF_VOLTAGE_SHIFT(bus),
+			     value << PERVASIVE_SDIF_VOLTAGE_SHIFT(bus));
 		dmb();
 	}
 }
 
 void pervasive_sdif_set_mode(int bus, uint32_t value)
 {
-	if ((bus < 4) && (value < 7)) {
+	if ((bus < 4) && (value < PERVASIVE_SDIF_MODE_FIELD)) {
 		clrsetbits32(PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_SDIF_MODE,
-			     7 << ((bus << 3) & 0xff),
-			     value << ((bus << 3) & 0xff));
+			     PERVASIVE_SDIF_MODE_FIELD
+				     << PERVASIVE_SDIF_MODE_SHIFT(bus),
+			     value << PERVASIVE_SDIF_MODE_SHIFT(bus));
 		dmb();
 	}
 }
