@@ -73,8 +73,44 @@
 #define MOTION_MCU_CLOCK_DIV 6
 
 /* Reset pulse of the microcontroller, then the time it takes to start */
-#define MOTION_MCU_RESET_MS 2
-#define MOTION_MCU_START_MS 80
+#define MOTION_MCU_RESET_MS	2
+#define MOTION_MCU_START_MS	80
+/* Gap the microcontroller needs between frames */
+#define MOTION_MCU_FRAME_GAP_US 2000
+
+/*
+ * Every transfer moves one frame each way: length, records, a zero byte and
+ * the 8 bit sum of the bytes before it. Length counts the whole frame and
+ * the rest of the frame is padding. A record is type, size and payload, with
+ * size counting the type and size bytes too.
+ */
+#define MOTION_MCU_FRAME_SIZE	  59
+#define MOTION_MCU_FRAME_OVERHEAD 3
+#define MOTION_MCU_RECORDS_MAX_SIZE \
+	(MOTION_MCU_FRAME_SIZE - MOTION_MCU_FRAME_OVERHEAD)
+#define MOTION_MCU_RECORD_HEADER_SIZE 2
+
+/* Record types */
+#define MOTION_MCU_RECORD_CONTROL	  0x06
+#define MOTION_MCU_RECORD_DEVICE_INFO	  0x07 /* reply */
+#define MOTION_MCU_RECORD_GET_DEVICE_INFO 0x0C
+#define MOTION_MCU_RECORD_MODE		  0x0F
+#define MOTION_MCU_RECORD_REJECTED	  0xFE /* reply */
+
+/* Device info record: firmware version and hardware info, little endian */
+#define MOTION_MCU_DEVICE_INFO_MIN_SIZE 24
+#define MOTION_MCU_DEVICE_INFO_FIRMWARE 2
+#define MOTION_MCU_DEVICE_INFO_HARDWARE 4
+
+/* Control record value that turns the sensors on */
+#define MOTION_MCU_CONTROL_SENSORS 1
+
+/* Mode record values */
+#define MOTION_MCU_MODE_RUN  1
+#define MOTION_MCU_MODE_STOP 3
+
+/* Replies come in later frames, empty frames to send while waiting */
+#define MOTION_MCU_REPLY_TRIES 10
 
 struct icm20608_setting {
 	uint8_t reg;
@@ -98,6 +134,10 @@ static const struct icm20608_setting icm20608_settings[] = {
 
 /* True when the ICM-20608 sits on the bus, false for the microcontroller */
 static bool g_direct;
+static uint16_t g_mcu_firmware_version;
+static uint16_t g_mcu_hardware_info;
+static bool g_mcu_stopped;
+static uint32_t g_mcu_last_frame_us;
 
 /* The ICM-20608 shifts bytes out MSB first, the bus LSB first */
 static int icm20608_transfer(const uint8_t *tx, uint8_t *rx, size_t size)
@@ -300,6 +340,120 @@ static void motion_mcu_reset(void)
 	mdelay(MOTION_MCU_START_MS);
 }
 
+/*
+ * Send records, size bytes of them, and take the frame that comes back.
+ * Returns the reply length, zero for an empty reply, or -1.
+ */
+static int motion_mcu_transfer(const uint8_t *records, size_t size,
+			       uint8_t *reply)
+{
+	uint8_t frame[MOTION_MCU_FRAME_SIZE] = {};
+	size_t length = size + MOTION_MCU_FRAME_OVERHEAD;
+	uint8_t sum = 0;
+	size_t i;
+	int ret;
+
+	if (size > MOTION_MCU_RECORDS_MAX_SIZE)
+		return -1;
+
+	frame[0] = length;
+	for (i = 0; i < size; i++)
+		frame[1 + i] = records[i];
+	for (i = 0; i < length - 1; i++)
+		sum += frame[i];
+	frame[length - 1] = sum;
+
+	while (timer_get_us() - g_mcu_last_frame_us < MOTION_MCU_FRAME_GAP_US)
+		;
+	ret = spi_transfer(SPI_BUS_MOTION, frame, reply, sizeof(frame));
+	g_mcu_last_frame_us = timer_get_us();
+	if (ret < 0)
+		return -1;
+
+	length = reply[0];
+	if (!length)
+		return 0;
+	if (length < MOTION_MCU_FRAME_OVERHEAD || length > sizeof(frame))
+		return -1;
+
+	sum = 0;
+	for (i = 0; i < length - 1; i++)
+		sum += reply[i];
+	if (reply[length - 1] != sum)
+		return -1;
+
+	return length;
+}
+
+/* Returns the first record of a type in a reply, or nullptr */
+static const uint8_t *motion_mcu_find(const uint8_t *reply, int length,
+				      uint8_t type)
+{
+	const uint8_t *record = &reply[1];
+	int left = length - 1;
+
+	while (left > 1 && record[0]) {
+		uint8_t size = record[1];
+
+		if (size < MOTION_MCU_RECORD_HEADER_SIZE || size > left)
+			return nullptr;
+		if (record[0] == type)
+			return record;
+
+		record += size;
+		left -= size;
+	}
+
+	return nullptr;
+}
+
+static int motion_mcu_send_record(uint8_t type, uint8_t value)
+{
+	uint8_t record[MOTION_MCU_RECORD_HEADER_SIZE + 1] = { type,
+							      sizeof(record),
+							      value };
+	uint8_t reply[MOTION_MCU_FRAME_SIZE];
+
+	return motion_mcu_transfer(record, sizeof(record), reply) < 0 ? -1 : 0;
+}
+
+static int motion_mcu_read_device_info(void)
+{
+	uint8_t request[MOTION_MCU_RECORD_HEADER_SIZE] = {
+		MOTION_MCU_RECORD_GET_DEVICE_INFO, sizeof(request)
+	};
+	uint8_t reply[MOTION_MCU_FRAME_SIZE];
+	const uint8_t *info;
+	int tries, length;
+
+	length = motion_mcu_transfer(request, sizeof(request), reply);
+
+	for (tries = 0; tries < MOTION_MCU_REPLY_TRIES; tries++) {
+		if (length > 0) {
+			if (motion_mcu_find(reply, length,
+					    MOTION_MCU_RECORD_REJECTED))
+				return -1;
+
+			info = motion_mcu_find(reply, length,
+					       MOTION_MCU_RECORD_DEVICE_INFO);
+			if (info) {
+				if (info[1] < MOTION_MCU_DEVICE_INFO_MIN_SIZE)
+					return -1;
+
+				g_mcu_firmware_version = le_uint16_t_load(
+					&info[MOTION_MCU_DEVICE_INFO_FIRMWARE]);
+				g_mcu_hardware_info = le_uint16_t_load(
+					&info[MOTION_MCU_DEVICE_INFO_HARDWARE]);
+				return 0;
+			}
+		}
+
+		length = motion_mcu_transfer(nullptr, 0, reply);
+	}
+
+	return -1;
+}
+
 static int motion_mcu_init(void)
 {
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_MOTION_OUT,
@@ -311,6 +465,17 @@ static int motion_mcu_init(void)
 
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_MOTION_OUT);
 	motion_mcu_reset();
+
+	g_mcu_last_frame_us = timer_get_us();
+
+	if (motion_mcu_read_device_info() < 0 ||
+	    motion_mcu_send_record(MOTION_MCU_RECORD_CONTROL,
+				   MOTION_MCU_CONTROL_SENSORS) < 0 ||
+	    motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
+				   MOTION_MCU_MODE_STOP) < 0)
+		return -1;
+
+	g_mcu_stopped = true;
 
 	return 0;
 }
@@ -328,6 +493,13 @@ int motion_init(void)
 		return icm20608_init();
 
 	return motion_mcu_init();
+}
+
+void motion_get_info(struct motion_info *info)
+{
+	info->direct = g_direct;
+	info->firmware_version = g_direct ? 0 : g_mcu_firmware_version;
+	info->hardware_info = g_direct ? 0 : g_mcu_hardware_info;
 }
 
 void motion_fini(void)

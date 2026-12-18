@@ -20,7 +20,15 @@ struct motion_sample {
  * ICM-20608 on the bus, every other board a microcontroller that sends the
  * sensor data in framed packets. Call after syscon_init().
  */
+struct motion_info {
+	bool direct; /* true for the ICM-20608 */
+	/* Microcontroller only, zero for the ICM-20608 */
+	uint16_t firmware_version;
+	uint16_t hardware_info;
+};
+
 int motion_init(void);
+void motion_get_info(struct motion_info *info);
 void motion_fini(void);
 int motion_start(void);
 int motion_stop(void);
