@@ -74,8 +74,9 @@ int msif_write_sector(uint32_t sector, const void *buff);
  */
 int msif_read_sectors(uint32_t sector, uint32_t count, void *buff);
 /*
- * The same for a write from buff. A failed write may have changed some of
- * the sectors.
+ * The same for a write from buff. A write protected card gets
+ * MSIF_ERROR_WRITE_PROTECTED before any data moves, msif_write_sector()
+ * checks the same. A failed write may have changed some of the sectors.
  */
 int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff);
 /*

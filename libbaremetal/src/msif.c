@@ -1342,14 +1342,31 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	return MSIF_OK;
 }
 
+/* MSIF_ERROR_WRITE_PROTECTED when the card status says so */
+static int ms_check_writable(void)
+{
+	struct msif_info info;
+	int ret = msif_get_info(&info);
+
+	if (ret)
+		return ret;
+
+	return info.write_protected ? MSIF_ERROR_WRITE_PROTECTED : MSIF_OK;
+}
+
 int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 {
 	const uint8_t *ptr = buff;
+	int ret;
 
 	if (count == 0)
 		return MSIF_OK;
 	if (!msif_sectors_valid(sector, count, buff))
 		return MSIF_ERROR_ARGUMENT;
+
+	ret = ms_check_writable();
+	if (ret)
+		return ret;
 
 	if (msif_dma_enabled)
 		return msif_seq_transfer(msif_seq_write_program,
@@ -1359,9 +1376,8 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 					 buff);
 
 	for (uint32_t i = 0; i < count; i++) {
-		int ret = ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector + i,
-					     ptr + i * MS_SECTOR_SIZE);
-
+		ret = ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector + i,
+					 ptr + i * MS_SECTOR_SIZE);
 		if (ret)
 			return ret;
 	}
@@ -1371,6 +1387,11 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 
 int msif_write_sector(uint32_t sector, const void *buff)
 {
+	int ret = ms_check_writable();
+
+	if (ret)
+		return ret;
+
 	return ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector, buff);
 }
 
