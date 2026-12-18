@@ -22,6 +22,8 @@ enum gpio_bus {
 #define GPIO_PORT_GAMECARD_LED 6
 #define GPIO_PORT_PS_LED       7
 #define GPIO_PORT_HDMI_BRIDGE  15
+#define GPIO_PORT_MOTION_OUT   27
+#define GPIO_PORT_MOTION_IN    28
 
 /* Ports on GPIO_BUS_1 */
 #define GPIO1_PORT_LCD 7 /* Second LCD enable, with GPIO_PORT_OLED_LCD */
