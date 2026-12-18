@@ -21,13 +21,14 @@
 #define WHITE  RGBA8(255, 255, 255, 255)
 #define BLACK  RGBA8(0, 0, 0, 255)
 
-void draw_rectangle(int x, int y, int w, int h, uint32_t color);
+/*
+ * The framebuffer the draw and font functions write to, with the pitch and
+ * size of the display. 0, the default, draws into the framebuffer shown.
+ */
+void draw_set_framebuffer(uint32_t addr);
 
-static inline void draw_pixel(int x, int y, uint32_t color)
-{
-	const struct display_config *config = display_get_current_config();
-	*(uint32_t *)(config->addr + 4 * (x + y * config->pitch)) = color;
-}
+void draw_pixel(int x, int y, uint32_t color);
+void draw_rectangle(int x, int y, int w, int h, uint32_t color);
 
 static inline void draw_fill_screen(uint32_t color)
 {
