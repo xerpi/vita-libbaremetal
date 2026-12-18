@@ -149,14 +149,19 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	    (msif_key[0] != 0)) {
 		msif_init();
 		syscon_msif_set_power(true);
-		msif_setup(msif_key);
-		LOG("MS auth done!\n");
+		int msif_ret = msif_setup(msif_key);
 
 		uint8_t sector[MS_SECTOR_SIZE];
-		msif_read_sector(0, sector);
-		LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
+		if (msif_ret == MSIF_OK)
+			msif_ret = msif_read_sector(0, sector);
 
-		msif_test_dma();
+		if (msif_ret == MSIF_OK) {
+			LOG("MS auth done!\n");
+			LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
+			msif_test_dma();
+		} else {
+			LOG("MS setup or first read failed: %d\n", msif_ret);
+		}
 	}
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED,
