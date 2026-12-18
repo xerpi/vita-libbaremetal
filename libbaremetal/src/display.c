@@ -6,13 +6,12 @@
 #include "lcd.h"
 #include "hdmi.h"
 #include "libc.h"
+#include "utils.h"
 
 #define FB_ADDR 0x20000000
 
-#define DISPLAY_PANEL_WIDTH  960
-#define DISPLAY_PANEL_HEIGHT 544
-#define DISPLAY_HDMI_WIDTH   1280
-#define DISPLAY_HDMI_HEIGHT  720
+/* The IFTU wants the pitch in pixels aligned to this */
+#define DISPLAY_PITCH_ALIGN 16
 
 /* clang-format off */
 static const struct iftu_csc_params display_csc_identity = {
@@ -142,23 +141,23 @@ static void display_start_dsi(enum dsi_bus bus, uint32_t vic,
 	dsi_start_display(bus, vic, start_mode);
 }
 
-static void display_init_oled(void)
+static void display_init_oled(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_OLED);
-	display_start_dsi(DSI_BUS_OLED_LCD, DSI_VIC_PANEL_60HZ, 1);
+	display_start_dsi(DSI_BUS_OLED_LCD, vic, 1);
 	oled_init();
 }
 
-static void display_init_lcd(void)
+static void display_init_lcd(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_LCD);
-	display_start_dsi(DSI_BUS_OLED_LCD, DSI_VIC_PANEL_60HZ, 1);
+	display_start_dsi(DSI_BUS_OLED_LCD, vic, 1);
 	lcd_init();
 }
 
-static void display_init_hdmi(void)
+static void display_init_hdmi(uint32_t vic)
 {
-	display_start_dsi(DSI_BUS_HDMI, DSI_VIC_720P60, 0);
+	display_start_dsi(DSI_BUS_HDMI, vic, 0);
 	hdmi_init();
 
 	if (hdmi_get_hpd_state())
@@ -168,26 +167,28 @@ static void display_init_hdmi(void)
 void display_init(enum display_type type)
 {
 	enum iftu_bus bus = IFTU_BUS_OLED_LCD;
-	uint32_t width = DISPLAY_PANEL_WIDTH;
-	uint32_t height = DISPLAY_PANEL_HEIGHT;
+	uint32_t vic = DSI_VIC_PANEL_60HZ;
+	uint32_t width = 0, height = 0;
 
 	switch (type) {
 	case DISPLAY_TYPE_OLED:
-		display_init_oled();
+		display_init_oled(vic);
 		break;
 	case DISPLAY_TYPE_LCD:
-		display_init_lcd();
+		display_init_lcd(vic);
 		break;
 	case DISPLAY_TYPE_HDMI:
-		display_init_hdmi();
 		bus = IFTU_BUS_HDMI;
-		width = DISPLAY_HDMI_WIDTH;
-		height = DISPLAY_HDMI_HEIGHT;
+		vic = DSI_VIC_720P60;
+		display_init_hdmi(vic);
 		break;
 	}
 
+	/* Only valid once the panel is set, the LCD has its own timings */
+	dsi_get_dimensions_for_vic(vic, &width, &height);
+
 	current_config.addr = FB_ADDR;
-	current_config.pitch = width;
+	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
 	current_config.width = width;
 	current_config.height = height;
 
