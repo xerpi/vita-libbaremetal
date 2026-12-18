@@ -685,6 +685,21 @@ static int ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
 	return ms_reg_int_wait(MS_INT_REG_CED);
 }
 
+/* A one sector write command through the FIFO, the same steps as a read */
+static int ms_write_long_data(uint8_t cmd, uint32_t address, const void *buff)
+{
+	int ret = ms_ex_set_cmd(cmd, address);
+
+	if (ret)
+		return ret;
+
+	ret = ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	if (ret)
+		return ret;
+
+	return ms_reg_int_wait(MS_INT_REG_CED);
+}
+
 /* Reset the sequencer and restore the config register afterwards */
 static int msif_seq_reset(void)
 {
@@ -1335,8 +1350,8 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 					 buff);
 
 	for (uint32_t i = 0; i < count; i++) {
-		int ret =
-			msif_write_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+		int ret = ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector + i,
+					     ptr + i * MS_SECTOR_SIZE);
 
 		if (ret)
 			return ret;
@@ -1345,19 +1360,9 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 	return MSIF_OK;
 }
 
-/* Writes take the same BREQ, data, CED steps as reads */
 int msif_write_sector(uint32_t sector, const void *buff)
 {
-	int ret = ms_ex_set_cmd(MSPRO_CMD_WRITE_DATA, sector);
-
-	if (ret)
-		return ret;
-
-	ret = ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
-	if (ret)
-		return ret;
-
-	return ms_reg_int_wait(MS_INT_REG_CED);
+	return ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector, buff);
 }
 
 int msif_read_atrb(uint32_t address, void *buff)
