@@ -16,6 +16,10 @@
 
 #define GPIO_INT_GATES 5
 
+/* INT_MODE: a 2 bit GPIO_INT_MODE_* field per port, 16 ports a register */
+#define GPIO_INT_MODE_SHIFT(port) (2 * ((port) % 16))
+#define GPIO_INT_MODE_FIELD	  3
+
 static void *const gpio_bases[] = {
 	[GPIO_BUS_0] = GPIO0_BASE,
 	[GPIO_BUS_1] = GPIO1_BASE,
@@ -74,9 +78,10 @@ void gpio_port_clear(enum gpio_bus bus, int port)
 void gpio_set_intr_mode(enum gpio_bus bus, int port, int mode)
 {
 	void *base = gpio_bases[bus];
-	uint32_t off = 2 * (port % 16);
+	uint32_t shift = GPIO_INT_MODE_SHIFT(port);
 
-	clrsetbits32(base + GPIO_REG_INT_MODE(port), 3 << off, mode << off);
+	clrsetbits32(base + GPIO_REG_INT_MODE(port),
+		     GPIO_INT_MODE_FIELD << shift, mode << shift);
 
 	dmb();
 }
