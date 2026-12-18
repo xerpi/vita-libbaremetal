@@ -38,6 +38,11 @@ void msif_read_sector(uint32_t sector, void *buff);
  * msif_setup() should run again before the next transfer.
  */
 int msif_read_sectors(uint32_t sector, uint32_t count, void *buff);
+/*
+ * The same for a write from buff. A failed write may have changed some of
+ * the sectors.
+ */
+int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff);
 void msif_read_atrb(uint32_t address, void *buff);
 void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
 void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size);

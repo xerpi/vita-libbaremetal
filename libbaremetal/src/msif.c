@@ -50,6 +50,7 @@
 #define MSIF_SEQ_CONTROL_DONE	  0x0004
 #define MSIF_SEQ_CONTROL_DONE_ACK 0x0008
 #define MSIF_SEQ_CONTROL_READ	  0x00E0 /* Set up for a sector read */
+#define MSIF_SEQ_CONTROL_WRITE	  0x0090 /* Set up for a sector write */
 
 /* The low byte of MSIF_REG_SEQ_ADDRESS is where the program stopped */
 #define MSIF_SEQ_ADDRESS_PC_MASK 0x00FF
@@ -238,6 +239,37 @@ static const uint16_t msif_seq_read_program[] = {
 	0xA184,				/* set, go to 56 */
 	0x4700, 0x0004, 0xA2CA,		/* code 4, go to 1 */
 	0x4700, 0x0003, 0xA2C7,		/* 56: code 3, go to 1 */
+};
+
+/* The same for a sector write. It sends no STOP */
+static const uint16_t msif_seq_write_program[] = {
+	0xA282,				/* 0: go to 2 */
+	0x0301,				/* 1: end of every error path */
+	0x2721, 0x9807,			/* 2: EX_SET_CMD, 7 bytes */
+	0x030B,
+	0x89B8, 0xFFBE, 0xFFBE,		/* 5: INT ERR or CMDNK */
+	0xA194,				/* go to 28 */
+	0x8900, 0xFF5F, 0xFF5F,		/* INT BREQ or CED */
+	0xA0A5,				/* neither, go to 49 */
+	0x27A4, 0xDA00,			/* WRITE_LONG_DATA, 512 bytes */
+	0x030B,
+	0x8460, 0x0000,			/* one sector less */
+	0xA1F3,				/* back to 5 while some are left */
+	0x89B8, 0xFFBE, 0xFFBE,		/* INT ERR or CMDNK */
+	0xA186,				/* go to 28 */
+	0x8900, 0xFF5F, 0xFF5F,		/* INT BREQ or CED */
+	0xA097,				/* neither, go to 49 */
+	0x0000,				/* 27: halt, done */
+	0x8900, 0x0040, 0xFFBE,		/* 28: INT ERR without CMDNK */
+	0xA184,				/* no, go to 35 */
+	0x4700, 0x0003, 0xA2DF,		/* code 3, go to 1 */
+	0x8900, 0x0041, 0xFFBE,		/* 35: INT ERR and CMDNK */
+	0xA184,				/* no, go to 42 */
+	0x4700, 0x000A, 0xA2D8,		/* code 10, go to 1 */
+	0x8900, 0x0000, 0xFFFE,		/* 42: INT CMDNK */
+	0xA084,				/* no, go to 49 */
+	0x4700, 0x0001, 0xA2D1,		/* code 1, go to 1 */
+	0x4700, 0x0004, 0xA2CE,		/* 49: code 4, go to 1 */
 };
 /* clang-format on */
 
@@ -1029,6 +1061,14 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	return msif_seq_transfer(msif_seq_read_program,
 				 ARRAY_SIZE(msif_seq_read_program),
 				 MSIF_SEQ_CONTROL_READ, MSPRO_CMD_READ_DATA,
+				 sector, count, buff);
+}
+
+int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
+{
+	return msif_seq_transfer(msif_seq_write_program,
+				 ARRAY_SIZE(msif_seq_write_program),
+				 MSIF_SEQ_CONTROL_WRITE, MSPRO_CMD_WRITE_DATA,
 				 sector, count, buff);
 }
 
