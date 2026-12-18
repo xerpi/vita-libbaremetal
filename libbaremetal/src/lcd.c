@@ -321,7 +321,7 @@ int lcd_init(void)
 	bool already_on;
 	int ret;
 
-	spi_init(SPI_BUS_OLED_LCD);
+	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_INT_CONTROL_LCD);
 	pervasive_clock_disable_spi(SPI_BUS_OLED_LCD);
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_OLED_LCD,

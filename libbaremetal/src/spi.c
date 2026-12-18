@@ -20,32 +20,46 @@
 
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 
-/* DMA_CONTROL and INT_CONTROL values of the OLED panel bus */
-#define SPI_DMA_CONTROL_DBI  0xF
-#define SPI_INT_CONTROL_OLED 3
+#define SPI_DMA_CONTROL_DBI 0xF
 
 static void *const spi_bases[] = {
 	[SPI_BUS_0] = SPI0_BASE,
 	[SPI_BUS_2] = SPI2_BASE,
 };
 
-int spi_init(enum spi_bus bus)
+static void spi_power_on(enum spi_bus bus)
 {
-	void *base = spi_bases[bus];
-
 	pervasive_clock_enable_spi(bus);
 	pervasive_reset_exit_spi(bus);
+}
 
-	if (bus == SPI_BUS_OLED_LCD) {
-		write32(SPI_CONTROL_DBI, base + SPI_REG_CONTROL);
-		write32(SPI_DMA_CONTROL_DBI, base + SPI_REG_DMA_CONTROL);
-		write32(SPI_INT_CONTROL_OLED, base + SPI_REG_INT_CONTROL);
-	}
-
+static void spi_clear_mode(void *base)
+{
 	write32(0, base + SPI_REG_MODE);
 	read32(base + SPI_REG_MODE);
 
 	dsb();
+}
+
+int spi_init(enum spi_bus bus)
+{
+	spi_power_on(bus);
+	spi_clear_mode(spi_bases[bus]);
+
+	return 0;
+}
+
+int spi_init_dbi(enum spi_bus bus, uint32_t int_control)
+{
+	void *base = spi_bases[bus];
+
+	spi_power_on(bus);
+
+	write32(SPI_CONTROL_DBI, base + SPI_REG_CONTROL);
+	write32(SPI_DMA_CONTROL_DBI, base + SPI_REG_DMA_CONTROL);
+	write32(int_control, base + SPI_REG_INT_CONTROL);
+
+	spi_clear_mode(base);
 
 	return 0;
 }
