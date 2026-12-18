@@ -603,13 +603,26 @@ static int ms_get_reg_int(uint8_t *reg_int)
 	return ms_tpc_read(MS_TPC_GET_INT, reg_int, sizeof(*reg_int), false);
 }
 
-/* Poll the card INT register until one of bits is set */
-static void ms_reg_int_wait(uint8_t bits)
+/*
+ * Poll the card INT register until one of bits is set. ERR or CMDNK end the
+ * wait early, the card failed or refused the command.
+ */
+static int ms_reg_int_wait(uint8_t bits)
 {
 	uint8_t reg_int;
+	int ret = MSIF_ERROR_TIMEOUT;
 
-	POLL_UNTIL(ms_get_reg_int(&reg_int) >= 0 && (reg_int & bits),
-		   MS_REG_INT_TRIES);
+	for (uint32_t tries = MS_REG_INT_TRIES; tries; tries--) {
+		ret = ms_get_reg_int(&reg_int);
+		if (ret)
+			continue;
+		if (reg_int & (MS_INT_REG_ERR | MS_INT_REG_CMDNK))
+			return MSIF_ERROR_CARD;
+		if (reg_int & bits)
+			return MSIF_OK;
+	}
+
+	return ret ? ret : MSIF_ERROR_TIMEOUT;
 }
 
 static int ms_set_short_data_size(uint32_t size)
