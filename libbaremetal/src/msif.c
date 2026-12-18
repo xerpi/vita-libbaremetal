@@ -37,10 +37,14 @@
 #define MSIF_STATUS_UNK1      0x2000
 #define MSIF_STATUS_FIFO_RW   0x4000
 
-#define MSIF_SYSTEM_RESET  0x8000
+#define MSIF_SYSTEM_RESET	0x8000
+/* The sequencer needs it, and reads of MSIF_REG_STATUS then clear its events */
+#define MSIF_SYSTEM_SRAC	0x4000
+#define MSIF_SYSTEM_BSY_MASK	0x0007
+#define MSIF_SYSTEM_BSY_DEFAULT 0x0005
 /* Host interface mode, the same bits as MS_SYS_*. Neither set: parallel 4 */
-#define MSIF_SYSTEM_SERIAL 0x0080
-#define MSIF_SYSTEM_PAR8   0x0040
+#define MSIF_SYSTEM_SERIAL	0x0080
+#define MSIF_SYSTEM_PAR8	0x0040
 
 /* TPC codes, as in Linux include/linux/memstick.h */
 #define MS_TPC_READ_LONG_DATA	0x02
@@ -473,11 +477,8 @@ static void msif_reset(void)
 	ms_wait_not_reset();
 
 	tmp = read16(MSIF_BASE + MSIF_REG_SYSTEM);
-	/*
-	 * Enabling this doesn't work. Default value = 0x20A5.
-	tmp &= 0xFFF8;
-	tmp |= 0x4005;
-	*/
+	tmp &= ~MSIF_SYSTEM_BSY_MASK;
+	tmp |= MSIF_SYSTEM_SRAC | MSIF_SYSTEM_BSY_DEFAULT;
 	write16(tmp, MSIF_BASE + MSIF_REG_SYSTEM);
 
 	ms_reg_int_wait_ced();
