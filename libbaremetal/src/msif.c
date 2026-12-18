@@ -322,6 +322,31 @@ static int ms_set_short_data_size(uint32_t size)
 	return 0;
 }
 
+/* Reset the sequencer and restore the config register afterwards */
+static void msif_seq_reset(void)
+{
+	uint32_t val;
+	uint16_t tmp;
+
+	val = read32(MSIF_BASE + MSIF_REG_CONFIG);
+
+	tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+	tmp |= MSIF_SEQ_RESET_START;
+	write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
+
+	while (1) {
+		tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+		if (!(tmp & MSIF_SEQ_RESET_START)) {
+			write32(val, MSIF_BASE + MSIF_REG_CONFIG);
+
+			tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+			tmp |= MSIF_SEQ_RESET_UNK2;
+			write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
+			break;
+		}
+	}
+}
+
 static void msif_set_clock_for_bus_mode(uint32_t bus_mode)
 {
 	uint32_t clock;
@@ -389,29 +414,11 @@ static void msif_update_config(uint32_t val, uint32_t keep_mask)
 
 static void msif_reset(void)
 {
-	uint32_t val;
 	uint16_t tmp;
 
 	msif_set_clock_for_bus_mode(1);
 
-	/* Reset the sequencer and restore the config register afterwards */
-	val = read32(MSIF_BASE + MSIF_REG_CONFIG);
-
-	tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
-	tmp |= MSIF_SEQ_RESET_START;
-	write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
-
-	while (1) {
-		tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
-		if (!(tmp & MSIF_SEQ_RESET_START)) {
-			write32(val, MSIF_BASE + MSIF_REG_CONFIG);
-
-			tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
-			tmp |= MSIF_SEQ_RESET_UNK2;
-			write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
-			break;
-		}
-	}
+	msif_seq_reset();
 
 	/* Reset the interface */
 	tmp = read16(MSIF_BASE + MSIF_REG_SYSTEM);
