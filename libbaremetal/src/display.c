@@ -124,40 +124,40 @@ static void display_iftu_setup(enum iftu_bus bus)
 	iftu_bus_enable(bus);
 }
 
-/* Feed the pixel clock, take the DSI bus out of reset and start the video */
-static void display_start_dsi(enum dsi_bus bus, uint32_t vic,
+/* Feed the pixel clock, take the DSI head out of reset and start the video */
+static void display_start_dsi(enum dsi_head head, uint32_t vic,
 			      uint32_t start_mode)
 {
 	uint32_t pixelclock;
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
-	pervasive_dsi_set_pixelclock(bus, pixelclock);
-	pervasive_clock_enable_dsi(bus, PERVASIVE_DSI_CLOCK_ALL);
-	pervasive_reset_exit_dsi(bus, PERVASIVE_DSI_RESET_ALL);
+	pervasive_dsi_set_pixelclock(head, pixelclock);
+	pervasive_clock_enable_dsi(head, PERVASIVE_DSI_CLOCK_ALL);
+	pervasive_reset_exit_dsi(head, PERVASIVE_DSI_RESET_ALL);
 
 	dsi_init();
-	dsi_start_master(bus, vic);
-	dsi_start_display(bus, vic, start_mode);
+	dsi_start_master(head, vic);
+	dsi_start_display(head, vic, start_mode);
 }
 
 static void display_init_oled(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_OLED);
-	display_start_dsi(DSI_BUS_OLED_LCD, vic, 1);
+	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
 	oled_init();
 }
 
 static void display_init_lcd(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_LCD);
-	display_start_dsi(DSI_BUS_OLED_LCD, vic, 1);
+	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
 	lcd_init();
 }
 
 static void display_init_hdmi(uint32_t vic)
 {
-	display_start_dsi(DSI_BUS_HDMI, vic, 0);
+	display_start_dsi(DSI_HEAD_HDMI, vic, 0);
 	hdmi_init();
 
 	if (hdmi_get_hpd_state())

@@ -288,7 +288,7 @@ static const struct dsi_vic_mode dsi_vic_modes[] = {
 };
 /* clang-format on */
 
-static int dsi_lanes_for_bus[] = { [DSI_BUS_0] = 2, [DSI_BUS_1] = 3 };
+static int dsi_lanes_for_head[] = { [DSI_HEAD_0] = 2, [DSI_HEAD_1] = 3 };
 
 /*
  * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
@@ -311,13 +311,13 @@ static const struct {
 };
 
 static void *const dsi_bases[] = {
-	[DSI_BUS_0] = DSI0_BASE,
-	[DSI_BUS_1] = DSI1_BASE,
+	[DSI_HEAD_0] = DSI0_BASE,
+	[DSI_HEAD_1] = DSI1_BASE,
 };
 
-static int dsi_output_for_bus(enum dsi_bus bus)
+static int dsi_output_for_head(enum dsi_head head)
 {
-	if (bus == DSI_BUS_0)
+	if (head == DSI_HEAD_0)
 		return dsi_panel == DSI_PANEL_LCD ? 1 : 0;
 	return 2;
 }
@@ -667,10 +667,10 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
  */
 static const uint32_t dsi_start_mode_controls[] = { 2, 2, 3, 4 };
 
-static uint32_t dsi_start_mode_control(enum dsi_bus bus, uint32_t start_mode)
+static uint32_t dsi_start_mode_control(enum dsi_head head, uint32_t start_mode)
 {
-	if ((start_mode == 1 && bus == DSI_BUS_0) ||
-	    (start_mode == 2 && bus == DSI_BUS_1) || start_mode - 1 > 3)
+	if ((start_mode == 1 && head == DSI_HEAD_0) ||
+	    (start_mode == 2 && head == DSI_HEAD_1) || start_mode - 1 > 3)
 		return 1;
 
 	return dsi_start_mode_controls[start_mode - 1];
@@ -729,7 +729,7 @@ int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 	return 0;
 }
 
-void dsi_start_master(enum dsi_bus bus, uint32_t vic)
+void dsi_start_master(enum dsi_head head, uint32_t vic)
 {
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
@@ -737,12 +737,12 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	uint32_t program_length;
 	const struct dsi_phy_timing *phy;
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	void *base = dsi_bases[bus];
-	int lanes = dsi_lanes_for_bus[bus];
-	int output = dsi_output_for_bus(bus);
+	void *base = dsi_bases[head];
+	int lanes = dsi_lanes_for_head[head];
+	int output = dsi_output_for_head(head);
 	uint32_t i;
 
-	pervasive_dsi_control_clear(bus);
+	pervasive_dsi_control_clear(head);
 
 	write32(0, base + DSI_REG_INTERRUPT_ENABLE);
 	write32(1, base + DSI_REG_DSI_START);
@@ -780,7 +780,7 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 			base + DSI_REG_CLOCK_LANE_TIMING);
 	}
 
-	if (bus == DSI_BUS_1) {
+	if (head == DSI_HEAD_1) {
 		write32(DSI_LANE_ENABLE(3), base + DSI_REG_LANE_ENABLE);
 		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
 		write32(1, base + DSI_REG_PHY_RESET);
@@ -810,10 +810,10 @@ void dsi_start_master(enum dsi_bus bus, uint32_t vic)
 	write32(1, base + DSI_REG_COMMAND_MODE);
 }
 
-void dsi_stop_master(enum dsi_bus bus)
+void dsi_stop_master(enum dsi_head head)
 {
-	void *base = dsi_bases[bus];
-	int lanes = dsi_lanes_for_bus[bus];
+	void *base = dsi_bases[head];
+	int lanes = dsi_lanes_for_head[head];
 
 	POLL_UNTIL((read32(base + DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
 		   POLL_TRIES);
@@ -828,16 +828,16 @@ void dsi_stop_master(enum dsi_bus bus)
 	write32(1, base + DSI_REG_PHY_RESET);
 	dsb();
 
-	pervasive_dsi_control_set(bus);
+	pervasive_dsi_control_set(head);
 }
 
-void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
+void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 {
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
-	void *base = dsi_bases[bus];
-	int lanes = dsi_lanes_for_bus[bus];
+	void *base = dsi_bases[head];
+	int lanes = dsi_lanes_for_head[head];
 	uint32_t htotal = mode->htotal;
 	uint32_t vtotal = mode->vtotal;
 	uint32_t vfp = mode->vfp;
@@ -951,9 +951,9 @@ void dsi_start_display(enum dsi_bus bus, uint32_t vic, uint32_t start_mode)
 	write32(read32(base + DSI_REG_INTERRUPT_STATUS),
 		base + DSI_REG_INTERRUPT_STATUS);
 	write32(DSI_INTERRUPT_FRAME, base + DSI_REG_INTERRUPT_ENABLE);
-	write32(bus ? 1 : 0, base + DSI_REG_CONTINUOUS_CLOCK);
+	write32(head ? 1 : 0, base + DSI_REG_CONTINUOUS_CLOCK);
 	write32(0xFFFFFFFF, base + DSI_REG_VIDEO_PROGRAM_START);
-	write32(dsi_start_mode_control(bus, start_mode),
+	write32(dsi_start_mode_control(head, start_mode),
 		base + DSI_REG_CONTROL);
 
 	dmb();
