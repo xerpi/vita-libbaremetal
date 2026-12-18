@@ -24,6 +24,9 @@
 /* Plane registers, one block per plane of each bus */
 #define IFTU_PLANE_BASE(bus, plane) (iftu_bases[bus] + (plane) * 0x1000)
 
+#define IFTU_PLANE_STATUS	       0x004
+#define IFTU_PLANE_STATUS_SCANOUT_BANK BIT(1) /* Bank on screen now */
+
 #define IFTU_PLANE_ALPHA_VALUE		 0x08C
 #define IFTU_PLANE_ALPHA_CONTROL	 0x0A0
 #define IFTU_PLANE_ALPHA_CONTROL_DISABLE BIT(0)
@@ -134,6 +137,26 @@ void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
 
 	write32(bank, cregs + IFTU_CREG_PLANE_BANK_SELECT(plane));
 	dmb();
+}
+
+enum iftu_bank iftu_plane_get_selected_bank(enum iftu_bus bus,
+					    enum iftu_plane plane)
+{
+	void *cregs = IFTU_CREG_BASE(bus);
+
+	return read32(cregs + IFTU_CREG_PLANE_BANK_SELECT(plane)) ? IFTU_BANK_1
+								  : IFTU_BANK_0;
+}
+
+enum iftu_bank iftu_plane_get_scanout_bank(enum iftu_bus bus,
+					   enum iftu_plane plane)
+{
+	void *regs = IFTU_PLANE_BASE(bus, plane);
+
+	return (read32(regs + IFTU_PLANE_STATUS) &
+		IFTU_PLANE_STATUS_SCANOUT_BANK)
+		       ? IFTU_BANK_1
+		       : IFTU_BANK_0;
 }
 
 void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl)

@@ -16,6 +16,11 @@ enum iftu_plane {
 	IFTU_PLANE_B = 1
 };
 
+/*
+ * Each plane has two configuration banks. The plane shows the selected bank,
+ * a newly selected one takes over at the next frame. Loading the bank that is
+ * not on screen and then selecting it changes the picture without tearing.
+ */
 enum iftu_bank {
 	IFTU_BANK_0 = 0,
 	IFTU_BANK_1 = 1
@@ -67,6 +72,12 @@ struct iftu_csc_params {
 void iftu_bus_enable(enum iftu_bus bus);
 void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
 			    enum iftu_bank bank);
+/* The bank last selected, it may not be on screen yet */
+enum iftu_bank iftu_plane_get_selected_bank(enum iftu_bus bus,
+					    enum iftu_plane plane);
+/* The bank the plane is scanning out now */
+enum iftu_bank iftu_plane_get_scanout_bank(enum iftu_bus bus,
+					   enum iftu_plane plane);
 /* Blending modes for iftu_bus_alpha_blending_control() */
 #define IFTU_BLENDING_NORMAL	  0
 #define IFTU_BLENDING_SUBTRACTIVE 0x1
