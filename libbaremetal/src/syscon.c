@@ -285,6 +285,14 @@ void syscon_msif_set_power(bool enable)
 		   0);
 }
 
+int syscon_motion_set_power(bool enable)
+{
+	uint8_t param = enable;
+
+	return syscon_cmd(SYSCON_CMD_MOTION_SET_POWER, &param, sizeof(param),
+			  nullptr, 0);
+}
+
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state)
 {
 	uint8_t params[2] = { state, device };
