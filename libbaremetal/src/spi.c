@@ -20,6 +20,10 @@
 
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 
+/* DMA_CONTROL and INT_CONTROL values of the OLED panel bus */
+#define SPI_DMA_CONTROL_DBI  0xF
+#define SPI_INT_CONTROL_OLED 3
+
 static void *const spi_bases[] = {
 	[SPI_BUS_0] = SPI0_BASE,
 	[SPI_BUS_2] = SPI2_BASE,
@@ -34,8 +38,8 @@ int spi_init(enum spi_bus bus)
 
 	if (bus == SPI_BUS_OLED_LCD) {
 		write32(SPI_CONTROL_DBI, base + SPI_REG_CONTROL);
-		write32(0xF, base + SPI_REG_DMA_CONTROL);
-		write32(3, base + SPI_REG_INT_CONTROL);
+		write32(SPI_DMA_CONTROL_DBI, base + SPI_REG_DMA_CONTROL);
+		write32(SPI_INT_CONTROL_OLED, base + SPI_REG_INT_CONTROL);
 	}
 
 	write32(0, base + SPI_REG_MODE);
