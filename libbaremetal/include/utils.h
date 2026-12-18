@@ -90,6 +90,28 @@ static inline void clrbits32(volatile void *addr, uint32_t clear)
 	write32(read32(addr) & ~clear, addr);
 }
 
+/* Byte by byte loads, for fields at any alignment */
+static inline uint16_t le_uint16_t_load(const void *addr)
+{
+	const uint8_t *p = addr;
+
+	return p[0] | (p[1] << 8);
+}
+
+static inline uint16_t be_uint16_t_load(const void *addr)
+{
+	const uint8_t *p = addr;
+
+	return (p[0] << 8) | p[1];
+}
+
+static inline uint32_t le_uint32_t_load(const void *addr)
+{
+	const uint8_t *p = addr;
+
+	return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
 static inline uint64_t be_uint64_t_load(const void *addr)
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
