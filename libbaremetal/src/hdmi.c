@@ -90,6 +90,9 @@ static const struct reg_sequence adv7533_cec_fixed_registers[] = {
 };
 /* clang-format on */
 
+/* For 2, 3 and 4 lanes */
+static const uint8_t adv7533_clock_div_by_lanes[] = { 6, 4, 3 };
+
 static void hdmi_write(uint8_t addr, uint8_t reg, uint8_t data)
 {
 	uint8_t buffer[2] = { reg, data };
@@ -157,8 +160,6 @@ int hdmi_get_hpd_state(void)
 
 int hdmi_connect(void)
 {
-	static const uint8_t clock_div_by_lanes[] = { 6, 4,
-						      3 }; /* 2, 3, 4 lanes */
 	constexpr uint32_t lanes = 3;
 
 	int i;
@@ -185,7 +186,7 @@ int hdmi_connect(void)
 
 	/* Set pixel clock divider mode */
 	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_CLOCK_DIV,
-		   clock_div_by_lanes[lanes - 2]
+		   adv7533_clock_div_by_lanes[lanes - 2]
 			   << ADV7533_CEC_DSI_CLOCK_DIV_SHIFT);
 
 	/* Disable internal timing generator */

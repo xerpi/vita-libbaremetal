@@ -666,15 +666,15 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
  * The CONTROL value of a start mode: start mode 1 on head 0, start mode 2 on
  * head 1 and any start mode outside 1 to 4 write 1.
  */
+static const uint32_t dsi_start_mode_controls[] = { 2, 2, 3, 4 };
+
 static uint32_t dsi_start_mode_control(enum dsi_bus bus, uint32_t start_mode)
 {
-	static const uint32_t controls[] = { 2, 2, 3, 4 };
-
 	if ((start_mode == 1 && bus == DSI_BUS_0) ||
 	    (start_mode == 2 && bus == DSI_BUS_1) || start_mode - 1 > 3)
 		return 1;
 
-	return controls[start_mode - 1];
+	return dsi_start_mode_controls[start_mode - 1];
 }
 
 void dsi_set_panel(enum dsi_panel panel)
