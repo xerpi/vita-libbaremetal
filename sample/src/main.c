@@ -12,6 +12,7 @@
 #include <baremetal/display.h>
 #include <baremetal/ctrl.h>
 #include <baremetal/touch.h>
+#include <baremetal/motion.h>
 #include <baremetal/msif.h>
 #include <baremetal/draw.h>
 #include <baremetal/font.h>
@@ -84,6 +85,15 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			TOUCH_MAX_REPORT_FRONT, TOUCH_MAX_REPORT_BACK);
 	touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0xFF, 0xFF);
 
+	struct motion_info motion_info;
+	struct motion_sample motion_last = {};
+	int motion_ret = motion_init();
+
+	if (motion_ret == 0)
+		motion_ret = motion_start();
+	motion_get_info(&motion_info);
+	LOG("Motion init: %d\n", motion_ret);
+
 	LOG("Init done!\n");
 
 	draw_fill_screen(BLACK);
@@ -108,6 +118,11 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08" PRIX32,
 			  syscon_get_hardware_info());
+
+	font_draw_stringf(50, 220, WHITE,
+			  "Motion: %s, init %d, firmware 0x%04X",
+			  motion_info.direct ? "ICM-20608" : "microcontroller",
+			  motion_ret, motion_info.firmware_version);
 
 	while (1) {
 		struct ctrl_data ctrl;
@@ -139,6 +154,25 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 				  touch.front[0].id, touch.front[0].force,
 				  touch.front[0].x, touch.front[0].y);
 
+		struct motion_sample motion[16];
+		int motion_num = motion_read(motion, ARRAY_SIZE(motion));
+
+		for (int i = 0; i < motion_num; i++) {
+			if (motion[i].flags & MOTION_SAMPLE_ACCEL)
+				memcpy(motion_last.accel, motion[i].accel,
+				       sizeof(motion_last.accel));
+			if (motion[i].flags & MOTION_SAMPLE_GYRO)
+				memcpy(motion_last.gyro, motion[i].gyro,
+				       sizeof(motion_last.gyro));
+		}
+
+		font_draw_stringf(50, 240, WHITE, "Accel: %6d %6d %6d",
+				  motion_last.accel[0], motion_last.accel[1],
+				  motion_last.accel[2]);
+		font_draw_stringf(50, 260, WHITE, "Gyro:  %6d %6d %6d",
+				  motion_last.gyro[0], motion_last.gyro[1],
+				  motion_last.gyro[2]);
+
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))
 			break;
 
@@ -150,6 +184,9 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		/* Add some delay between iterations, otherwise no touch data is reported */
 		mdelay(16);
 	}
+
+	motion_stop();
+	motion_fini();
 
 	syscon_reset_device(SYSCON_RESET_TYPE_COLD_RESET, 0);
 
