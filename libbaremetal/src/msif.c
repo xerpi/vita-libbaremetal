@@ -664,8 +664,8 @@ void msif_setup(const uint8_t key[32])
 	hw_info_masked =
 		sysroot_get_hardware_info() & SYSCON_HARDWARE_INFO_MODEL_MASK;
 
-	if (soc_revision) {
-		if (soc_revision == 0x100) {
+	if (soc_revision != PERVASIVE_SOC_REVISION_0) {
+		if (soc_revision == PERVASIVE_SOC_REVISION_1) {
 			uint32_t val;
 			if (hw_info_masked < SYSCON_HARDWARE_INFO_MODEL_VITA2K)
 				val = 0x35000C;

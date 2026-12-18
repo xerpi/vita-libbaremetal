@@ -6,6 +6,8 @@
 
 /* The SoC revision is in these bits of pervasive_get_soc_revision() */
 #define PERVASIVE_SOC_REVISION_MASK 0x1FF00
+#define PERVASIVE_SOC_REVISION_0    0x00000
+#define PERVASIVE_SOC_REVISION_1    0x00100
 
 uint32_t pervasive_get_soc_revision(void);
 

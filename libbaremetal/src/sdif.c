@@ -83,7 +83,7 @@ static void sdif_misc_setup(enum sdif_host host)
 	uint32_t soc =
 		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
 
-	if (soc == 0) {
+	if (soc == PERVASIVE_SOC_REVISION_0) {
 		if (!sysroot_model_is_dolce()) {
 			if (host < SDIF_HOST_WLAN_BT)
 				pervasive_sdif_set_config(host, 0x200);
@@ -93,7 +93,7 @@ static void sdif_misc_setup(enum sdif_host host)
 			else
 				pervasive_sdif_set_config(0, 0x200);
 		}
-	} else if (soc == 0x100) {
+	} else if (soc == PERVASIVE_SOC_REVISION_1) {
 		if ((syscon_get_hardware_info() &
 		     SYSCON_HARDWARE_INFO_MODEL_MASK) <
 		    SYSCON_HARDWARE_INFO_MODEL_VITA2K) {
