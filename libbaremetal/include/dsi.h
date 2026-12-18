@@ -38,9 +38,8 @@ enum dsi_panel {
 
 void dsi_init(void);
 void dsi_set_panel(enum dsi_panel panel);
-int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height);
-int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp,
-			       uint32_t *pixelclock);
+int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height);
+int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock);
 void dsi_start_master(enum dsi_head head, uint32_t vic);
 void dsi_stop_master(enum dsi_head head);
 void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode);

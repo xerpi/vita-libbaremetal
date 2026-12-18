@@ -130,7 +130,7 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 {
 	uint32_t pixelclock;
 
-	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
+	dsi_get_vic_pixel_clock(vic, 24, &pixelclock);
 
 	pervasive_dsi_set_pixelclock(head, pixelclock);
 	pervasive_clock_enable_dsi(head, PERVASIVE_DSI_CLOCK_ALL);
@@ -185,7 +185,7 @@ void display_init(enum display_type type)
 	}
 
 	/* Only valid once the panel is set, the LCD has its own timings */
-	dsi_get_dimensions_for_vic(vic, &width, &height);
+	dsi_get_vic_resolution(vic, &width, &height);
 
 	current_config.addr = FB_ADDR;
 	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);

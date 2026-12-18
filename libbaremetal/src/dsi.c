@@ -689,7 +689,7 @@ void dsi_init(void)
 		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev0, sizeof(dsi_phy_oled));
 }
 
-int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
+int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height)
 {
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	if (!mode)
@@ -713,7 +713,7 @@ int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height)
 	return 0;
 }
 
-int dsi_get_pixelclock_for_vic(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
+int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 {
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	if (!mode)
