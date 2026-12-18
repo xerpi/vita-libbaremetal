@@ -1279,9 +1279,18 @@ int msif_setup(const uint8_t key[32])
 	return MSIF_OK;
 }
 
-void msif_get_info(struct msif_info *info)
+int msif_get_info(struct msif_info *info)
 {
-	/* TODO */
+	struct ms_status_registers status;
+	int ret = ms_read_reg(0, &status, sizeof(status));
+
+	memset(info, 0, sizeof(*info));
+	if (ret)
+		return ret;
+
+	info->write_protected = !!(status.status0 & MS_STATUS0_WP);
+
+	return MSIF_OK;
 }
 
 int msif_read_sector(uint32_t sector, void *buff)

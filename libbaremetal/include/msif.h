@@ -49,7 +49,12 @@ void msif_init(void);
  * Returns MSIF_OK or a negative enum msif_error.
  */
 int msif_setup(const uint8_t key[32]);
-void msif_get_info(struct msif_info *info);
+/*
+ * Read the card status after msif_setup(). Only write_protected is filled in
+ * for now, the other fields read 0. Returns MSIF_OK or a negative enum
+ * msif_error.
+ */
+int msif_get_info(struct msif_info *info);
 /*
  * One sector through the FIFO. Like the functions below, they return MSIF_OK
  * or a negative enum msif_error.
