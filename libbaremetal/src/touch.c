@@ -15,7 +15,7 @@
 #define TOUCH_BACK_REPORT_CFG_800A 0xD0
 #define TOUCH_BACK_VENDOR_ID_800A  0x800A
 
-/* Newer baryons report the panel firmware versions and take sampling cycles */
+/* Newer baryons report the panel firmware versions and take force levels */
 #define TOUCH_BARYON_FW_VERSION 0x90002
 /* From this baryon on, one command reports everything about both panels */
 #define TOUCH_BARYON_INFO_EXT	0x1000600
@@ -156,8 +156,7 @@ void touch_init(void)
 		g_back.report_cfg = TOUCH_BACK_REPORT_CFG;
 
 	if (baryon_version > TOUCH_BARYON_FW_VERSION)
-		touch_set_sampling_cycle(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0,
-					 0);
+		touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0, 0);
 }
 
 void touch_get_panel_info(int port, struct touch_panel_info *info)
@@ -192,17 +191,17 @@ void touch_configure(int port_mask, uint8_t max_report_front,
 		   0);
 }
 
-void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
-			      uint8_t cycles_back)
+void touch_set_force_level(int port_mask, uint8_t level_front,
+			   uint8_t level_back)
 {
 	uint8_t params[8] = {};
 
 	params[0] = port_mask & 1;
-	params[1] = cycles_front;
+	params[1] = level_front;
 	params[4] = (port_mask >> 1) & 1;
-	params[5] = cycles_back;
+	params[5] = level_back;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_SET_SAMPLING_CYCLE, params, sizeof(params),
+	syscon_cmd(SYSCON_CMD_TOUCH_SET_FORCE_LEVEL, params, sizeof(params),
 		   nullptr, 0);
 }
 

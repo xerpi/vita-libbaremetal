@@ -35,8 +35,8 @@ void touch_init(void);
 void touch_get_panel_info(int port, struct touch_panel_info *info);
 void touch_configure(int port_mask, uint8_t max_report_front,
 		     uint8_t max_report_back);
-void touch_set_sampling_cycle(int port_mask, uint8_t cycles_front,
-			      uint8_t cycles_back);
+void touch_set_force_level(int port_mask, uint8_t level_front,
+			   uint8_t level_back);
 void touch_read(int port_mask, struct touch_data *data);
 
 #endif

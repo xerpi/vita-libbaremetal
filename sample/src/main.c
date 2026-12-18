@@ -76,8 +76,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	touch_init();
 	touch_configure(TOUCH_PORT_FRONT | TOUCH_PORT_BACK,
 			TOUCH_MAX_REPORT_FRONT, TOUCH_MAX_REPORT_BACK);
-	touch_set_sampling_cycle(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0xFF,
-				 0xFF);
+	touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0xFF, 0xFF);
 
 	LOG("Init done!\n");
 
