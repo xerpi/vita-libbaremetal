@@ -16,6 +16,19 @@
 #define I2C_REG_INT_STATUS    0x28 /* Write back to clear */
 #define I2C_REG_INT_ENABLE    0x2C
 
+/* INT_STATUS and INT_ENABLE bits */
+#define I2C_INT_DONE	BIT(0) /* The write or read went through */
+#define I2C_INT_NACK	BIT(1)
+#define I2C_INT_STOP	BIT(2)
+#define I2C_INT_RESTART BIT(3)
+#define I2C_INT_ERRORS	0xF700	/* Bus errors, one bit each */
+#define I2C_INT_BIT24	BIT(24) /* Purpose unknown, always set in INT_ENABLE */
+#define I2C_INT_EVENTS \
+	(I2C_INT_DONE | I2C_INT_NACK | I2C_INT_STOP | I2C_INT_RESTART)
+
+#define I2C_FIFO_RESET 1
+#define I2C_SPEED      4
+
 /* Commands, with the byte count in bits 8 and up */
 #define I2C_CMD_COUNT(n) ((n) << 8)
 #define I2C_CMD_WRITE	 0x02
@@ -37,8 +50,8 @@ static inline bool i2c_wait_busy(void *base)
 
 static void i2c_start(void *base, uint8_t addr)
 {
-	write32(1, base + I2C_REG_TX_FIFO_RESET);
-	write32(1, base + I2C_REG_RX_FIFO_RESET);
+	write32(I2C_FIFO_RESET, base + I2C_REG_TX_FIFO_RESET);
+	write32(I2C_FIFO_RESET, base + I2C_REG_RX_FIFO_RESET);
 	write32(addr >> 1, base + I2C_REG_ADDR);
 }
 
@@ -64,18 +77,19 @@ void i2c_init_bus(enum i2c_bus bus)
 {
 	void *base = i2c_bases[bus];
 
-	write32(0x100F70F, base + I2C_REG_INT_ENABLE);
-	write32(1, base + I2C_REG_TX_FIFO_RESET);
-	write32(1, base + I2C_REG_RX_FIFO_RESET);
+	write32(I2C_INT_BIT24 | I2C_INT_ERRORS | I2C_INT_EVENTS,
+		base + I2C_REG_INT_ENABLE);
+	write32(I2C_FIFO_RESET, base + I2C_REG_TX_FIFO_RESET);
+	write32(I2C_FIFO_RESET, base + I2C_REG_RX_FIFO_RESET);
 	write32(I2C_CMD_INIT, base + I2C_REG_COMMAND);
 	dsb();
 
 	i2c_wait_busy(base);
 
 	write32(read32(base + I2C_REG_INT_STATUS), base + I2C_REG_INT_STATUS);
-	write32(0x1000000, base + I2C_REG_INT_ENABLE);
+	write32(I2C_INT_BIT24, base + I2C_REG_INT_ENABLE);
 
-	write32(4, base + I2C_REG_SPEED);
+	write32(I2C_SPEED, base + I2C_REG_SPEED);
 }
 
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
