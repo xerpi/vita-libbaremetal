@@ -351,9 +351,9 @@ static int icm20608_read_fifo(struct motion_sample *samples, int max)
 		samples[i].flags = MOTION_SAMPLE_ACCEL | MOTION_SAMPLE_GYRO;
 		for (j = 0; j < 3; j++) {
 			samples[i].accel[j] =
-				(int16_t)be_uint16_t_load(&data[2 * j]);
+				(int16_t)be_u16_load(&data[2 * j]);
 			samples[i].gyro[j] =
-				(int16_t)be_uint16_t_load(&data[6 + 2 * j]);
+				(int16_t)be_u16_load(&data[6 + 2 * j]);
 		}
 	}
 
@@ -468,9 +468,9 @@ static int motion_mcu_read_device_info(void)
 				if (info[1] < MOTION_MCU_DEVICE_INFO_MIN_SIZE)
 					return -1;
 
-				g_mcu_firmware_version = le_uint16_t_load(
+				g_mcu_firmware_version = le_u16_load(
 					&info[MOTION_MCU_DEVICE_INFO_FIRMWARE]);
-				g_mcu_hardware_info = le_uint16_t_load(
+				g_mcu_hardware_info = le_u16_load(
 					&info[MOTION_MCU_DEVICE_INFO_HARDWARE]);
 				return 0;
 			}
@@ -568,7 +568,7 @@ static void motion_mcu_vector(const uint8_t *data, int16_t *vector)
 	int i;
 
 	for (i = 0; i < 3; i++)
-		vector[i] = (int16_t)(le_uint16_t_load(&data[2 * i]) ^ 0x8000);
+		vector[i] = (int16_t)(le_u16_load(&data[2 * i]) ^ 0x8000);
 }
 
 static int motion_mcu_decode(const uint8_t *record,
@@ -584,7 +584,7 @@ static int motion_mcu_decode(const uint8_t *record,
 		return -1;
 
 	left = record[1] - MOTION_MCU_SAMPLES_DATA;
-	flags = le_uint32_t_load(&record[MOTION_MCU_SAMPLES_FLAGS]);
+	flags = le_u32_load(&record[MOTION_MCU_SAMPLES_FLAGS]);
 
 	for (entry = 0; entry < MOTION_MCU_SAMPLES_MAX_ENTRIES && count < max;
 	     entry++) {

@@ -500,12 +500,12 @@ static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
 {
 	uint64_t tmp;
 
-	tmp = be_uint64_t_load(l) * 2;
-	be_uint64_t_store(k1, tmp);
+	tmp = be_u64_load(l) * 2;
+	be_u64_store(k1, tmp);
 	k1[7] = ((l[0] & 0x80) > 0) ? (k1[7] ^ CMAC_RB_64) : k1[7];
 
-	tmp = be_uint64_t_load(k1) * 2;
-	be_uint64_t_store(k2, tmp);
+	tmp = be_u64_load(k1) * 2;
+	be_u64_store(k2, tmp);
 	k2[7] = ((k1[0] & 0x80) > 0) ? (k2[7] ^ CMAC_RB_64) : k2[7];
 }
 
