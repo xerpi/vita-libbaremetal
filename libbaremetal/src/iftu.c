@@ -31,20 +31,20 @@
 #define IFTU_PLANE_CSC_CONTROL	      0x100
 #define IFTU_PLANE_CSC_CONTROL_ENABLE BIT(0)
 
-/* First CSC: post-multiplication add and matrix */
-#define IFTU_PLANE_CSC0_POST_ADD_0   0x104
-#define IFTU_PLANE_CSC0_POST_ADD_1_2 0x108
-#define IFTU_PLANE_CSC0_RR	     0x10C
-#define IFTU_PLANE_CSC0_RG	     0x110
-#define IFTU_PLANE_CSC0_RB	     0x114
-#define IFTU_PLANE_CSC0_GR	     0x118
-#define IFTU_PLANE_CSC0_GG	     0x11C
-#define IFTU_PLANE_CSC0_GB	     0x120
-#define IFTU_PLANE_CSC0_BR	     0x124
-#define IFTU_PLANE_CSC0_BG	     0x128
-#define IFTU_PLANE_CSC0_BB	     0x12C
+/* CSC 2, csc_params2 in vitasdk: post-multiplication add and matrix */
+#define IFTU_PLANE_CSC2_POST_ADD_0   0x104
+#define IFTU_PLANE_CSC2_POST_ADD_1_2 0x108
+#define IFTU_PLANE_CSC2_RR	     0x10C
+#define IFTU_PLANE_CSC2_RG	     0x110
+#define IFTU_PLANE_CSC2_RB	     0x114
+#define IFTU_PLANE_CSC2_GR	     0x118
+#define IFTU_PLANE_CSC2_GG	     0x11C
+#define IFTU_PLANE_CSC2_GB	     0x120
+#define IFTU_PLANE_CSC2_BR	     0x124
+#define IFTU_PLANE_CSC2_BG	     0x128
+#define IFTU_PLANE_CSC2_BB	     0x12C
 
-/* Second CSC: post-multiplication add, matrix and clamp */
+/* CSC 1, csc_params1 in vitasdk: post-multiplication add, matrix and clamp */
 #define IFTU_PLANE_CSC1_POST_ADD_0	   0x130
 #define IFTU_PLANE_CSC1_POST_ADD_1_2	   0x134
 #define IFTU_PLANE_CSC1_RR		   0x138
@@ -173,22 +173,22 @@ void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
 	dmb();
 }
 
-void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane,
+void iftu_plane_set_csc2(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc)
 {
 	void *regs = IFTU_PLANE_BASE(bus, plane);
 
-	write32(csc->post_add_0, regs + IFTU_PLANE_CSC0_POST_ADD_0);
-	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC0_POST_ADD_1_2);
-	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC0_RR);
-	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC0_RG);
-	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC0_RB);
-	write32(csc->ctm[1][0], regs + IFTU_PLANE_CSC0_GR);
-	write32(csc->ctm[1][1], regs + IFTU_PLANE_CSC0_GG);
-	write32(csc->ctm[1][2], regs + IFTU_PLANE_CSC0_GB);
-	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC0_BR);
-	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC0_BG);
-	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC0_BB);
+	write32(csc->post_add_0, regs + IFTU_PLANE_CSC2_POST_ADD_0);
+	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC2_POST_ADD_1_2);
+	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC2_RR);
+	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC2_RG);
+	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC2_RB);
+	write32(csc->ctm[1][0], regs + IFTU_PLANE_CSC2_GR);
+	write32(csc->ctm[1][1], regs + IFTU_PLANE_CSC2_GG);
+	write32(csc->ctm[1][2], regs + IFTU_PLANE_CSC2_GB);
+	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC2_BR);
+	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC2_BG);
+	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC2_BB);
 
 	dmb();
 }

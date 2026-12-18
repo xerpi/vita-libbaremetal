@@ -83,7 +83,7 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 	struct iftu_plane_fb_config fb_cfg;
 
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
-	iftu_plane_set_csc0(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
+	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
 	iftu_plane_set_csc1(bus, plane, &display_csc_rgb_full_to_limited);
 	iftu_plane_set_csc_enabled(bus, plane, true);
 

@@ -80,7 +80,7 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 			  uint32_t alpha);
 void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
 				bool enabled);
-void iftu_plane_set_csc0(enum iftu_bus bus, enum iftu_plane plane,
+void iftu_plane_set_csc2(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc);
 void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc);
