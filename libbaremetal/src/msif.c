@@ -603,19 +603,12 @@ static int ms_get_reg_int(uint8_t *reg_int)
 	return ms_tpc_read(MS_TPC_GET_INT, reg_int, sizeof(*reg_int), false);
 }
 
-static void ms_reg_int_wait_ced(void)
+/* Poll the card INT register until one of bits is set */
+static void ms_reg_int_wait(uint8_t bits)
 {
 	uint8_t reg_int;
 
-	POLL_UNTIL(ms_get_reg_int(&reg_int) >= 0 && (reg_int & MS_INT_REG_CED),
-		   MS_REG_INT_TRIES);
-}
-
-static void ms_reg_int_wait_breq(void)
-{
-	uint8_t reg_int;
-
-	POLL_UNTIL(ms_get_reg_int(&reg_int) >= 0 && (reg_int & MS_INT_REG_BREQ),
+	POLL_UNTIL(ms_get_reg_int(&reg_int) >= 0 && (reg_int & bits),
 		   MS_REG_INT_TRIES);
 }
 
@@ -654,7 +647,7 @@ static void ms_ex_set_cmd(uint8_t cmd, uint32_t address)
 	data[6] = address & 0xFF;
 
 	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
-	ms_reg_int_wait_breq();
+	ms_reg_int_wait(MS_INT_REG_BREQ);
 }
 
 /* A one sector read command through the FIFO */
@@ -663,7 +656,7 @@ static void ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
 	ms_ex_set_cmd(cmd, address);
 
 	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, MS_SECTOR_SIZE, true);
-	ms_reg_int_wait_ced();
+	ms_reg_int_wait(MS_INT_REG_CED);
 }
 
 /* Reset the sequencer and restore the config register afterwards */
@@ -1289,7 +1282,7 @@ void msif_write_sector(uint32_t sector, const void *buff)
 	ms_ex_set_cmd(MSPRO_CMD_WRITE_DATA, sector);
 
 	ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
-	ms_reg_int_wait_ced();
+	ms_reg_int_wait(MS_INT_REG_CED);
 }
 
 void msif_read_atrb(uint32_t address, void *buff)
@@ -1303,10 +1296,10 @@ void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size)
 		return;
 
 	ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
-	ms_reg_int_wait_breq();
+	ms_reg_int_wait(MS_INT_REG_BREQ);
 
 	ms_tpc_read(MS_TPC_READ_SHORT_DATA, buff, size, true);
-	ms_reg_int_wait_ced();
+	ms_reg_int_wait(MS_INT_REG_CED);
 }
 
 void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size)
@@ -1315,8 +1308,8 @@ void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size)
 		return;
 
 	ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
-	ms_reg_int_wait_breq();
+	ms_reg_int_wait(MS_INT_REG_BREQ);
 
 	ms_tpc_write(MS_TPC_WRITE_SHORT_DATA, buff, size, true);
-	ms_reg_int_wait_ced();
+	ms_reg_int_wait(MS_INT_REG_CED);
 }
