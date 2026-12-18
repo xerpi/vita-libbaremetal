@@ -9,6 +9,11 @@
 
 #define FB_ADDR 0x20000000
 
+#define DISPLAY_PANEL_WIDTH  960
+#define DISPLAY_PANEL_HEIGHT 544
+#define DISPLAY_HDMI_WIDTH   1280
+#define DISPLAY_HDMI_HEIGHT  720
+
 /* clang-format off */
 static const struct iftu_csc_params display_csc_identity = {
 	.post_add_0		= 0,
@@ -71,18 +76,6 @@ static const struct iftu_csc_params display_csc_rgb_full_to_limited = {
 /* clang-format on */
 
 static struct display_config current_config;
-
-static inline enum iftu_bus iftu_bus_for_display_type(enum display_type type)
-{
-	switch (type) {
-	case DISPLAY_TYPE_OLED:
-	case DISPLAY_TYPE_LCD:
-	default:
-		return IFTU_BUS_0;
-	case DISPLAY_TYPE_HDMI:
-		return IFTU_BUS_1;
-	}
-}
 
 static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 				    enum iftu_plane_config config,
@@ -174,26 +167,31 @@ static void display_init_hdmi(void)
 
 void display_init(enum display_type type)
 {
-	if (type == DISPLAY_TYPE_OLED)
+	enum iftu_bus bus = IFTU_BUS_OLED_LCD;
+	uint32_t width = DISPLAY_PANEL_WIDTH;
+	uint32_t height = DISPLAY_PANEL_HEIGHT;
+
+	switch (type) {
+	case DISPLAY_TYPE_OLED:
 		display_init_oled();
-	else if (type == DISPLAY_TYPE_LCD)
+		break;
+	case DISPLAY_TYPE_LCD:
 		display_init_lcd();
-	else if (type == DISPLAY_TYPE_HDMI)
+		break;
+	case DISPLAY_TYPE_HDMI:
 		display_init_hdmi();
-
-	current_config.addr = FB_ADDR;
-
-	if (type == DISPLAY_TYPE_OLED || type == DISPLAY_TYPE_LCD) {
-		current_config.pitch = 960;
-		current_config.width = 960;
-		current_config.height = 544;
-	} else {
-		current_config.pitch = 1280;
-		current_config.width = 1280;
-		current_config.height = 720;
+		bus = IFTU_BUS_HDMI;
+		width = DISPLAY_HDMI_WIDTH;
+		height = DISPLAY_HDMI_HEIGHT;
+		break;
 	}
 
-	display_iftu_setup(iftu_bus_for_display_type(type));
+	current_config.addr = FB_ADDR;
+	current_config.pitch = width;
+	current_config.width = width;
+	current_config.height = height;
+
+	display_iftu_setup(bus);
 }
 
 const struct display_config *display_get_current_config(void)
