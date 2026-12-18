@@ -958,3 +958,15 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 
 	dmb();
 }
+
+void dsi_clear_frame_interrupt(enum dsi_head head)
+{
+	write32(DSI_INTERRUPT_FRAME,
+		dsi_bases[head] + DSI_REG_INTERRUPT_STATUS);
+}
+
+bool dsi_frame_interrupt_pending(enum dsi_head head)
+{
+	return read32(dsi_bases[head] + DSI_REG_INTERRUPT_STATUS) &
+	       DSI_INTERRUPT_FRAME;
+}
