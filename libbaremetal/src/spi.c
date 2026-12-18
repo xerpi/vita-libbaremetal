@@ -14,6 +14,7 @@
 #define SPI_REG_CLOCK_DIV     0x0C
 #define SPI_REG_START	      0x10 /* Write 1 to start a transfer */
 #define SPI_REG_DMA_CONTROL   0x14
+#define SPI_REG_FIFO_CLEAR    0x18
 #define SPI_REG_MODE	      0x20
 #define SPI_REG_INT_STATUS    0x24 /* Write 1 to clear */
 #define SPI_REG_RX_FIFO_LEVEL 0x28
@@ -21,8 +22,15 @@
 #define SPI_TX_FIFO_FULL      0x7F
 
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
+#define SPI_INT_STATUS_ALL	0xF01
 
-#define SPI_DMA_CONTROL_DBI 0xF
+#define SPI_DMA_CONTROL_DBI   0xF
+#define SPI_DMA_CONTROL_BYTES 0x20007
+
+#define SPI_FIFO_CLEAR_TX	 BIT(0)
+#define SPI_FIFO_CLEAR_RX	 BIT(1)
+/* The TX FIFO level must read below 8 after a clear */
+#define SPI_TX_FIFO_CLEARED_MASK 0x1F8
 
 static void *const spi_bases[] = {
 	[SPI_BUS_0] = SPI0_BASE,
@@ -63,6 +71,23 @@ int spi_init_dbi(enum spi_bus bus, uint32_t clock_div)
 	write32(clock_div, base + SPI_REG_CLOCK_DIV);
 
 	spi_clear_mode(base);
+
+	return 0;
+}
+
+int spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
+{
+	void *base = spi_bases[bus];
+
+	spi_power_on(bus);
+
+	write32(SPI_CONTROL_BYTES, base + SPI_REG_CONTROL);
+	write32(clock_div, base + SPI_REG_CLOCK_DIV);
+	write32(SPI_DMA_CONTROL_BYTES, base + SPI_REG_DMA_CONTROL);
+	write32(0, base + SPI_REG_MODE);
+	write32(SPI_INT_STATUS_ALL, base + SPI_REG_INT_STATUS);
+
+	dsb();
 
 	return 0;
 }
@@ -187,4 +212,48 @@ size_t spi_read(enum spi_bus bus, void *buffer, size_t size)
 	spi_transfer_stop(bus);
 
 	return i;
+}
+
+static bool spi_clear_fifos(void *base)
+{
+	setbits32(base + SPI_REG_FIFO_CLEAR, SPI_FIFO_CLEAR_RX);
+	if (read32(base + SPI_REG_RX_FIFO_LEVEL))
+		return false;
+
+	setbits32(base + SPI_REG_FIFO_CLEAR, SPI_FIFO_CLEAR_TX);
+	return !(read32(base + SPI_REG_TX_FIFO_LEVEL) &
+		 SPI_TX_FIFO_CLEARED_MASK);
+}
+
+int spi_transfer(enum spi_bus bus, const void *tx, void *rx, size_t size)
+{
+	void *base = spi_bases[bus];
+	const uint8_t *out = tx;
+	uint8_t *in = rx;
+	uint32_t word;
+	size_t i;
+	bool ok;
+
+	if (!size || size > SPI_TRANSFER_MAX_SIZE || !spi_clear_fifos(base))
+		return -1;
+
+	for (i = 0; i < size; i++)
+		write32(out[i], base + SPI_REG_TX_FIFO);
+
+	write32(1, base + SPI_REG_START);
+	ok = POLL_UNTIL(read32(base + SPI_REG_START) & 1, POLL_TRIES);
+
+	ok = ok &&
+	     POLL_UNTIL(!read32(base + SPI_REG_TX_FIFO_LEVEL), POLL_TRIES);
+
+	for (i = 0; ok && i < size; i++) {
+		ok = spi_rx_pop(bus, &word);
+		if (ok)
+			in[i] = word & 0xFF;
+	}
+
+	if (!spi_transfer_stop(bus))
+		ok = false;
+
+	return ok ? 0 : -1;
 }

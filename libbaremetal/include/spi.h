@@ -14,9 +14,16 @@ enum spi_bus {
 	SPI_BUS_OLED_LCD = SPI_BUS_2,
 };
 
-/* CONTROL values: plain transfers, and the panel bus (MIPI DBI) */
+/*
+ * CONTROL values: plain transfers, the panel bus (MIPI DBI) and full duplex
+ * byte transfers
+ */
 #define SPI_CONTROL_PLAIN 0
 #define SPI_CONTROL_DBI	  0x30001
+#define SPI_CONTROL_BYTES 0x30001
+
+/* Most bytes spi_transfer() moves at once, what the TX FIFO holds */
+#define SPI_TRANSFER_MAX_SIZE 127
 
 /* Clock dividers for spi_init_dbi(), by panel */
 #define SPI_CLOCK_DIV_OLED 3
@@ -25,6 +32,8 @@ enum spi_bus {
 int spi_init(enum spi_bus bus);
 /* Set the bus up for MIPI DBI panel commands */
 int spi_init_dbi(enum spi_bus bus, uint32_t clock_div);
+/* Set the bus up for spi_transfer() */
+int spi_init_bytes(enum spi_bus bus, uint32_t clock_div);
 
 /*
  * Transfer building blocks. The FIFOs hold 16 bit words, only the low half
@@ -45,5 +54,11 @@ bool spi_transfer_stop(enum spi_bus bus);
  */
 void spi_write(enum spi_bus bus, const void *buffer, size_t size);
 size_t spi_read(enum spi_bus bus, void *buffer, size_t size);
+
+/*
+ * Full duplex transfer after spi_init_bytes(): one byte per FIFO word, the
+ * byte received while each byte goes out lands in rx. Returns 0 or -1.
+ */
+int spi_transfer(enum spi_bus bus, const void *tx, void *rx, size_t size);
 
 #endif
