@@ -152,41 +152,60 @@ static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key,
 	des3_cbc_encrypt(dst, src, size, key, iv);
 }
 
-static inline void ms_tpc(uint32_t tpc, uint32_t size)
+/*
+ * Read and ack the status. A read can clear the event bits, so a TPC keeps
+ * the ones it saw in status. Returns the bits read this time.
+ */
+static uint32_t ms_read_status(uint32_t *status)
 {
+	uint32_t tmp = read16(MSIF_BASE + MSIF_REG_STATUS);
+
+	write16(tmp, MSIF_BASE + MSIF_REG_STATUS);
+	*status |= tmp;
+
+	return tmp;
+}
+
+/* Drop the events of earlier TPCs, then send this one */
+static inline void ms_tpc(uint32_t tpc, uint32_t size, uint32_t *status)
+{
+	write16(read16(MSIF_BASE + MSIF_REG_STATUS),
+		MSIF_BASE + MSIF_REG_STATUS);
+	*status = 0;
+
 	write16((tpc << MSIF_COMMAND_TPC_SHIFT) |
 			(size & MSIF_COMMAND_SIZE_MASK),
 		MSIF_BASE + MSIF_REG_COMMAND);
 }
 
-static int ms_wait_ready(void)
+static int ms_wait_ready(uint32_t *status)
 {
-	uint32_t tmp, tries = MS_POLL_TRIES;
+	uint32_t tries = MS_POLL_TRIES;
 
 	do {
-		tmp = read16(MSIF_BASE + MSIF_REG_STATUS);
-	} while (!(tmp & (MSIF_STATUS_READY | MSIF_STATUS_TIMEOUT |
-			  MSIF_STATUS_CRC_ERROR)) &&
+		ms_read_status(status);
+	} while (!(*status & (MSIF_STATUS_READY | MSIF_STATUS_TIMEOUT |
+			      MSIF_STATUS_CRC_ERROR)) &&
 		 --tries);
 
 	if (!tries)
 		return -1;
 
-	if (tmp & (MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR))
+	if (*status & (MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR))
 		return -1;
 
 	return 0;
 }
 
-static void ms_wait_fifo_rw(void)
+/* Whether the FIFO can be accessed is a level, not an event */
+static void ms_wait_fifo_rw(uint32_t *status)
 {
-	POLL_UNTIL(read16(MSIF_BASE + MSIF_REG_STATUS) & MSIF_STATUS_FIFO_RW,
-		   MS_POLL_TRIES);
+	POLL_UNTIL(ms_read_status(status) & MSIF_STATUS_FIFO_RW, MS_POLL_TRIES);
 }
 
-static void ms_wait_unk1(void)
+static void ms_wait_unk1(uint32_t *status)
 {
-	POLL_UNTIL(read16(MSIF_BASE + MSIF_REG_STATUS) & MSIF_STATUS_UNK1,
+	POLL_UNTIL((ms_read_status(status), *status & MSIF_STATUS_UNK1),
 		   MS_POLL_TRIES);
 }
 
@@ -196,13 +215,13 @@ static void ms_wait_not_reset(void)
 		   MS_POLL_TRIES);
 }
 
-static void ms_fifo_read(void *buff, uint32_t size)
+static void ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
 {
 	uint32_t data[2];
 	uint32_t *ptr = buff;
 
 	while (size > 8) {
-		ms_wait_fifo_rw();
+		ms_wait_fifo_rw(status);
 
 		ptr[0] = read32(MSIF_BASE + MSIF_REG_DATA);
 		ptr[1] = read32(MSIF_BASE + MSIF_REG_DATA);
@@ -212,7 +231,7 @@ static void ms_fifo_read(void *buff, uint32_t size)
 	}
 
 	if (size > 0) {
-		ms_wait_fifo_rw();
+		ms_wait_fifo_rw(status);
 
 		data[0] = read32(MSIF_BASE + MSIF_REG_DATA);
 		data[1] = read32(MSIF_BASE + MSIF_REG_DATA);
@@ -221,13 +240,13 @@ static void ms_fifo_read(void *buff, uint32_t size)
 	}
 }
 
-static void ms_fifo_write(const void *buff, uint32_t size)
+static void ms_fifo_write(const void *buff, uint32_t size, uint32_t *status)
 {
 	uint32_t data[2];
 	const uint32_t *ptr = buff;
 
 	while (size > 8) {
-		ms_wait_fifo_rw();
+		ms_wait_fifo_rw(status);
 
 		write32(ptr[0], MSIF_BASE + MSIF_REG_DATA);
 		write32(ptr[1], MSIF_BASE + MSIF_REG_DATA);
@@ -237,7 +256,7 @@ static void ms_fifo_write(const void *buff, uint32_t size)
 	}
 
 	if (size > 0) {
-		ms_wait_fifo_rw();
+		ms_wait_fifo_rw(status);
 
 		memcpy(data, ptr, size);
 		memset((char *)data + size, 0, sizeof(data) - size);
@@ -253,14 +272,15 @@ static void ms_fifo_write(const void *buff, uint32_t size)
  */
 static int ms_tpc_read(uint32_t tpc, void *buff, uint32_t size, bool wait_int)
 {
+	uint32_t status;
 	int ret;
 
-	ms_tpc(tpc, size);
-	ms_fifo_read(buff, size);
+	ms_tpc(tpc, size, &status);
+	ms_fifo_read(buff, size, &status);
 
-	ret = ms_wait_ready();
+	ret = ms_wait_ready(&status);
 	if (wait_int)
-		ms_wait_unk1();
+		ms_wait_unk1(&status);
 
 	return ret;
 }
@@ -268,14 +288,15 @@ static int ms_tpc_read(uint32_t tpc, void *buff, uint32_t size, bool wait_int)
 static int ms_tpc_write(uint32_t tpc, const void *buff, uint32_t size,
 			bool wait_int)
 {
+	uint32_t status;
 	int ret;
 
-	ms_tpc(tpc, size);
-	ms_fifo_write(buff, size);
+	ms_tpc(tpc, size, &status);
+	ms_fifo_write(buff, size, &status);
 
-	ret = ms_wait_ready();
+	ret = ms_wait_ready(&status);
 	if (wait_int)
-		ms_wait_unk1();
+		ms_wait_unk1(&status);
 
 	return ret;
 }
