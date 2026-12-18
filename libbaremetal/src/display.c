@@ -79,6 +79,21 @@ static const struct iftu_csc_params display_csc_rgb_full_to_limited = {
 static struct display_config current_config;
 static enum iftu_bus current_bus;
 
+/* Point a bank of a plane at the current framebuffer */
+static void display_load_bank(enum iftu_plane plane, enum iftu_bank bank)
+{
+	const struct iftu_framebuf fb = {
+		.paddr = current_config.addr,
+		.pixelformat = IFTU_PIXELFORMAT_BGRX8888,
+		.width = current_config.width,
+		.height = current_config.height,
+		.pitch = current_config.pitch,
+	};
+
+	iftu_plane_load_bank(current_bus, plane, bank, &fb, 0, 0,
+			     current_config.width, current_config.height);
+}
+
 /* Alpha and colour conversion of a plane, then both banks off */
 static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
 {
@@ -104,21 +119,6 @@ static void display_iftu_setup(enum iftu_bus bus)
 	iftu_plane_select_bank(bus, IFTU_PLANE_A, IFTU_BANK_0);
 	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
 	iftu_bus_enable(bus);
-}
-
-/* Point a bank of plane A at the current framebuffer */
-static void display_load_bank(enum iftu_bank bank)
-{
-	const struct iftu_framebuf fb = {
-		.paddr = current_config.addr,
-		.pixelformat = IFTU_PIXELFORMAT_BGRX8888,
-		.width = current_config.width,
-		.height = current_config.height,
-		.pitch = current_config.pitch,
-	};
-
-	iftu_plane_load_bank(current_bus, IFTU_PLANE_A, bank, &fb, 0, 0,
-			     current_config.width, current_config.height);
 }
 
 /* Feed the pixel clock, take the DSI head out of reset and start the video */
@@ -201,8 +201,8 @@ void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
 	current_config.pitch = pitch > min_pitch ? pitch : min_pitch;
 
 	/* Both banks, so the buffer shows whichever bank is on screen */
-	display_load_bank(IFTU_BANK_0);
-	display_load_bank(IFTU_BANK_1);
+	display_load_bank(IFTU_PLANE_A, IFTU_BANK_0);
+	display_load_bank(IFTU_PLANE_A, IFTU_BANK_1);
 	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, IFTU_BANK_0);
 }
 
@@ -214,7 +214,7 @@ void display_flip(uint32_t paddr)
 	enum iftu_bank bank = shown == IFTU_BANK_0 ? IFTU_BANK_1 : IFTU_BANK_0;
 
 	current_config.addr = paddr;
-	display_load_bank(bank);
+	display_load_bank(IFTU_PLANE_A, bank);
 	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, bank);
 }
 
