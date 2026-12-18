@@ -41,12 +41,12 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	sysroot_init(kbl_param);
 
-	pervasive_clock_enable_gpio();
-	pervasive_reset_exit_gpio();
-	pervasive_clock_enable_uart(0);
-	pervasive_reset_exit_uart(0);
-	pervasive_clock_enable_i2c(1);
-	pervasive_reset_exit_i2c(1);
+	pervasive_gpio_clock_enable();
+	pervasive_gpio_reset_disable();
+	pervasive_uart_clock_enable(0);
+	pervasive_uart_reset_disable(0);
+	pervasive_i2c_clock_enable(1);
+	pervasive_i2c_reset_disable(1);
 
 	uart_init(0, 115200);
 
@@ -63,7 +63,8 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	else
 		display_init(DISPLAY_TYPE_OLED);
 
-	if (pervasive_msif_get_card_insert_state() && (msif_key[0] != 0)) {
+	if (pervasive_removable_memory_get_card_insert_state() &&
+	    (msif_key[0] != 0)) {
 		msif_init();
 		syscon_msif_set_power(true);
 		msif_setup(msif_key);
@@ -114,7 +115,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			  kbl_param->hardware_info);
 
 	font_draw_stringf(50, 180, WHITE, "Memory Card inserted: %d",
-			  pervasive_msif_get_card_insert_state());
+			  pervasive_removable_memory_get_card_insert_state());
 
 	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08" PRIX32,
 			  syscon_get_hardware_info());

@@ -132,9 +132,9 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 
 	dsi_get_vic_pixel_clock(vic, 24, &pixelclock);
 
-	pervasive_dsi_set_pixelclock(head, pixelclock);
-	pervasive_clock_enable_dsi(head, PERVASIVE_DSI_CLOCK_ALL);
-	pervasive_reset_exit_dsi(head, PERVASIVE_DSI_RESET_ALL);
+	pervasive_dsi_set_pixel_clock(head, pixelclock);
+	pervasive_dsi_clock_enable(head, PERVASIVE_DSI_CLOCK_ALL);
+	pervasive_dsi_reset_disable(head, PERVASIVE_DSI_RESET_ALL);
 
 	dsi_init();
 	dsi_start_master(head, vic);

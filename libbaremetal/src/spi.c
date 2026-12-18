@@ -40,8 +40,8 @@ static void *const spi_bases[] = {
 
 static void spi_power_on(enum spi_bus bus)
 {
-	pervasive_clock_enable_spi(bus);
-	pervasive_reset_exit_spi(bus);
+	pervasive_spi_clock_enable(bus);
+	pervasive_spi_reset_disable(bus);
 }
 
 static void spi_clear_mode(void *base)

@@ -116,10 +116,10 @@ static void sdif_misc_setup(enum sdif_host host)
 static void sdif_reset_enter(enum sdif_host host)
 {
 	if (host != SDIF_HOST_EMMC) {
-		pervasive_reset_enter_sdif(host);
+		pervasive_sdif_reset_enable(host);
 	} else {
 		/* TODO: allow skipping this when the eMMC is already set up */
-		pervasive_reset_enter_sdif(0);
+		pervasive_sdif_reset_enable(0);
 		smc(SMC_SECURE_CMD, 3, 0, 0, 0);
 	}
 }
@@ -132,8 +132,8 @@ static int sdif_reset(enum sdif_host host, int flags)
 		sdif_misc_setup(host);
 		sdif_reset_enter(host);
 
-		pervasive_reset_exit_sdif(host);
-		pervasive_clock_enable_sdif(host);
+		pervasive_sdif_reset_disable(host);
+		pervasive_sdif_clock_enable(host);
 
 		switch (host) {
 		case SDIF_HOST_EMMC:

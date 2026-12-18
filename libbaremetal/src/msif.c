@@ -646,10 +646,10 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 
 void msif_init(void)
 {
-	pervasive_reset_enter_msif();
+	pervasive_msif_reset_enable();
 	pervasive_msif_set_clock(4);
-	pervasive_reset_exit_msif();
-	pervasive_clock_enable_msif();
+	pervasive_msif_reset_disable();
+	pervasive_msif_clock_enable();
 }
 
 void msif_setup(const uint8_t key[32])
