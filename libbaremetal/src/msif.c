@@ -606,11 +606,11 @@ static int ms_set_short_data_size(uint32_t size)
 	else if (size == 256)
 		tpc_param = 3;
 	else
-		return -1;
+		return MSIF_ERROR_ARGUMENT;
 
 	ms_write_reg(MS_PARAM_REG_TPC_PARAM, &tpc_param, sizeof(tpc_param));
 
-	return 0;
+	return MSIF_OK;
 }
 
 /* EX_SET_CMD of a one sector command, then wait until the card wants data */
@@ -1215,9 +1215,9 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	uint8_t *ptr = buff;
 
 	if (count == 0)
-		return 0;
+		return MSIF_OK;
 	if (!msif_sectors_valid(sector, count, buff))
-		return -1;
+		return MSIF_ERROR_ARGUMENT;
 
 	if (msif_dma_enabled)
 		return msif_seq_transfer(msif_seq_read_program,
@@ -1229,7 +1229,7 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	for (uint32_t i = 0; i < count; i++)
 		msif_read_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
 
-	return 0;
+	return MSIF_OK;
 }
 
 int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
@@ -1237,9 +1237,9 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 	const uint8_t *ptr = buff;
 
 	if (count == 0)
-		return 0;
+		return MSIF_OK;
 	if (!msif_sectors_valid(sector, count, buff))
-		return -1;
+		return MSIF_ERROR_ARGUMENT;
 
 	if (msif_dma_enabled)
 		return msif_seq_transfer(msif_seq_write_program,
@@ -1251,7 +1251,7 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 	for (uint32_t i = 0; i < count; i++)
 		msif_write_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
 
-	return 0;
+	return MSIF_OK;
 }
 
 /* Writes take the same BREQ, data, CED steps as reads */

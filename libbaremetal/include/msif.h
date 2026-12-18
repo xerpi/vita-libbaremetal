@@ -9,6 +9,23 @@
 /* Buffer alignment of the DMA sector transfers */
 #define MSIF_DMA_ALIGN 64
 
+/* The values the msif functions return as an int, the errors are negative */
+enum msif_error {
+	MSIF_OK = 0,
+	/* A bad argument, nothing was sent */
+	MSIF_ERROR_ARGUMENT = -1,
+	/* The card or the interface did not answer in time */
+	MSIF_ERROR_TIMEOUT = -2,
+	/* A TPC came back with a CRC error */
+	MSIF_ERROR_CRC = -3,
+	/* The card failed or refused the command */
+	MSIF_ERROR_CARD = -4,
+	/* The sequencer still holds an earlier command */
+	MSIF_ERROR_BUSY = -5,
+	/* The card is write protected, nothing was written */
+	MSIF_ERROR_WRITE_PROTECTED = -6,
+};
+
 struct msif_info {
 	uint32_t unk00;
 	uint32_t write_protected;
@@ -36,9 +53,10 @@ void msif_write_sector(uint32_t sector, const void *buff);
  * unless msif_set_dma_enabled() turned that off.
  * Call after msif_setup(), which leaves the card on a parallel bus, and from
  * one core at a time. buff must be MSIF_DMA_ALIGN aligned. A count of 0
- * returns 0 without touching buff. Returns -1 on a bad argument or a failed
- * command. After a failed command part of the sectors may have moved, and
- * msif_setup() should run again before the next transfer.
+ * returns MSIF_OK without touching buff. Returns MSIF_ERROR_ARGUMENT on a bad
+ * argument and -1 on a failed command. After a failed command part of the
+ * sectors may have moved, and msif_setup() should run again before the next
+ * transfer.
  */
 int msif_read_sectors(uint32_t sector, uint32_t count, void *buff);
 /*
