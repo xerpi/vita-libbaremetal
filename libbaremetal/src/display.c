@@ -134,59 +134,40 @@ static void display_iftu_setup(enum iftu_bus bus)
 	iftu_bus_enable(bus);
 }
 
-static void display_init_oled(void)
+/* Feed the pixel clock, take the DSI bus out of reset and start the video */
+static void display_start_dsi(enum dsi_bus bus, uint32_t vic,
+			      uint32_t start_mode)
 {
-	constexpr uint32_t vic = DSI_VIC_PANEL_60HZ;
 	uint32_t pixelclock;
 
-	dsi_set_panel(DSI_PANEL_OLED);
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
 
-	pervasive_dsi_set_pixelclock(DSI_BUS_OLED_LCD, pixelclock);
-	pervasive_clock_enable_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_CLOCK_ALL);
-	pervasive_reset_exit_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_RESET_ALL);
+	pervasive_dsi_set_pixelclock(bus, pixelclock);
+	pervasive_clock_enable_dsi(bus, PERVASIVE_DSI_CLOCK_ALL);
+	pervasive_reset_exit_dsi(bus, PERVASIVE_DSI_RESET_ALL);
 
 	dsi_init();
-	dsi_start_master(DSI_BUS_OLED_LCD, vic);
-	dsi_start_display(DSI_BUS_OLED_LCD, vic, 1);
+	dsi_start_master(bus, vic);
+	dsi_start_display(bus, vic, start_mode);
+}
 
+static void display_init_oled(void)
+{
+	dsi_set_panel(DSI_PANEL_OLED);
+	display_start_dsi(DSI_BUS_OLED_LCD, DSI_VIC_PANEL_60HZ, 1);
 	oled_init();
 }
 
 static void display_init_lcd(void)
 {
-	constexpr uint32_t vic = DSI_VIC_PANEL_60HZ;
-	uint32_t pixelclock;
-
 	dsi_set_panel(DSI_PANEL_LCD);
-	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
-
-	pervasive_dsi_set_pixelclock(DSI_BUS_OLED_LCD, pixelclock);
-	pervasive_clock_enable_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_CLOCK_ALL);
-	pervasive_reset_exit_dsi(DSI_BUS_OLED_LCD, PERVASIVE_DSI_RESET_ALL);
-
-	dsi_init();
-	dsi_start_master(DSI_BUS_OLED_LCD, vic);
-	dsi_start_display(DSI_BUS_OLED_LCD, vic, 1);
-
+	display_start_dsi(DSI_BUS_OLED_LCD, DSI_VIC_PANEL_60HZ, 1);
 	lcd_init();
 }
 
 static void display_init_hdmi(void)
 {
-	constexpr uint32_t vic = DSI_VIC_720P60;
-	uint32_t pixelclock;
-
-	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);
-
-	pervasive_dsi_set_pixelclock(DSI_BUS_HDMI, pixelclock);
-	pervasive_clock_enable_dsi(DSI_BUS_HDMI, PERVASIVE_DSI_CLOCK_ALL);
-	pervasive_reset_exit_dsi(DSI_BUS_HDMI, PERVASIVE_DSI_RESET_ALL);
-
-	dsi_init();
-	dsi_start_master(DSI_BUS_HDMI, vic);
-	dsi_start_display(DSI_BUS_HDMI, vic, 0);
-
+	display_start_dsi(DSI_BUS_HDMI, DSI_VIC_720P60, 0);
 	hdmi_init();
 
 	if (hdmi_get_hpd_state())
