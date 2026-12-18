@@ -174,7 +174,7 @@ static void display_init_lcd(void)
 
 static void display_init_hdmi(void)
 {
-	constexpr uint32_t vic = 0x8600;
+	constexpr uint32_t vic = DSI_VIC_720P60;
 	uint32_t pixelclock;
 
 	dsi_get_pixelclock_for_vic(vic, 24, &pixelclock);

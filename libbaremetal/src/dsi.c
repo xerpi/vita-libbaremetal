@@ -270,21 +270,21 @@ static const struct dsi_mode dsi_mode_1080p24    = {0,                        2'
 #undef NARROW
 
 static const struct dsi_vic_mode dsi_vic_modes[] = {
-	{0,      &dsi_mode_oled_60hz},
-	{0x80,   &dsi_mode_oled_50hz},
-	{0x20,   &dsi_mode_oled_48hz},
-	{0x8900, &dsi_mode_720p60_alt},
-	{0x8300, &dsi_mode_480p60},
-	{0x8370, &dsi_mode_480p60_526},
-	{0x8480, &dsi_mode_576p50},
-	{0x84F0, &dsi_mode_576p50_626},
-	{0x8500, &dsi_mode_1080i60},
-	{0x8580, &dsi_mode_1080i50},
-	{0x8600, &dsi_mode_720p60},
-	{0x8680, &dsi_mode_720p50},
-	{0x8710, &dsi_mode_1080p60},
-	{0x8790, &dsi_mode_1080p50},
-	{0x8730, &dsi_mode_1080p24},
+	{DSI_VIC_PANEL_60HZ, &dsi_mode_oled_60hz},
+	{DSI_VIC_PANEL_50HZ, &dsi_mode_oled_50hz},
+	{DSI_VIC_PANEL_48HZ, &dsi_mode_oled_48hz},
+	{DSI_VIC_720P60_ALT, &dsi_mode_720p60_alt},
+	{DSI_VIC_480P60,     &dsi_mode_480p60},
+	{DSI_VIC_480P60_526, &dsi_mode_480p60_526},
+	{DSI_VIC_576P50,     &dsi_mode_576p50},
+	{DSI_VIC_576P50_626, &dsi_mode_576p50_626},
+	{DSI_VIC_1080I60,    &dsi_mode_1080i60},
+	{DSI_VIC_1080I50,    &dsi_mode_1080i50},
+	{DSI_VIC_720P60,     &dsi_mode_720p60},
+	{DSI_VIC_720P50,     &dsi_mode_720p50},
+	{DSI_VIC_1080P60,    &dsi_mode_1080p60},
+	{DSI_VIC_1080P50,    &dsi_mode_1080p50},
+	{DSI_VIC_1080P24,    &dsi_mode_1080p24},
 };
 /* clang-format on */
 

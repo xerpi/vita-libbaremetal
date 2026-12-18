@@ -22,6 +22,20 @@ enum dsi_panel {
 #define DSI_VIC_PANEL_50HZ 0x80
 #define DSI_VIC_PANEL_48HZ 0x20
 
+/* HDMI VICs */
+#define DSI_VIC_480P60	   0x8300 /* 720x480 */
+#define DSI_VIC_480P60_526 0x8370 /* 720x480, 526 lines */
+#define DSI_VIC_576P50	   0x8480 /* 720x576 */
+#define DSI_VIC_576P50_626 0x84F0 /* 720x575, 626 lines */
+#define DSI_VIC_1080I60	   0x8500
+#define DSI_VIC_1080I50	   0x8580
+#define DSI_VIC_720P60	   0x8600
+#define DSI_VIC_720P50	   0x8680
+#define DSI_VIC_1080P60	   0x8710
+#define DSI_VIC_1080P24	   0x8730
+#define DSI_VIC_1080P50	   0x8790
+#define DSI_VIC_720P60_ALT 0x8900 /* 1280x720, alternate timing */
+
 void dsi_init(void);
 void dsi_set_panel(enum dsi_panel panel);
 int dsi_get_dimensions_for_vic(uint32_t vic, uint32_t *width, uint32_t *height);
