@@ -26,6 +26,42 @@ static const uint8_t msif_key[32] = { 0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5,
 				      0x63, 0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55,
 				      0x41, 0xD9, 0x2E, 0xC4 };
 
+#define MSIF_TEST_SECTORS 64
+
+static alignas(MSIF_DMA_ALIGN) uint8_t
+	msif_fifo_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
+static alignas(MSIF_DMA_ALIGN) uint8_t
+	msif_dma_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
+
+/* Read the first sectors through the FIFO and with DMA, then compare */
+static void msif_test_dma(void)
+{
+	uint32_t start, fifo_us, dma_us;
+	bool same;
+	int ret;
+
+	start = timer_get_us();
+	for (int i = 0; i < MSIF_TEST_SECTORS; i++)
+		msif_read_sector(i, &msif_fifo_buf[i * MS_SECTOR_SIZE]);
+	fifo_us = timer_get_us() - start;
+
+	start = timer_get_us();
+	ret = msif_read_sectors(0, MSIF_TEST_SECTORS, msif_dma_buf);
+	dma_us = timer_get_us() - start;
+
+	if (ret) {
+		LOG("MS DMA read of %d sectors failed: %d\n", MSIF_TEST_SECTORS,
+		    ret);
+		return;
+	}
+
+	same = !memcmp(msif_fifo_buf, msif_dma_buf, sizeof(msif_dma_buf));
+
+	LOG("MS DMA read of %d sectors %s\n", MSIF_TEST_SECTORS,
+	    same ? "matches the FIFO read" : "differs from the FIFO read");
+	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
+}
+
 static const uint32_t touch_colors[] = {
 	RED, GREEN, BLUE, YELLOW, WHITE, CYAN, ORANGE, PINK, LIME, PURPLE,
 };
@@ -74,6 +110,8 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		uint8_t sector[MS_SECTOR_SIZE];
 		msif_read_sector(0, sector);
 		LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
+
+		msif_test_dma();
 	}
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED,
