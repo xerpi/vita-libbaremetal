@@ -247,6 +247,39 @@ static void ms_fifo_write(const void *buff, uint32_t size)
 	}
 }
 
+/*
+ * Send a TPC and move its data through the FIFO, then wait until it is done
+ * and, with wait_int, until the card raised INT
+ */
+static int ms_tpc_read(uint32_t tpc, void *buff, uint32_t size, bool wait_int)
+{
+	int ret;
+
+	ms_tpc(tpc, size);
+	ms_fifo_read(buff, size);
+
+	ret = ms_wait_ready();
+	if (wait_int)
+		ms_wait_unk1();
+
+	return ret;
+}
+
+static int ms_tpc_write(uint32_t tpc, const void *buff, uint32_t size,
+			bool wait_int)
+{
+	int ret;
+
+	ms_tpc(tpc, size);
+	ms_fifo_write(buff, size);
+
+	ret = ms_wait_ready();
+	if (wait_int)
+		ms_wait_unk1();
+
+	return ret;
+}
+
 static int ms_set_rw_reg_adrs(uint8_t read_addr, uint32_t read_size,
 			      uint8_t write_addr, uint32_t write_size)
 {
@@ -257,33 +290,24 @@ static int ms_set_rw_reg_adrs(uint8_t read_addr, uint32_t read_size,
 	buff[2] = write_addr;
 	buff[3] = write_size;
 
-	ms_tpc(MS_TPC_SET_RW_REG_ADRS, sizeof(buff));
-	ms_fifo_write(buff, sizeof(buff));
-
-	return ms_wait_ready();
+	return ms_tpc_write(MS_TPC_SET_RW_REG_ADRS, buff, sizeof(buff), false);
 }
 
 static int ms_read_reg(uint8_t addr, void *buff, uint32_t size)
 {
 	ms_set_rw_reg_adrs(addr, size, 0, 0);
-	ms_tpc(MS_TPC_READ_REG, size);
-	ms_fifo_read(buff, size);
-	return ms_wait_ready();
+	return ms_tpc_read(MS_TPC_READ_REG, buff, size, false);
 }
 
 static int ms_write_reg(uint8_t addr, const void *buff, uint32_t size)
 {
 	ms_set_rw_reg_adrs(0, 0, addr, size);
-	ms_tpc(MS_TPC_WRITE_REG, size);
-	ms_fifo_write(buff, size);
-	return ms_wait_ready();
+	return ms_tpc_write(MS_TPC_WRITE_REG, buff, size, false);
 }
 
 static int ms_get_reg_int(uint8_t *reg_int)
 {
-	ms_tpc(MS_TPC_GET_INT, sizeof(*reg_int));
-	ms_fifo_read(reg_int, sizeof(*reg_int));
-	return ms_wait_ready();
+	return ms_tpc_read(MS_TPC_GET_INT, reg_int, sizeof(*reg_int), false);
 }
 
 static void ms_reg_int_wait_ced(void)
@@ -720,18 +744,10 @@ void msif_read_sector(uint32_t sector, void *buff)
 	data[5] = (sector >> 8) & 0xFF;
 	data[6] = sector & 0xFF;
 
-	ms_tpc(MS_TPC_EX_SET_CMD, sizeof(data));
-	ms_fifo_write(data, sizeof(data));
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
 	ms_reg_int_wait_breq();
 
-	ms_tpc(MS_TPC_READ_LONG_DATA, count * MS_SECTOR_SIZE);
-	ms_fifo_read(buff, count * MS_SECTOR_SIZE);
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, count * MS_SECTOR_SIZE, true);
 	ms_reg_int_wait_ced();
 }
 
@@ -748,18 +764,10 @@ void msif_read_atrb(uint32_t address, void *buff)
 	data[5] = (address >> 8) & 0xFF;
 	data[6] = address & 0xFF;
 
-	ms_tpc(MS_TPC_EX_SET_CMD, sizeof(data));
-	ms_fifo_write(data, sizeof(data));
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_write(MS_TPC_EX_SET_CMD, data, sizeof(data), true);
 	ms_reg_int_wait_breq();
 
-	ms_tpc(MS_TPC_READ_LONG_DATA, count * MS_SECTOR_SIZE);
-	ms_fifo_read(buff, count * MS_SECTOR_SIZE);
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, count * MS_SECTOR_SIZE, true);
 	ms_reg_int_wait_ced();
 }
 
@@ -768,18 +776,10 @@ void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size)
 	if (ms_set_short_data_size(size))
 		return;
 
-	ms_tpc(MS_TPC_SET_CMD, sizeof(cmd));
-	ms_fifo_write(&cmd, sizeof(cmd));
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
 	ms_reg_int_wait_breq();
 
-	ms_tpc(MS_TPC_READ_SHORT_DATA, size);
-	ms_fifo_read(buff, size);
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_read(MS_TPC_READ_SHORT_DATA, buff, size, true);
 	ms_reg_int_wait_ced();
 }
 
@@ -788,17 +788,9 @@ void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size)
 	if (ms_set_short_data_size(size))
 		return;
 
-	ms_tpc(MS_TPC_SET_CMD, sizeof(cmd));
-	ms_fifo_write(&cmd, sizeof(cmd));
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_write(MS_TPC_SET_CMD, &cmd, sizeof(cmd), true);
 	ms_reg_int_wait_breq();
 
-	ms_tpc(MS_TPC_WRITE_SHORT_DATA, size);
-	ms_fifo_write(buff, size);
-
-	ms_wait_ready();
-	ms_wait_unk1();
+	ms_tpc_write(MS_TPC_WRITE_SHORT_DATA, buff, size, true);
 	ms_reg_int_wait_ced();
 }
