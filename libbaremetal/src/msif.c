@@ -434,13 +434,12 @@ static int ms_wait_ready(uint32_t *status)
 			      MSIF_STATUS_CRC_ERROR)) &&
 		 --tries);
 
-	if (!tries)
-		return -1;
+	if (!tries || (*status & MSIF_STATUS_TIMEOUT))
+		return MSIF_ERROR_TIMEOUT;
+	if (*status & MSIF_STATUS_CRC_ERROR)
+		return MSIF_ERROR_CRC;
 
-	if (*status & (MSIF_STATUS_TIMEOUT | MSIF_STATUS_CRC_ERROR))
-		return -1;
-
-	return 0;
+	return MSIF_OK;
 }
 
 /* Whether the FIFO can be accessed is a level, not an event */
@@ -731,21 +730,24 @@ static int msif_seq_run(void)
 			msif_seq_ack_done();
 		else
 			msif_seq_reset();
-		return -1;
+		return MSIF_ERROR_TIMEOUT;
 	}
 	msif_seq_ack_done();
 	dsb();
 
+	/* The program sets a nonzero code when the card failed a step */
 	result = read16(MSIF_BASE + MSIF_REG_SEQ_RESULT);
 	if (result & MSIF_SEQ_RESULT_ENDED)
-		return (result & MSIF_SEQ_RESULT_CODE_MASK) ? -1 : 0;
+		return (result & MSIF_SEQ_RESULT_CODE_MASK) ? MSIF_ERROR_CARD
+							    : MSIF_OK;
 	if (!(result & MSIF_SEQ_RESULT_STOPPED))
-		return -1;
+		return MSIF_ERROR_CARD;
 	if ((read16(MSIF_BASE + MSIF_REG_SEQ_ADDRESS) &
 	     MSIF_SEQ_ADDRESS_PC_MASK) != MSIF_SEQ_ADDRESS_PC_CMD_ERROR)
-		return -1;
+		return MSIF_ERROR_CARD;
 
-	return read16(MSIF_BASE + MSIF_REG_SEQ_ERROR) ? -1 : 0;
+	return read16(MSIF_BASE + MSIF_REG_SEQ_ERROR) ? MSIF_ERROR_CARD
+						      : MSIF_OK;
 }
 
 /*
@@ -799,7 +801,7 @@ static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
 	/* So the wait only sees this command finish */
 	msif_seq_ack_done();
 	if (read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) & MSIF_SEQ_CONTROL_DONE)
-		return -1;
+		return MSIF_ERROR_BUSY;
 
 	msif_seq_load(program, program_size);
 	msif_seq_set_command(control, cmd, sector, count);
@@ -893,7 +895,7 @@ static int msif_seq_init(void)
 	/* Read once after the program. A low byte of 1 means writable */
 	read32(MSIF_BASE + MSIF_REG_SEQ_MEDIA);
 
-	return 0;
+	return MSIF_OK;
 }
 
 static void msif_reset(void)
