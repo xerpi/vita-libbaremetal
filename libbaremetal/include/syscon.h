@@ -45,6 +45,10 @@
 #define SYSCON_RESET_TYPE_SOFT_RESET 17
 
 int syscon_init(void);
+/*
+ * Returns 0, or -1 when syscon does not answer or the command fails. The reply
+ * is zero filled past the data syscon sent, and all zero on failure.
+ */
 int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	       void *reply, size_t reply_size);
 int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size);

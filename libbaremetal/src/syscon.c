@@ -23,6 +23,8 @@
 
 /* Any command: syscon could not take the packet, send it again */
 #define SYSCON_RESULT_RESEND BIT(6)
+/* Nonzero when the command failed */
+#define SYSCON_RESULT_ERROR  0x3F
 /* Background commands: still running, send the packet again for the result */
 #define SYSCON_RESULT_BUSY   0x80
 #define SYSCON_RESULT_RETRY  0x81
@@ -152,7 +154,7 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 		syscon_wait_since_transfer(SYSCON_RESEND_DELAY_US);
 	} while (--tries);
 
-	if (!tries)
+	if (!tries || (result & SYSCON_RESULT_ERROR))
 		return -1;
 
 	length = data_size;
@@ -161,7 +163,7 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	if (length)
 		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], length);
 
-	return result;
+	return 0;
 }
 
 int syscon_init(void)
