@@ -443,15 +443,22 @@ static int ms_wait_ready(uint32_t *status)
 }
 
 /* Whether the FIFO can be accessed is a level, not an event */
-static void ms_wait_fifo_rw(uint32_t *status)
+static int ms_wait_fifo_rw(uint32_t *status)
 {
-	POLL_UNTIL(ms_read_status(status) & MSIF_STATUS_FIFO_RW, MS_POLL_TRIES);
+	if (!POLL_UNTIL(ms_read_status(status) & MSIF_STATUS_FIFO_RW,
+			MS_POLL_TRIES))
+		return MSIF_ERROR_TIMEOUT;
+
+	return MSIF_OK;
 }
 
-static void ms_wait_msint(uint32_t *status)
+static int ms_wait_msint(uint32_t *status)
 {
-	POLL_UNTIL((ms_read_status(status), *status & MSIF_STATUS_MSINT),
-		   MS_POLL_TRIES);
+	if (!POLL_UNTIL((ms_read_status(status), *status & MSIF_STATUS_MSINT),
+			MS_POLL_TRIES))
+		return MSIF_ERROR_TIMEOUT;
+
+	return MSIF_OK;
 }
 
 static void ms_wait_not_reset(void)
@@ -460,13 +467,14 @@ static void ms_wait_not_reset(void)
 		   MS_POLL_TRIES);
 }
 
-static void ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
+static int ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
 {
 	uint32_t data[2];
 	uint32_t *ptr = buff;
 
 	while (size > 8) {
-		ms_wait_fifo_rw(status);
+		if (ms_wait_fifo_rw(status))
+			return MSIF_ERROR_TIMEOUT;
 
 		ptr[0] = read32(MSIF_BASE + MSIF_REG_DATA);
 		ptr[1] = read32(MSIF_BASE + MSIF_REG_DATA);
@@ -476,22 +484,26 @@ static void ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
 	}
 
 	if (size > 0) {
-		ms_wait_fifo_rw(status);
+		if (ms_wait_fifo_rw(status))
+			return MSIF_ERROR_TIMEOUT;
 
 		data[0] = read32(MSIF_BASE + MSIF_REG_DATA);
 		data[1] = read32(MSIF_BASE + MSIF_REG_DATA);
 
 		memcpy(ptr, data, size);
 	}
+
+	return MSIF_OK;
 }
 
-static void ms_fifo_write(const void *buff, uint32_t size, uint32_t *status)
+static int ms_fifo_write(const void *buff, uint32_t size, uint32_t *status)
 {
 	uint32_t data[2];
 	const uint32_t *ptr = buff;
 
 	while (size > 8) {
-		ms_wait_fifo_rw(status);
+		if (ms_wait_fifo_rw(status))
+			return MSIF_ERROR_TIMEOUT;
 
 		write32(ptr[0], MSIF_BASE + MSIF_REG_DATA);
 		write32(ptr[1], MSIF_BASE + MSIF_REG_DATA);
@@ -501,7 +513,8 @@ static void ms_fifo_write(const void *buff, uint32_t size, uint32_t *status)
 	}
 
 	if (size > 0) {
-		ms_wait_fifo_rw(status);
+		if (ms_wait_fifo_rw(status))
+			return MSIF_ERROR_TIMEOUT;
 
 		memcpy(data, ptr, size);
 		memset((char *)data + size, 0, sizeof(data) - size);
@@ -509,6 +522,8 @@ static void ms_fifo_write(const void *buff, uint32_t size, uint32_t *status)
 		write32(data[0], MSIF_BASE + MSIF_REG_DATA);
 		write32(data[1], MSIF_BASE + MSIF_REG_DATA);
 	}
+
+	return MSIF_OK;
 }
 
 /*
@@ -521,13 +536,15 @@ static int ms_tpc_read(uint32_t tpc, void *buff, uint32_t size, bool wait_int)
 	int ret;
 
 	ms_tpc(tpc, size, &status);
-	ms_fifo_read(buff, size, &status);
+	ret = ms_fifo_read(buff, size, &status);
+	if (ret)
+		return ret;
 
 	ret = ms_wait_ready(&status);
-	if (wait_int)
-		ms_wait_msint(&status);
+	if (ret || !wait_int)
+		return ret;
 
-	return ret;
+	return ms_wait_msint(&status);
 }
 
 static int ms_tpc_write(uint32_t tpc, const void *buff, uint32_t size,
@@ -537,13 +554,15 @@ static int ms_tpc_write(uint32_t tpc, const void *buff, uint32_t size,
 	int ret;
 
 	ms_tpc(tpc, size, &status);
-	ms_fifo_write(buff, size, &status);
+	ret = ms_fifo_write(buff, size, &status);
+	if (ret)
+		return ret;
 
 	ret = ms_wait_ready(&status);
-	if (wait_int)
-		ms_wait_msint(&status);
+	if (ret || !wait_int)
+		return ret;
 
-	return ret;
+	return ms_wait_msint(&status);
 }
 
 static int ms_set_rw_reg_adrs(uint8_t read_addr, uint32_t read_size,
@@ -561,13 +580,21 @@ static int ms_set_rw_reg_adrs(uint8_t read_addr, uint32_t read_size,
 
 static int ms_read_reg(uint8_t addr, void *buff, uint32_t size)
 {
-	ms_set_rw_reg_adrs(addr, size, 0, 0);
+	int ret = ms_set_rw_reg_adrs(addr, size, 0, 0);
+
+	if (ret)
+		return ret;
+
 	return ms_tpc_read(MS_TPC_READ_REG, buff, size, false);
 }
 
 static int ms_write_reg(uint8_t addr, const void *buff, uint32_t size)
 {
-	ms_set_rw_reg_adrs(0, 0, addr, size);
+	int ret = ms_set_rw_reg_adrs(0, 0, addr, size);
+
+	if (ret)
+		return ret;
+
 	return ms_tpc_write(MS_TPC_WRITE_REG, buff, size, false);
 }
 
