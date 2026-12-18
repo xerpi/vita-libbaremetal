@@ -461,10 +461,14 @@ static int ms_wait_msint(uint32_t *status)
 	return MSIF_OK;
 }
 
-static void ms_wait_not_reset(void)
+static int ms_wait_not_reset(void)
 {
-	POLL_UNTIL(!(read16(MSIF_BASE + MSIF_REG_SYSTEM) & MSIF_SYSTEM_RESET),
-		   MS_POLL_TRIES);
+	if (!POLL_UNTIL(
+		    !(read16(MSIF_BASE + MSIF_REG_SYSTEM) & MSIF_SYSTEM_RESET),
+		    MS_POLL_TRIES))
+		return MSIF_ERROR_TIMEOUT;
+
+	return MSIF_OK;
 }
 
 static int ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
@@ -682,7 +686,7 @@ static int ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
 }
 
 /* Reset the sequencer and restore the config register afterwards */
-static void msif_seq_reset(void)
+static int msif_seq_reset(void)
 {
 	uint32_t val;
 	uint16_t tmp;
@@ -697,13 +701,15 @@ static void msif_seq_reset(void)
 	if (!POLL_UNTIL(!(read16(MSIF_BASE + MSIF_REG_SEQ_RESET) &
 			  MSIF_SEQ_RESET_START),
 			POLL_TRIES))
-		return;
+		return MSIF_ERROR_TIMEOUT;
 
 	write32(val, MSIF_BASE + MSIF_REG_CONFIG);
 
 	tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
 	tmp |= MSIF_SEQ_RESET_UNK2;
 	write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
+
+	return MSIF_OK;
 }
 
 static void msif_seq_load(const uint16_t *program, uint32_t count)
@@ -885,9 +891,10 @@ static void msif_set_bus_mode(uint32_t bus_mode)
 	msif_set_clock_for_bus_mode(bus_mode);
 }
 
-static void ms_set_bus_mode(uint32_t bus_mode)
+static int ms_set_bus_mode(uint32_t bus_mode)
 {
 	uint8_t sys_param;
+	int ret;
 
 	switch (bus_mode) {
 	case 0:
@@ -905,8 +912,14 @@ static void ms_set_bus_mode(uint32_t bus_mode)
 		break;
 	}
 
-	ms_write_reg(MS_PARAM_REG_SYS_PARAM, &sys_param, sizeof(sys_param));
+	ret = ms_write_reg(MS_PARAM_REG_SYS_PARAM, &sys_param,
+			   sizeof(sys_param));
+	if (ret)
+		return ret;
+
 	msif_set_bus_mode(bus_mode);
+
+	return MSIF_OK;
 }
 
 /* Replace the config register bits that are clear in keep_mask with val */
@@ -940,38 +953,45 @@ static int msif_seq_init(void)
 	return MSIF_OK;
 }
 
-static void msif_reset(void)
+static int msif_reset(void)
 {
 	uint16_t tmp;
+	int ret;
 
 	msif_set_clock_for_bus_mode(1);
 
-	msif_seq_reset();
+	ret = msif_seq_reset();
+	if (ret)
+		return ret;
 
 	/* Reset the interface */
 	tmp = read16(MSIF_BASE + MSIF_REG_SYSTEM);
 	tmp |= MSIF_SYSTEM_RESET;
 	write16(tmp, MSIF_BASE + MSIF_REG_SYSTEM);
 
-	ms_wait_not_reset();
+	ret = ms_wait_not_reset();
+	if (ret)
+		return ret;
 
 	tmp = read16(MSIF_BASE + MSIF_REG_SYSTEM);
 	tmp &= ~MSIF_SYSTEM_BSY_MASK;
 	tmp |= MSIF_SYSTEM_SRAC | MSIF_SYSTEM_BSY_DEFAULT;
 	write16(tmp, MSIF_BASE + MSIF_REG_SYSTEM);
 
-	msif_seq_init();
+	return msif_seq_init();
 }
 
-static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
+static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 {
 	uint32_t type = 0;
 	struct ms_status_registers status;
+	int ret;
 
-	ms_read_reg(0, &status, sizeof(status));
+	ret = ms_read_reg(0, &status, sizeof(status));
+	if (ret)
+		return ret;
 
-	if (status.status0 & MS_STATUS0_WP)
-		*write_protected = 1;
+	*write_protected = !!(status.status0 & MS_STATUS0_WP);
 
 	if (status.type + 1 <= 1) {
 		if (status.type != status.category) {
@@ -1028,6 +1048,8 @@ static void ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 	}
 
 	*model_name_type = type;
+
+	return MSIF_OK;
 }
 
 /* Derive the CMAC subkeys K1 and K2 from L, the encrypted zero block */
@@ -1120,9 +1142,10 @@ static void auth_derive_session_key(const uint8_t key[32],
 			   iv);
 }
 
-static void msif_auth(const uint8_t key[32], uint32_t auth_val)
+static int msif_auth(const uint8_t key[32], uint32_t auth_val)
 {
 	uint8_t session_key[32];
+	int ret;
 
 	uint32_t param;
 	auth_get_param(&param);
@@ -1135,13 +1158,17 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	memcpy(cmd48_req.session_id, session_id, sizeof(session_id));
 	cmd48_req.param = param;
 	memset(cmd48_req.reserved, 0, sizeof(cmd48_req.reserved));
-	msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req,
-			      sizeof(cmd48_req));
+	ret = msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req,
+				    sizeof(cmd48_req));
+	if (ret)
+		return ret;
 
 	/* TPC 0x49: get the card's response */
 	struct msif_auth_tpc_cmd49_resp cmd49_resp = {};
-	msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp,
-			     sizeof(cmd49_resp));
+	ret = msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp,
+				   sizeof(cmd49_resp));
+	if (ret)
+		return ret;
 
 	auth_derive_session_key(key, cmd49_resp.key_seed, session_key);
 
@@ -1175,8 +1202,8 @@ static void msif_auth(const uint8_t key[32], uint32_t auth_val)
 	struct msif_auth_tpc_cmd4A_req cmd4A_req;
 	memcpy(cmd4A_req.mac, mac2, sizeof(cmd4A_req.mac));
 	memset(cmd4A_req.reserved, 0, sizeof(cmd4A_req.reserved));
-	msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req,
-			      sizeof(cmd4A_req));
+	return msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req,
+				     sizeof(cmd4A_req));
 }
 
 void msif_init(void)
@@ -1187,14 +1214,20 @@ void msif_init(void)
 	pervasive_msif_clock_enable();
 }
 
-void msif_setup(const uint8_t key[32])
+int msif_setup(const uint8_t key[32])
 {
 	uint32_t soc_revision;
 	uint32_t hw_info_masked;
 	uint32_t model_name_type, write_protected;
+	int ret;
 
-	msif_reset();
-	ms_get_info(&model_name_type, &write_protected);
+	ret = msif_reset();
+	if (ret)
+		return ret;
+
+	ret = ms_get_info(&model_name_type, &write_protected);
+	if (ret)
+		return ret;
 
 	soc_revision =
 		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
@@ -1219,12 +1252,16 @@ void msif_setup(const uint8_t key[32])
 	/*
 	 * Switch to parallel 4 mode.
 	 */
-	ms_set_bus_mode(4);
+	ret = ms_set_bus_mode(4);
+	if (ret)
+		return ret;
 
 	if ((model_name_type & 0xF0) == 0x10)
-		msif_auth(key, 2);
-	else if ((model_name_type & 0xF0) == 0x20)
-		msif_auth(key, 5);
+		return msif_auth(key, 2);
+	if ((model_name_type & 0xF0) == 0x20)
+		return msif_auth(key, 5);
+
+	return MSIF_OK;
 }
 
 void msif_get_info(struct msif_info *info)

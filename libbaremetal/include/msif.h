@@ -44,7 +44,11 @@ struct msif_info {
 };
 
 void msif_init(void);
-void msif_setup(const uint8_t key[32]);
+/*
+ * Reset the card, switch it to the 4 bit parallel bus and authenticate it.
+ * Returns MSIF_OK or a negative enum msif_error.
+ */
+int msif_setup(const uint8_t key[32]);
 void msif_get_info(struct msif_info *info);
 /*
  * One sector through the FIFO. Like the functions below, they return MSIF_OK
