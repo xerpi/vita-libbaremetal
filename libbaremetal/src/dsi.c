@@ -32,6 +32,10 @@
 #define DSI_REG_PENDING	 0x048 /* bits[3:0]: video program words still queued */
 #define DSI_PENDING_MASK 0xF
 #define DSI_REG_POSITION 0x04C
+#define DSI_POSITION_LINE(v)	   (((v) >> 16) & 0x1FFF)
+#define DSI_POSITION_CLOCK(v)	   ((v) & 0x1FFF)
+#define DSI_POSITION_SECOND_FIELD  BIT(30)
+#define DSI_POSITION_ACTIVE	   BIT(31)
 #define DSI_REG_INTERRUPT_STATUS   0x050
 #define DSI_REG_INTERRUPT_ENABLE   0x054
 #define DSI_INTERRUPT_FRAME	   BIT(1)
@@ -969,4 +973,14 @@ bool dsi_frame_interrupt_pending(enum dsi_head head)
 {
 	return read32(dsi_bases[head] + DSI_REG_INTERRUPT_STATUS) &
 	       DSI_INTERRUPT_FRAME;
+}
+
+void dsi_get_position(enum dsi_head head, struct dsi_position *position)
+{
+	uint32_t val = read32(dsi_bases[head] + DSI_REG_POSITION);
+
+	position->line = DSI_POSITION_LINE(val);
+	position->clock = DSI_POSITION_CLOCK(val);
+	position->active = val & DSI_POSITION_ACTIVE;
+	position->second_field = val & DSI_POSITION_SECOND_FIELD;
 }
