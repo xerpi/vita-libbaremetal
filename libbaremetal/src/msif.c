@@ -1084,6 +1084,15 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 				 sector, count, buff);
 }
 
+/* Writes take the same BREQ, data, CED steps as reads */
+void msif_write_sector(uint32_t sector, const void *buff)
+{
+	ms_ex_set_cmd(MSPRO_CMD_WRITE_DATA, sector);
+
+	ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	ms_reg_int_wait_ced();
+}
+
 void msif_read_atrb(uint32_t address, void *buff)
 {
 	ms_read_long_data(MSPRO_CMD_READ_ATRB, address, buff);

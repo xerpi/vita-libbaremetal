@@ -29,6 +29,7 @@ void msif_init(void);
 void msif_setup(const uint8_t key[32]);
 void msif_get_info(struct msif_info *info);
 void msif_read_sector(uint32_t sector, void *buff);
+void msif_write_sector(uint32_t sector, const void *buff);
 /*
  * Read count sectors, at most 65535, into buff with the sequencer and DMA.
  * Call after msif_setup(), which leaves the card on a parallel bus, and from
