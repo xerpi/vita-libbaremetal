@@ -62,6 +62,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		display_init(DISPLAY_TYPE_LCD);
 	else
 		display_init(DISPLAY_TYPE_OLED);
+	display_set_framebuffer(CDRAM_BASE, 0);
 
 	if (pervasive_removable_memory_get_card_insert_state() &&
 	    (msif_key[0] != 0)) {

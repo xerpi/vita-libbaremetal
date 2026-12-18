@@ -8,8 +8,6 @@
 #include "libc.h"
 #include "utils.h"
 
-#define FB_ADDR 0x20000000
-
 /* The IFTU wants the pitch in pixels aligned to this */
 #define DISPLAY_PITCH_ALIGN 16
 
@@ -75,13 +73,11 @@ static const struct iftu_csc_params display_csc_rgb_full_to_limited = {
 /* clang-format on */
 
 static struct display_config current_config;
+static enum iftu_bus current_bus;
 
-static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
-				    enum iftu_bank bank,
-				    const struct display_config *dispcfg)
+/* Alpha and colour conversion of a plane, then both banks off */
+static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
 {
-	struct iftu_framebuf fb_cfg;
-
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
 	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
 	/* HDMI sinks expect limited range RGB, the panels take the full range */
@@ -91,38 +87,34 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 				    : &display_csc_identity);
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
-	fb_cfg.paddr = dispcfg->addr;
-	fb_cfg.pixelformat = IFTU_PIXELFORMAT_BGRX8888;
-	fb_cfg.width = dispcfg->width;
-	fb_cfg.height = dispcfg->height;
-	fb_cfg.pitch = dispcfg->pitch;
-
-	iftu_plane_load_bank(bus, plane, bank, &fb_cfg, 0, 0, dispcfg->width,
-			     dispcfg->height);
+	for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++)
+		iftu_plane_set_bank_enabled(bus, plane, bank, false);
 }
 
+/* Plane A shows the framebuffer once one is set, plane B stays off */
 static void display_iftu_setup(enum iftu_bus bus)
 {
-	for (int plane = IFTU_PLANE_A; plane <= IFTU_PLANE_B; plane++) {
-		for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++)
-			display_init_iftu_plane(bus, plane, bank,
-						&current_config);
-	}
+	display_init_iftu_plane(bus, IFTU_PLANE_A);
+	display_init_iftu_plane(bus, IFTU_PLANE_B);
 
-	/*
-	 * Enable the first plane and select its first bank.
-	 */
 	iftu_plane_select_bank(bus, IFTU_PLANE_A, IFTU_BANK_0);
-
-	/*
-	 * Disable the second plane.
-	 */
-	iftu_plane_set_bank_enabled(bus, IFTU_PLANE_B, IFTU_BANK_0, false);
-	iftu_plane_set_bank_enabled(bus, IFTU_PLANE_B, IFTU_BANK_1, false);
-
 	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
-
 	iftu_bus_enable(bus);
+}
+
+/* Point a bank of plane A at the current framebuffer */
+static void display_load_bank(enum iftu_bank bank)
+{
+	const struct iftu_framebuf fb = {
+		.paddr = current_config.addr,
+		.pixelformat = IFTU_PIXELFORMAT_BGRX8888,
+		.width = current_config.width,
+		.height = current_config.height,
+		.pitch = current_config.pitch,
+	};
+
+	iftu_plane_load_bank(current_bus, IFTU_PLANE_A, bank, &fb, 0, 0,
+			     current_config.width, current_config.height);
 }
 
 /* Feed the pixel clock, take the DSI head out of reset and start the video */
@@ -188,12 +180,26 @@ void display_init(enum display_type type)
 	/* Only valid once the panel is set, the LCD has its own timings */
 	dsi_get_vic_resolution(vic, &width, &height);
 
-	current_config.addr = FB_ADDR;
+	current_config.addr = 0;
 	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
 	current_config.width = width;
 	current_config.height = height;
+	current_bus = bus;
 
 	display_iftu_setup(bus);
+}
+
+void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
+{
+	uint32_t min_pitch = ALIGN(current_config.width, DISPLAY_PITCH_ALIGN);
+
+	current_config.addr = paddr;
+	current_config.pitch = pitch > min_pitch ? pitch : min_pitch;
+
+	/* Both banks, so the buffer shows whichever bank is on screen */
+	display_load_bank(IFTU_BANK_0);
+	display_load_bank(IFTU_BANK_1);
+	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, IFTU_BANK_0);
 }
 
 const struct display_config *display_get_current_config(void)
