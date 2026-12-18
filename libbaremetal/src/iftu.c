@@ -95,22 +95,22 @@ static void *const iftu_bases[] = {
 };
 
 /* Bytes per pixel of the single plane formats, 0 for the planar ones */
-static uint32_t iftu_bytes_per_pixel(enum iftu_fb_pixelformat pixelformat)
+static uint32_t iftu_bytes_per_pixel(enum iftu_pixelformat pixelformat)
 {
 	switch (pixelformat) {
-	case IFTU_FB_PIXELFORMAT_BGR565:
-	case IFTU_FB_PIXELFORMAT_RGB565:
-	case IFTU_FB_PIXELFORMAT_BGRA5551:
-	case IFTU_FB_PIXELFORMAT_RGBA5551:
+	case IFTU_PIXELFORMAT_BGR565:
+	case IFTU_PIXELFORMAT_RGB565:
+	case IFTU_PIXELFORMAT_BGRA5551:
+	case IFTU_PIXELFORMAT_RGBA5551:
 		return 2;
-	case IFTU_FB_PIXELFORMAT_BGRX8888:
-	case IFTU_FB_PIXELFORMAT_RGBX8888:
-	case IFTU_FB_PIXELFORMAT_BGRA1010102:
-	case IFTU_FB_PIXELFORMAT_RGBA1010102:
-	case IFTU_FB_PIXELFORMAT_RGBX8888_MULT:
-	case IFTU_FB_PIXELFORMAT_BGRX8888_MULT:
-	case IFTU_FB_PIXELFORMAT_RGBA1010102_MULT:
-	case IFTU_FB_PIXELFORMAT_BGRA1010102_MULT:
+	case IFTU_PIXELFORMAT_BGRX8888:
+	case IFTU_PIXELFORMAT_RGBX8888:
+	case IFTU_PIXELFORMAT_BGRA1010102:
+	case IFTU_PIXELFORMAT_RGBA1010102:
+	case IFTU_PIXELFORMAT_RGBX8888_MULT:
+	case IFTU_PIXELFORMAT_BGRX8888_MULT:
+	case IFTU_PIXELFORMAT_RGBA1010102_MULT:
+	case IFTU_PIXELFORMAT_BGRA1010102_MULT:
 		return 4;
 	default:
 		return 0;
@@ -221,7 +221,7 @@ void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 
 void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 				  enum iftu_plane_config config,
-				  const struct iftu_plane_fb_config *fb,
+				  const struct iftu_framebuf *fb,
 				  uint32_t dst_x, uint32_t dst_y,
 				  uint32_t dst_w, uint32_t dst_h)
 {
@@ -251,7 +251,7 @@ void iftu_plane_config_set_config(enum iftu_bus bus, enum iftu_plane plane,
 	write32(height - fb->height, regs + IFTU_PLANE_CONFIG_SRC_CROP_BOTTOM);
 	write32(0, regs + IFTU_PLANE_CONFIG_SRC_CROP_LEFT);
 	write32(width - fb->width, regs + IFTU_PLANE_CONFIG_SRC_CROP_RIGHT);
-	write32(IFTU_FB_PIXELFORMAT_BGRX8888_MULT,
+	write32(IFTU_PIXELFORMAT_BGRX8888_MULT,
 		regs + IFTU_PLANE_CONFIG_DST_PIXELFMT);
 	write32(dst_w, regs + IFTU_PLANE_CONFIG_DST_WIDTH);
 	write32(dst_h, regs + IFTU_PLANE_CONFIG_DST_HEIGHT);

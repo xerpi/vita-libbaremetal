@@ -80,7 +80,7 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 				    enum iftu_plane_config config,
 				    const struct display_config *dispcfg)
 {
-	struct iftu_plane_fb_config fb_cfg;
+	struct iftu_framebuf fb_cfg;
 
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
 	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
@@ -88,7 +88,7 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane,
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
 	fb_cfg.paddr = dispcfg->addr;
-	fb_cfg.pixelformat = IFTU_FB_PIXELFORMAT_BGRX8888;
+	fb_cfg.pixelformat = IFTU_PIXELFORMAT_BGRX8888;
 	fb_cfg.width = dispcfg->width;
 	fb_cfg.height = dispcfg->height;
 	fb_cfg.pitch = dispcfg->pitch;
