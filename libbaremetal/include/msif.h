@@ -5,6 +5,8 @@
 #include <stdint.h>
 
 #define MS_SECTOR_SIZE 512
+/* Buffer alignment of the DMA sector transfers */
+#define MSIF_DMA_ALIGN 64
 
 struct msif_info {
 	uint32_t unk00;
@@ -27,6 +29,15 @@ void msif_init(void);
 void msif_setup(const uint8_t key[32]);
 void msif_get_info(struct msif_info *info);
 void msif_read_sector(uint32_t sector, void *buff);
+/*
+ * Read count sectors, at most 65535, into buff with the sequencer and DMA.
+ * Call after msif_setup(), which leaves the card on a parallel bus, and from
+ * one core at a time. buff must be MSIF_DMA_ALIGN aligned. A count of 0
+ * returns 0 without touching buff. Returns -1 on a bad argument or a failed
+ * command. After a failed command part of the sectors may have moved, and
+ * msif_setup() should run again before the next transfer.
+ */
+int msif_read_sectors(uint32_t sector, uint32_t count, void *buff);
 void msif_read_atrb(uint32_t address, void *buff);
 void msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
 void msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size);

@@ -2,6 +2,9 @@
 /*
  * For more information about the memory card authentication check
  * https://github.com/motoharu-gosuto/psvcmd56
+ *
+ * The sequencer programs are the ones dejavu loads
+ * https://github.com/TheOfficialFloW/dejavu
  */
 
 #include <string.h>
@@ -9,6 +12,7 @@
 #include "pervasive.h"
 #include "syscon.h"
 #include "sysroot.h"
+#include "timer.h"
 #include "utils.h"
 #include "aes.h"
 #include "des.h"
@@ -16,7 +20,21 @@
 #define MSIF_BASE ((void *)0xE0900000)
 
 /* Sequencer, a small microcode engine that runs whole card commands */
-#define MSIF_REG_SEQ_RESET 0x04
+#define MSIF_REG_SEQ_CONTROL	  0x00
+#define MSIF_REG_SEQ_ADDRESS	  0x02 /* Where to load or start a program */
+#define MSIF_REG_SEQ_RESET	  0x04
+#define MSIF_REG_SEQ_RESULT	  0x08
+#define MSIF_REG_SEQ_CONFIG	  0x0C
+#define MSIF_REG_SEQ_SECTOR_COUNT 0x10
+#define MSIF_REG_SEQ_ERROR	  0x16 /* 0 after a command that went through */
+#define MSIF_REG_SEQ_PROGRAM	  0x20 /* Takes one instruction per write */
+#define MSIF_REG_SEQ_COMMAND	  0x24 /* Takes one EX_SET_CMD byte per write */
+
+/* DMA channels, the sector data goes through the second one */
+#define MSIF_REG_DMA_ADDRESS(ch) (0x80 + (ch) * 0x10)
+#define MSIF_REG_DMA_NEXT(ch)	 (0x84 + (ch) * 0x10)
+#define MSIF_REG_DMA_CONTROL(ch) (0x88 + (ch) * 0x10)
+#define MSIF_DMA_CHANNEL_SECTORS 1
 
 /* Transfer engine, one TPC at a time through the FIFO */
 #define MSIF_REG_COMMAND 0x30
@@ -28,8 +46,38 @@
 #define MSIF_COMMAND_TPC_SHIFT 12
 #define MSIF_COMMAND_SIZE_MASK 0x7FF
 
+#define MSIF_SEQ_CONTROL_START	  0x0001
+#define MSIF_SEQ_CONTROL_DONE	  0x0004
+#define MSIF_SEQ_CONTROL_DONE_ACK 0x0008
+#define MSIF_SEQ_CONTROL_READ	  0x00E0 /* Set up for a sector read */
+
+/* The low byte of MSIF_REG_SEQ_ADDRESS is where the program stopped */
+#define MSIF_SEQ_ADDRESS_PC_MASK 0x00FF
+/* Stopped here, the reason is in MSIF_REG_SEQ_ERROR */
+#define MSIF_SEQ_ADDRESS_PC_CMD_ERROR 0x02
+
 #define MSIF_SEQ_RESET_START 0x0001
 #define MSIF_SEQ_RESET_UNK2  0x0004
+
+#define MSIF_SEQ_RESULT_CODE_MASK 0x000F /* Set by the program, 0 is success */
+#define MSIF_SEQ_RESULT_STOPPED	  0x0020 /* Stopped early by a failed TPC */
+#define MSIF_SEQ_RESULT_ENDED	  0x0040 /* Ran to its end, see the code */
+
+#define MSIF_SEQ_CONFIG_UNK_MASK 0x00300000 /* Cleared for sector transfers */
+
+#define MSIF_SEQ_TIMEOUT_US	   20000000
+#define MSIF_SEQ_CANCEL_TIMEOUT_US 1000000
+
+/* Length in 32 bit words in the low half */
+#define MSIF_DMA_CONTROL_BURST_64 (7 << 16)
+#define MSIF_DMA_CONTROL_NEXT	  BIT(30) /* Another descriptor follows */
+#define MSIF_DMA_CONTROL_ENABLE	  BIT(31)
+
+/* Bytes per descriptor, well inside the 16 bit word count */
+#define MSIF_DMA_CHUNK_SIZE  0x20000
+#define MSIF_DMA_MAX_SECTORS 0xFFFF
+#define MSIF_DMA_DESCRIPTORS \
+	(MSIF_DMA_MAX_SECTORS * MS_SECTOR_SIZE / MSIF_DMA_CHUNK_SIZE + 1)
 
 #define MSIF_STATUS_TIMEOUT   0x0100
 #define MSIF_STATUS_CRC_ERROR 0x0200
@@ -142,6 +190,58 @@ struct msif_auth_tpc_cmd4A_req {
 	uint8_t reserved[0x18];
 };
 static_assert(sizeof(struct msif_auth_tpc_cmd4A_req) == 0x20);
+
+/* The channel follows next, a physical address, until NEXT is clear */
+struct msif_dma_desc {
+	uint32_t addr;
+	uint32_t next;
+	uint32_t control;
+};
+static_assert(sizeof(struct msif_dma_desc) == 12);
+
+/*
+ * Sequencer program for a sector read in the parallel bus modes. It sends
+ * EX_SET_CMD with the bytes written to MSIF_REG_SEQ_COMMAND, then reads one
+ * 512 byte sector per loop into the DMA channel until the sector count runs
+ * out. On an error it halts with a code in MSIF_REG_SEQ_RESULT, after
+ * sending STOP for some of them.
+ */
+/* clang-format off */
+static const uint16_t msif_seq_read_program[] = {
+	0xA282,				/* 0: go to 2 */
+	0x0301,				/* 1: end of every error path */
+	0x2721, 0x9807,			/* 2: EX_SET_CMD, 7 bytes */
+	0x0308,
+	0x89B8, 0xFFBE, 0xFFBE,		/* INT ERR or CMDNK */
+	0xA194,				/* go to 28 */
+	0x8900, 0xFF5F, 0xFF5F,		/* INT BREQ or CED */
+	0xA0AC,				/* neither, go to 56 */
+	0x27A2, 0x2A00,			/* 13: READ_LONG_DATA, 512 bytes */
+	0x0308,
+	0x89B8, 0xFFBF, 0xFFBF,		/* INT ERR */
+	0xA190,				/* go to 35 */
+	0x8900, 0xFF5F, 0xFF5F,		/* INT BREQ or CED */
+	0xA0A1,				/* neither, go to 56 */
+	0x8460, 0x0000,			/* one sector less */
+	0xA1F3,				/* back to 13 while some are left */
+	0x0000,				/* 27: halt, done */
+	0x8900, 0x0000, 0xFFFE,		/* 28: INT CMDNK */
+	0xA084,				/* no, go to 35 */
+	0x4700, 0x0001, 0xA2DF,		/* code 1, go to 1 */
+	0x3421, 0x9007, 0x2500,		/* 35: EX_SET_CMD STOP */
+	0x0000, 0x0000, 0x0000,
+	0x0308,
+	0x89B8, 0x0080, 0xFF7E,		/* INT CED without CMDNK */
+	0xA184,				/* no, go to 49 */
+	0x4700, 0x000B, 0xA2D1,		/* code 11, go to 1 */
+	0x8900, 0x0000, 0xFFFE,		/* 49: INT CMDNK */
+	0xA184,				/* set, go to 56 */
+	0x4700, 0x0004, 0xA2CA,		/* code 4, go to 1 */
+	0x4700, 0x0003, 0xA2C7,		/* 56: code 3, go to 1 */
+};
+/* clang-format on */
+
+static alignas(64) struct msif_dma_desc msif_dma_descs[MSIF_DMA_DESCRIPTORS];
 
 static void auth_get_random_data(uint8_t *buf, int size)
 {
@@ -383,17 +483,168 @@ static void msif_seq_reset(void)
 	tmp |= MSIF_SEQ_RESET_START;
 	write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
 
-	while (1) {
-		tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
-		if (!(tmp & MSIF_SEQ_RESET_START)) {
-			write32(val, MSIF_BASE + MSIF_REG_CONFIG);
+	/* Give up if it never leaves reset, so a stuck sequencer cannot hang */
+	if (!POLL_UNTIL(!(read16(MSIF_BASE + MSIF_REG_SEQ_RESET) &
+			  MSIF_SEQ_RESET_START),
+			POLL_TRIES))
+		return;
 
-			tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
-			tmp |= MSIF_SEQ_RESET_UNK2;
-			write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
-			break;
-		}
+	write32(val, MSIF_BASE + MSIF_REG_CONFIG);
+
+	tmp = read16(MSIF_BASE + MSIF_REG_SEQ_RESET);
+	tmp |= MSIF_SEQ_RESET_UNK2;
+	write16(tmp, MSIF_BASE + MSIF_REG_SEQ_RESET);
+}
+
+static void msif_seq_load(const uint16_t *program, uint32_t count)
+{
+	write16(0, MSIF_BASE + MSIF_REG_SEQ_ADDRESS);
+	for (uint32_t i = 0; i < count; i++)
+		write16(program[i], MSIF_BASE + MSIF_REG_SEQ_PROGRAM);
+}
+
+/* Queue a sector command for the EX_SET_CMD of the loaded program */
+static void msif_seq_set_command(uint16_t control, uint8_t cmd, uint32_t sector,
+				 uint32_t count)
+{
+	write16(count, MSIF_BASE + MSIF_REG_SEQ_SECTOR_COUNT);
+	write16(control, MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+	clrbits32(MSIF_BASE + MSIF_REG_SEQ_CONFIG, MSIF_SEQ_CONFIG_UNK_MASK);
+
+	write8(cmd, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+	write8(count >> 8, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+	write8(count, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+	write8(sector >> 24, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+	write8(sector >> 16, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+	write8(sector >> 8, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+	write8(sector, MSIF_BASE + MSIF_REG_SEQ_COMMAND);
+}
+
+static void msif_seq_ack_done(void)
+{
+	uint16_t control = read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+
+	if (control & MSIF_SEQ_CONTROL_DONE)
+		write16(control | MSIF_SEQ_CONTROL_DONE_ACK,
+			MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+}
+
+static bool msif_seq_wait_done(uint32_t timeout_us)
+{
+	uint32_t start = timer_get_us();
+
+	while (!(read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) &
+		 MSIF_SEQ_CONTROL_DONE)) {
+		if (timer_get_us() - start > timeout_us)
+			return false;
 	}
+
+	return true;
+}
+
+/* Run the loaded program from the start and wait until it halts */
+static int msif_seq_run(void)
+{
+	uint16_t result;
+
+	write16(0, MSIF_BASE + MSIF_REG_SEQ_ADDRESS);
+	dsb();
+	write16(read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) |
+			MSIF_SEQ_CONTROL_START,
+		MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+
+	if (!msif_seq_wait_done(MSIF_SEQ_TIMEOUT_US)) {
+		/* Clearing START cancels it, reset it if it does not stop */
+		write16(read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) &
+				~MSIF_SEQ_CONTROL_START,
+			MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+		if (msif_seq_wait_done(MSIF_SEQ_CANCEL_TIMEOUT_US))
+			msif_seq_ack_done();
+		else
+			msif_seq_reset();
+		return -1;
+	}
+	msif_seq_ack_done();
+	dsb();
+
+	result = read16(MSIF_BASE + MSIF_REG_SEQ_RESULT);
+	if (result & MSIF_SEQ_RESULT_ENDED)
+		return (result & MSIF_SEQ_RESULT_CODE_MASK) ? -1 : 0;
+	if (!(result & MSIF_SEQ_RESULT_STOPPED))
+		return -1;
+	if ((read16(MSIF_BASE + MSIF_REG_SEQ_ADDRESS) &
+	     MSIF_SEQ_ADDRESS_PC_MASK) != MSIF_SEQ_ADDRESS_PC_CMD_ERROR)
+		return -1;
+
+	return read16(MSIF_BASE + MSIF_REG_SEQ_ERROR) ? -1 : 0;
+}
+
+/*
+ * Point the sector channel at buff. The payload runs with the MMU off, so
+ * buff is a physical address.
+ */
+static void msif_dma_set(const void *buff, uint32_t size)
+{
+	uintptr_t addr = (uintptr_t)buff;
+	struct msif_dma_desc *desc = msif_dma_descs;
+
+	while (size > 0) {
+		uint32_t chunk =
+			size < MSIF_DMA_CHUNK_SIZE ? size : MSIF_DMA_CHUNK_SIZE;
+
+		desc->addr = addr;
+		desc->next = (uintptr_t)(desc + 1);
+		desc->control = MSIF_DMA_CONTROL_ENABLE |
+				MSIF_DMA_CONTROL_NEXT |
+				MSIF_DMA_CONTROL_BURST_64 | (chunk >> 2);
+		addr += chunk;
+		size -= chunk;
+		desc++;
+	}
+	desc[-1].next = 0;
+	desc[-1].control &= ~MSIF_DMA_CONTROL_NEXT;
+
+	/* The first descriptor goes into the channel itself, the rest after */
+	dsb();
+	write32(msif_dma_descs[0].addr,
+		MSIF_BASE + MSIF_REG_DMA_ADDRESS(MSIF_DMA_CHANNEL_SECTORS));
+	write32(msif_dma_descs[0].next,
+		MSIF_BASE + MSIF_REG_DMA_NEXT(MSIF_DMA_CHANNEL_SECTORS));
+	write32(msif_dma_descs[0].control,
+		MSIF_BASE + MSIF_REG_DMA_CONTROL(MSIF_DMA_CHANNEL_SECTORS));
+}
+
+static void msif_dma_clear(void)
+{
+	write32(0, MSIF_BASE + MSIF_REG_DMA_CONTROL(0));
+	write32(0, MSIF_BASE + MSIF_REG_DMA_CONTROL(1));
+}
+
+/* Run program for count sectors at sector, the data moving through buff */
+static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
+			     uint16_t control, uint8_t cmd, uint32_t sector,
+			     uint32_t count, const void *buff)
+{
+	int ret;
+
+	if (count == 0)
+		return 0;
+	if (!buff || count > MSIF_DMA_MAX_SECTORS ||
+	    ((uintptr_t)buff & (MSIF_DMA_ALIGN - 1)))
+		return -1;
+
+	/* So the wait only sees this command finish */
+	msif_seq_ack_done();
+	if (read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) & MSIF_SEQ_CONTROL_DONE)
+		return -1;
+
+	msif_seq_load(program, program_size);
+	msif_seq_set_command(control, cmd, sector, count);
+	msif_dma_set(buff, count * MS_SECTOR_SIZE);
+	ret = msif_seq_run();
+	msif_dma_clear();
+
+	return ret;
 }
 
 static void msif_set_clock_for_bus_mode(uint32_t bus_mode)
@@ -771,6 +1022,14 @@ void msif_read_sector(uint32_t sector, void *buff)
 
 	ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, count * MS_SECTOR_SIZE, true);
 	ms_reg_int_wait_ced();
+}
+
+int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
+{
+	return msif_seq_transfer(msif_seq_read_program,
+				 ARRAY_SIZE(msif_seq_read_program),
+				 MSIF_SEQ_CONTROL_READ, MSPRO_CMD_READ_DATA,
+				 sector, count, buff);
 }
 
 void msif_read_atrb(uint32_t address, void *buff)
