@@ -37,6 +37,9 @@
 /* How many resends to accept before giving up, a second of resend delays */
 #define SYSCON_MAX_TRIES 50
 
+/* How many times syscon_init() sends each command before giving up */
+#define SYSCON_INIT_TRIES 10
+
 static uint32_t g_baryon_version;
 static uint32_t g_hardware_info;
 static uint8_t g_hardware_flags[SYSCON_HARDWARE_FLAGS_SIZE];
@@ -166,6 +169,19 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	return 0;
 }
 
+static int syscon_init_cmd(uint16_t cmd, const void *params, size_t params_size,
+			   void *reply, size_t reply_size)
+{
+	int tries = SYSCON_INIT_TRIES;
+	int ret;
+
+	do
+		ret = syscon_cmd(cmd, params, params_size, reply, reply_size);
+	while (ret < 0 && --tries);
+
+	return ret;
+}
+
 int syscon_init(void)
 {
 	uint8_t config[2] = {};
@@ -179,21 +195,23 @@ int syscon_init(void)
 	gpio_set_intr_mode(GPIO_BUS_0, GPIO_PORT_SYSCON_IN,
 			   GPIO_INT_MODE_FALLING_EDGE);
 
-	syscon_cmd(SYSCON_CMD_GET_BARYON_VERSION, nullptr, 0, &g_baryon_version,
-		   sizeof(g_baryon_version));
+	if (syscon_init_cmd(SYSCON_CMD_GET_BARYON_VERSION, nullptr, 0,
+			    &g_baryon_version, sizeof(g_baryon_version)) < 0)
+		return -1;
 
 	if (g_baryon_version > 0x1000003)
 		config[0] = 0x12;
 	else if (g_baryon_version > 0x70501)
 		config[0] = 2;
 	if (config[0])
-		syscon_cmd(SYSCON_CMD_SET_UNK_080, config, sizeof(config),
-			   nullptr, 0);
+		syscon_init_cmd(SYSCON_CMD_SET_UNK_080, config, sizeof(config),
+				nullptr, 0);
 
-	syscon_cmd(SYSCON_CMD_GET_HARDWARE_INFO, nullptr, 0, &g_hardware_info,
-		   sizeof(g_hardware_info));
-	syscon_cmd(SYSCON_CMD_GET_HARDWARE_FLAGS, nullptr, 0, g_hardware_flags,
-		   sizeof(g_hardware_flags));
+	if (syscon_init_cmd(SYSCON_CMD_GET_HARDWARE_INFO, nullptr, 0,
+			    &g_hardware_info, sizeof(g_hardware_info)) < 0)
+		return -1;
+	syscon_init_cmd(SYSCON_CMD_GET_HARDWARE_FLAGS, nullptr, 0,
+			g_hardware_flags, sizeof(g_hardware_flags));
 
 	return 0;
 }
