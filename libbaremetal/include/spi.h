@@ -7,8 +7,10 @@
 
 enum spi_bus {
 	SPI_BUS_0 = 0,
+	SPI_BUS_1 = 1,
 	SPI_BUS_2 = 2,
 	SPI_BUS_SYSCON = SPI_BUS_0,
+	SPI_BUS_MOTION = SPI_BUS_1,
 	SPI_BUS_OLED_LCD = SPI_BUS_2,
 };
 

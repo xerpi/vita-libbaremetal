@@ -4,6 +4,7 @@
 #include "utils.h"
 
 #define SPI0_BASE ((void *)0xE0A00000)
+#define SPI1_BASE ((void *)0xE0A10000)
 #define SPI2_BASE ((void *)0xE0A20000)
 
 #define SPI_REG_RX_FIFO	      0x00
@@ -25,6 +26,7 @@
 
 static void *const spi_bases[] = {
 	[SPI_BUS_0] = SPI0_BASE,
+	[SPI_BUS_1] = SPI1_BASE,
 	[SPI_BUS_2] = SPI2_BASE,
 };
 
