@@ -18,11 +18,6 @@
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
-static struct sdif_host_status {
-	uint32_t version;
-	uint32_t voltages;
-} g_sdif_host_status[SDIF_HOST__MAX];
-
 static inline void *sdif_registers(enum sdif_host host)
 {
 	switch (host) {
@@ -123,8 +118,9 @@ static void sdif_reset_enter(enum sdif_host host)
 	}
 }
 
-static int sdif_reset(enum sdif_host host, int flags)
+static int sdif_reset(struct sdif_device *dev, int flags)
 {
+	const enum sdif_host host = dev->host;
 	uint32_t enable;
 
 	if (flags & SDIF_RESET_HW) {
@@ -136,21 +132,20 @@ static int sdif_reset(enum sdif_host host, int flags)
 
 		switch (host) {
 		case SDIF_HOST_EMMC:
-			g_sdif_host_status[host].voltages = MMC_VDD_165_195;
+			dev->voltages = MMC_VDD_165_195;
 			pervasive_sdif_set_1v8(0, 1);
 			break;
 		case SDIF_HOST_GC:
 		case SDIF_HOST_MICRO_SD:
-			g_sdif_host_status[host].voltages =
-				MMC_VDD_32_33 | MMC_VDD_33_34;
+			dev->voltages = MMC_VDD_32_33 | MMC_VDD_33_34;
 			pervasive_sdif_set_1v8(host, 0);
 			break;
 		case SDIF_HOST_WLAN_BT:
-			g_sdif_host_status[host].voltages = MMC_VDD_165_195;
+			dev->voltages = MMC_VDD_165_195;
 			pervasive_sdif_set_1v8(2, 1);
 			break;
 		default:
-			g_sdif_host_status[host].voltages = 0;
+			dev->voltages = 0;
 			break;
 		}
 	}
@@ -371,14 +366,15 @@ static int sdif_mmc_go_idle(enum sdif_host host)
 	return sdif_send_cmd(host, &cmd, nullptr);
 }
 
-static int sdif_mmc_send_if_cond(enum sdif_host host)
+static int sdif_mmc_send_if_cond(struct sdif_device *dev)
 {
+	const enum sdif_host host = dev->host;
 	struct mmc_cmd cmd;
 	int err;
 
 	cmd.cmdidx = SD_CMD_SEND_IF_COND;
 	/* We set the bit if the host supports voltages between 2.7 and 3.6 V */
-	cmd.cmdarg = ((g_sdif_host_status[host].voltages &
+	cmd.cmdarg = ((dev->voltages &
 		       (MMC_VDD_27_28 | MMC_VDD_28_29 | MMC_VDD_29_30 |
 			MMC_VDD_30_31 | MMC_VDD_31_32 | MMC_VDD_32_33 |
 			MMC_VDD_33_34 | MMC_VDD_34_35 | MMC_VDD_35_36)) !=
@@ -393,58 +389,57 @@ static int sdif_mmc_send_if_cond(enum sdif_host host)
 	if ((cmd.response[0] & 0xff) != SDIF_IF_COND_CHECK)
 		return SDIF_ERROR_NOTSUPP;
 	else
-		g_sdif_host_status[host].version = SD_VERSION_2;
+		dev->version = SD_VERSION_2;
 
 	return 0;
 }
 
-static int sdif_init_cmd_sequence(enum sdif_host host)
+static int sdif_init_cmd_sequence(struct sdif_device *dev)
 {
 	int ret;
 
-	ret = sdif_mmc_go_idle(host);
+	ret = sdif_mmc_go_idle(dev->host);
 	if (ret)
 		return ret;
 
-	ret = sdif_mmc_send_if_cond(host);
+	ret = sdif_mmc_send_if_cond(dev);
 	if (ret)
 		return ret;
 
 	return 0;
 }
 
-int sdif_init(enum sdif_host host)
+int sdif_init(struct sdif_device *dev, enum sdif_host host)
 {
 	int ret;
 
 	if (host >= SDIF_HOST__MAX)
 		return SDIF_ERROR_INVALID_HOST;
 
-	ret = sdif_reset(host, SDIF_RESET_HW | SDIF_RESET_SW);
+	memset(dev, 0, sizeof(*dev));
+	dev->host = host;
+
+	ret = sdif_reset(dev, SDIF_RESET_HW | SDIF_RESET_SW);
 	if (ret)
 		return ret;
 
 	if (sdif_is_card_inserted(host)) {
 		uint8_t voltage;
 
-		if (g_sdif_host_status[host].voltages &
-		    (MMC_VDD_32_33 | MMC_VDD_33_34)) {
+		if (dev->voltages & (MMC_VDD_32_33 | MMC_VDD_33_34))
 			voltage = SDHCI_POWER_330;
-		} else if (g_sdif_host_status[host].voltages &
-			   (MMC_VDD_29_30 | MMC_VDD_30_31)) {
+		else if (dev->voltages & (MMC_VDD_29_30 | MMC_VDD_30_31))
 			voltage = SDHCI_POWER_300;
-		} else if (g_sdif_host_status[host].voltages &
-			   MMC_VDD_165_195) {
+		else if (dev->voltages & MMC_VDD_165_195)
 			voltage = SDHCI_POWER_180;
-		} else {
+		else
 			voltage = 0;
-		}
 
 		ret = sdif_bus_voltage_select(host, voltage);
 		if (ret)
 			return ret;
 
-		ret = sdif_init_cmd_sequence(host);
+		ret = sdif_init_cmd_sequence(dev);
 		if (ret)
 			return ret;
 	}

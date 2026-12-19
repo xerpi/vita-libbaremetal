@@ -22,7 +22,14 @@ enum sdif_host {
 	SDIF_HOST__MAX
 };
 
-int sdif_init(enum sdif_host host);
+/* One host and the card on it, filled in by sdif_init() */
+struct sdif_device {
+	enum sdif_host host;
+	uint32_t voltages; /* MMC_VDD_* the host supplies */
+	uint32_t version;  /* SD_VERSION_* of an SD card */
+};
+
+int sdif_init(struct sdif_device *dev, enum sdif_host host);
 bool sdif_is_card_inserted(enum sdif_host host);
 
 #endif
