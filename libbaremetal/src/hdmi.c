@@ -48,6 +48,9 @@
 #define ADV7533_AVI_INFOFRAME1_AR_MASK	      0x1F
 #define ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER 0x2A
 
+#define ADV7533_AVI_INFOFRAME2_Q_MASK  0x0C
+#define ADV7533_AVI_INFOFRAME2_Q_SHIFT 2
+
 #define ADV7533_HDMI_CFG_MODE_HDMI BIT(1)
 
 #define ADV7533_V1P2_ENABLE 0xC0
@@ -325,4 +328,11 @@ void hdmi_set_spd(const char *vendor, const char *product,
 void hdmi_clear_spd(void)
 {
 	hdmi_clr_bit(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_SPD);
+}
+
+void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range)
+{
+	hdmi_update_bits(ADV7533_REG_AVI_INFOFRAME(2),
+			 ADV7533_AVI_INFOFRAME2_Q_MASK,
+			 range << ADV7533_AVI_INFOFRAME2_Q_SHIFT);
 }

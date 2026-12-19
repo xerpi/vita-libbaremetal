@@ -20,6 +20,14 @@ enum hdmi_spd_source {
 	HDMI_SPD_SOURCE_PMP = 0x0D,
 };
 
+/* RGB quantization range of the AVI infoframe, as in CEA-861 */
+enum hdmi_quantization_range {
+	/* Limited for the CE video formats, full for the IT ones */
+	HDMI_QUANTIZATION_RANGE_DEFAULT = 0,
+	HDMI_QUANTIZATION_RANGE_LIMITED = 1,
+	HDMI_QUANTIZATION_RANGE_FULL = 2,
+};
+
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 int hdmi_connect(void);
@@ -33,5 +41,7 @@ void hdmi_set_spd(const char *vendor, const char *product,
 		  enum hdmi_spd_source source);
 /* Stop sending the SPD infoframe */
 void hdmi_clear_spd(void);
+/* Tell the TV which range the RGB pixels use */
+void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range);
 
 #endif
