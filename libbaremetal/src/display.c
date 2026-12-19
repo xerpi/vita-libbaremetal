@@ -165,21 +165,21 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 	dsi_start_display(head, vic, start_mode);
 }
 
-static void display_init_oled(uint32_t vic)
+static void display_start_oled(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_OLED);
 	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
 	oled_init();
 }
 
-static void display_init_lcd(uint32_t vic)
+static void display_start_lcd(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_LCD);
 	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
 	lcd_init();
 }
 
-static void display_init_hdmi(uint32_t vic)
+static void display_start_hdmi(uint32_t vic)
 {
 	display_start_dsi(DSI_HEAD_HDMI, vic, 0);
 	hdmi_init();
@@ -212,15 +212,15 @@ void display_init(enum display_type type)
 
 	switch (type) {
 	case DISPLAY_TYPE_OLED:
-		display_init_oled(vic);
+		display_start_oled(vic);
 		break;
 	case DISPLAY_TYPE_LCD:
-		display_init_lcd(vic);
+		display_start_lcd(vic);
 		break;
 	case DISPLAY_TYPE_HDMI:
 		bus = IFTU_BUS_HDMI;
 		vic = DSI_VIC_720P60;
-		display_init_hdmi(vic);
+		display_start_hdmi(vic);
 		break;
 	}
 
