@@ -21,6 +21,16 @@
 /* How long to wait for the TV to answer the HDCP handshake */
 #define HDMI_BKSV_TIMEOUT_US 1000000
 
+/* How long to wait for the TV to load the TMDS lines and the PLL to lock */
+#define HDMI_LINK_TIMEOUT_US 2000000
+
+/*
+ * A TV still locking onto the link takes part in the HDCP handshake but
+ * fails the link check two seconds later. 700 ms is enough on the TVs
+ * tested on hardware, starting right after the PLL locks is not.
+ */
+#define HDMI_LINK_SETTLE_MS 700
+
 /* ADV7533 Main registers */
 #define ADV7533_REG_PACKET_ENABLE0   0x40
 #define ADV7533_REG_POWER	     0x41
@@ -29,6 +39,7 @@
 #define ADV7533_REG_GC(x)	     (0x4B + (x))
 #define ADV7533_REG_AVI_INFOFRAME(x) (0x55 + (x))
 #define ADV7533_REG_INT(x)	     (0x96 + (x))
+#define ADV7533_REG_PLL_STATUS	     0x9E
 #define ADV7533_REG_PACKET_I2C_ADDR  0x45
 #define ADV7533_REG_HDCP_HDMI_CFG    0xAF
 #define ADV7533_REG_CEC_I2C_ADDR     0xE1
@@ -57,7 +68,10 @@
 
 #define ADV7533_INT1_BKSV BIT(6)
 
-#define ADV7533_STATUS_HPD BIT(6)
+#define ADV7533_STATUS_HPD	BIT(6)
+#define ADV7533_STATUS_RX_SENSE BIT(5)
+
+#define ADV7533_PLL_STATUS_LOCKED BIT(4)
 
 #define ADV7533_REG_POWER2_HPD_SRC_MASK 0xC0
 #define ADV7533_REG_POWER2_HPD_SRC_HPD	BIT(6)
@@ -284,6 +298,19 @@ int hdmi_connect(void)
 
 	/* Enable hdmi */
 	hdmi_cec_write(ADV7533_REG_CEC_HDMI_ENABLE, ADV7533_CEC_HDMI_ENABLE);
+
+	/* Let the TV lock onto the link before the HDCP handshake */
+	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_STATUS) &
+				   ADV7533_STATUS_RX_SENSE,
+			   HDMI_LINK_TIMEOUT_US))
+		return -1;
+
+	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_PLL_STATUS) &
+				   ADV7533_PLL_STATUS_LOCKED,
+			   HDMI_LINK_TIMEOUT_US))
+		return -1;
+
+	mdelay(HDMI_LINK_SETTLE_MS);
 
 	/* Set HDCP */
 	hdmi_write(ADV7533_REG_HDCP_HDMI_CFG, 0x96);
