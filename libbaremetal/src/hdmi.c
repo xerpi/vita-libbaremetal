@@ -283,9 +283,11 @@ int hdmi_connect(void)
 	/* Set HDMI/DVI Mode Select = HDMI Mode Enabled */
 	hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG, ADV7533_HDMI_CFG_MODE_HDMI);
 
-	/* Set Color Depth to 24 Bits/Pixel */
+	/*
+	 * Leave the color depth unindicated. HDMI 1.4 allows a depth in the
+	 * GC packet only for sinks that declare Deep Color.
+	 */
 	hdmi_clr_bit(ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_MASK);
-	hdmi_set_bit(ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_24BPP);
 
 	/* Set Active Format Aspect Ratio = 16:9 (Center) */
 	hdmi_clr_bit(ADV7533_REG_AVI_INFOFRAME(1),
