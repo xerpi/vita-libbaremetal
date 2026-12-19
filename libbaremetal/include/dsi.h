@@ -32,9 +32,9 @@ enum dsi_panel {
 #define DSI_VIC_1080I50	   0x8580
 #define DSI_VIC_720P60	   0x8600
 #define DSI_VIC_720P50	   0x8680
-#define DSI_VIC_1080P60	   0x8710
+#define DSI_VIC_1080P30	   0x8710
 #define DSI_VIC_1080P24	   0x8730
-#define DSI_VIC_1080P50	   0x8790
+#define DSI_VIC_1080P25	   0x8790
 #define DSI_VIC_720P60_ALT 0x8900 /* 1280x720, alternate timing */
 
 /* The timing of a VIC, in pixels and lines */

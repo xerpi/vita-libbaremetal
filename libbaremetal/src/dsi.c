@@ -268,8 +268,8 @@ static const struct dsi_mode dsi_mode_1080i60    = {0,                        2'
 static const struct dsi_mode dsi_mode_1080i50    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  1,   528, 44,  148, 2,  5,  16}; /* 1920x1080i (VIC 20) */
 static const struct dsi_mode dsi_mode_720p60     = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 1650,  750,   0,   110, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 4) */
 static const struct dsi_mode dsi_mode_720p50     = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 1980,  750,   0,   440, 40,  220, 5,  5,  20}; /* 1280x720 (VIC 19) */
-static const struct dsi_mode dsi_mode_1080p60    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2200,  1125,  0,   88,  44,  148, 4,  5,  36}; /* 1920x1080 (VIC 16) */
-static const struct dsi_mode dsi_mode_1080p50    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  0,   528, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 31) */
+static const struct dsi_mode dsi_mode_1080p30    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2200,  1125,  0,   88,  44,  148, 4,  5,  36}; /* 1920x1080 (VIC 34) */
+static const struct dsi_mode dsi_mode_1080p25    = {0,                        2'970'000, &dsi_phy_50hz_24bpp, 3'712'500, &dsi_phy_50hz_30bpp, 2640,  1125,  0,   528, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 33) */
 static const struct dsi_mode dsi_mode_1080p24    = {0,                        2'967'033, &dsi_phy_60hz_24bpp, 3'708'791, &dsi_phy_60hz_30bpp, 2750,  1125,  0,   638, 44,  148, 4,  5,  36}; /* 1920x1080 (VIC 32) */
 
 #undef HFP
@@ -290,8 +290,8 @@ static const struct dsi_vic_mode dsi_vic_modes[] = {
 	{DSI_VIC_1080I50,    &dsi_mode_1080i50},
 	{DSI_VIC_720P60,     &dsi_mode_720p60},
 	{DSI_VIC_720P50,     &dsi_mode_720p50},
-	{DSI_VIC_1080P60,    &dsi_mode_1080p60},
-	{DSI_VIC_1080P50,    &dsi_mode_1080p50},
+	{DSI_VIC_1080P30,    &dsi_mode_1080p30},
+	{DSI_VIC_1080P25,    &dsi_mode_1080p25},
 	{DSI_VIC_1080P24,    &dsi_mode_1080p24},
 };
 /* clang-format on */
