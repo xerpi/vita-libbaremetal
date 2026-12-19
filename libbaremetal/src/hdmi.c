@@ -31,7 +31,8 @@
 #define ADV7533_REG_POWER2	     0xD6
 #define ADV7533_REG_V1P2	     0xE4
 
-#define ADV7533_PACKET_ENABLE_GC BIT(7)
+#define ADV7533_PACKET_ENABLE_GC  BIT(7)
+#define ADV7533_PACKET_ENABLE_SPD BIT(6)
 
 #define ADV7533_POWER_POWER_DOWN BIT(6)
 
@@ -70,6 +71,21 @@
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE 0x0B
 
 #define ADV7533_CEC_TEST_MODE_ENABLE BIT(7)
+
+/* ADV7533 Packet registers */
+#define ADV7533_PACKET_SPD(x) (0x00 + (x))
+
+/* SPD infoframe layout, from CEA-861 */
+#define HDMI_INFOFRAME_TYPE_SPD 0x83
+#define HDMI_SPD_VERSION	0x01
+#define HDMI_SPD_LENGTH		25
+#define HDMI_INFOFRAME_HEADER	4 /* Type, version, length and checksum */
+#define HDMI_SPD_VENDOR_SIZE	8
+#define HDMI_SPD_PRODUCT_SIZE	16
+#define HDMI_SPD_VENDOR		(HDMI_INFOFRAME_HEADER)
+#define HDMI_SPD_PRODUCT	(HDMI_SPD_VENDOR + HDMI_SPD_VENDOR_SIZE)
+#define HDMI_SPD_SOURCE		(HDMI_SPD_PRODUCT + HDMI_SPD_PRODUCT_SIZE)
+#define HDMI_INFOFRAME_CHECKSUM 3
 
 struct reg_sequence {
 	uint8_t reg;
@@ -163,6 +179,11 @@ static void hdmi_cec_clr_bit(uint8_t reg, uint8_t bit)
 	val = hdmi_i2c_read(HDMI_I2C_CEC_ADDR, reg);
 	val &= ~bit;
 	hdmi_cec_write(reg, val);
+}
+
+static void hdmi_packet_write(uint8_t reg, uint8_t data)
+{
+	hdmi_i2c_write(HDMI_I2C_PACKET_ADDR, reg, data);
 }
 
 int hdmi_init(void)
@@ -262,4 +283,38 @@ int hdmi_connect(void)
 	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
 
 	return 0;
+}
+
+void hdmi_set_spd(const char *vendor, const char *product,
+		  enum hdmi_spd_source source)
+{
+	uint8_t frame[HDMI_INFOFRAME_HEADER + HDMI_SPD_LENGTH] = {
+		HDMI_INFOFRAME_TYPE_SPD,
+		HDMI_SPD_VERSION,
+		HDMI_SPD_LENGTH,
+	};
+	uint8_t sum = 0;
+	uint32_t i;
+
+	for (i = 0; i < HDMI_SPD_VENDOR_SIZE && vendor[i]; i++)
+		frame[HDMI_SPD_VENDOR + i] = vendor[i];
+	for (i = 0; i < HDMI_SPD_PRODUCT_SIZE && product[i]; i++)
+		frame[HDMI_SPD_PRODUCT + i] = product[i];
+	frame[HDMI_SPD_SOURCE] = source;
+
+	/* All the bytes of an infoframe add up to 0 */
+	for (i = 0; i < sizeof(frame); i++)
+		sum += frame[i];
+	frame[HDMI_INFOFRAME_CHECKSUM] = -sum;
+
+	/* Like the Linux adv7511 driver, hold the packet while it changes */
+	hdmi_clr_bit(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_SPD);
+	for (i = 0; i < sizeof(frame); i++)
+		hdmi_packet_write(ADV7533_PACKET_SPD(i), frame[i]);
+	hdmi_set_bit(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_SPD);
+}
+
+void hdmi_clear_spd(void)
+{
+	hdmi_clr_bit(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_SPD);
 }

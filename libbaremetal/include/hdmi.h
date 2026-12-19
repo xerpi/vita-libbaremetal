@@ -2,8 +2,36 @@
 #ifndef HDMI_H
 #define HDMI_H
 
+/* Source device types of the SPD infoframe, as in CEA-861 */
+enum hdmi_spd_source {
+	HDMI_SPD_SOURCE_UNKNOWN = 0x00,
+	HDMI_SPD_SOURCE_DIGITAL_STB = 0x01,
+	HDMI_SPD_SOURCE_DVD = 0x02,
+	HDMI_SPD_SOURCE_D_VHS = 0x03,
+	HDMI_SPD_SOURCE_HDD_VIDEO = 0x04,
+	HDMI_SPD_SOURCE_DVC = 0x05,
+	HDMI_SPD_SOURCE_DSC = 0x06,
+	HDMI_SPD_SOURCE_VIDEO_CD = 0x07,
+	HDMI_SPD_SOURCE_GAME = 0x08,
+	HDMI_SPD_SOURCE_PC = 0x09,
+	HDMI_SPD_SOURCE_BLU_RAY = 0x0A,
+	HDMI_SPD_SOURCE_SUPER_AUDIO_CD = 0x0B,
+	HDMI_SPD_SOURCE_HD_DVD = 0x0C,
+	HDMI_SPD_SOURCE_PMP = 0x0D,
+};
+
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 int hdmi_connect(void);
+
+/*
+ * Send an SPD (source product description) infoframe. TVs show the product
+ * name and can pick a picture mode from the source type. The vendor keeps
+ * its first 8 characters and the product its first 16.
+ */
+void hdmi_set_spd(const char *vendor, const char *product,
+		  enum hdmi_spd_source source);
+/* Stop sending the SPD infoframe */
+void hdmi_clear_spd(void);
 
 #endif
