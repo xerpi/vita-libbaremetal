@@ -41,6 +41,17 @@
 /* How long an EDID read may take, as in the Linux adv7511 driver */
 #define HDMI_EDID_TIMEOUT_US 200000
 
+/*
+ * The CEC timings count a 750 kHz tick. The frame times on hardware match a
+ * 6.75 MHz CEC clock, divided as in the Linux adv7511 driver.
+ */
+#define HDMI_CEC_CLOCK_HZ      6750000
+#define HDMI_CEC_CLOCK_DIV     (HDMI_CEC_CLOCK_HZ / 750000 - 1)
+/* Retransmissions of a frame the destination did not acknowledge */
+#define HDMI_CEC_TX_RETRIES    2
+/* A 16 byte frame and its retransmissions take about 1.3 s */
+#define HDMI_CEC_TX_TIMEOUT_US 2000000
+
 /* ADV7533 Main registers */
 #define ADV7533_REG_PACKET_ENABLE0   0x40
 #define ADV7533_REG_VIDEO_CFG	     0x17
@@ -58,6 +69,7 @@
 #define ADV7533_REG_EDID_SEGMENT     0xC4
 #define ADV7533_REG_EDID_CTRL	     0xC9
 #define ADV7533_REG_CEC_I2C_ADDR     0xE1
+#define ADV7533_REG_CEC_CTRL	     0xE2
 #define ADV7533_REG_BLACK_IMAGE	     0xD5
 #define ADV7533_REG_POWER2	     0xD6
 #define ADV7533_REG_V1P2	     0xE4
@@ -110,8 +122,14 @@
 #define ADV7533_INT0_EDID_READY		BIT(2)
 #define ADV7533_INT0_HDCP_AUTHENTICATED BIT(1)
 
-#define ADV7533_INT1_HDCP_ERROR BIT(7)
-#define ADV7533_INT1_BKSV	BIT(6)
+#define ADV7533_INT1_HDCP_ERROR		  BIT(7)
+#define ADV7533_INT1_BKSV		  BIT(6)
+#define ADV7533_INT1_CEC_TX_READY	  BIT(5)
+#define ADV7533_INT1_CEC_TX_ARBIT_LOST	  BIT(4)
+#define ADV7533_INT1_CEC_TX_RETRY_TIMEOUT BIT(3)
+#define ADV7533_INT1_CEC_RX_READY(x)	  BIT(x)
+
+#define ADV7533_CEC_CTRL_POWER_DOWN BIT(0)
 
 #define ADV7533_STATUS_HPD	BIT(6)
 #define ADV7533_STATUS_RX_SENSE BIT(5)
@@ -120,6 +138,36 @@
 
 #define ADV7533_REG_POWER2_HPD_SRC_MASK 0xC0
 #define ADV7533_REG_POWER2_HPD_SRC_HPD	BIT(6)
+
+/* CEC engine registers in the CEC map, at 0x70 as in the Linux adv7533 driver */
+#define ADV7533_REG_CEC_TX_FRAME(x)   (0x70 + (x))
+#define ADV7533_REG_CEC_TX_FRAME_LEN  0x80
+#define ADV7533_REG_CEC_TX_ENABLE     0x81
+#define ADV7533_REG_CEC_TX_RETRY      0x82
+#define ADV7533_REG_CEC_RX_STATUS     0x96
+#define ADV7533_REG_CEC_RX_BUFFERS    0xBA
+#define ADV7533_REG_CEC_LOG_ADDR_MASK 0xBB
+#define ADV7533_REG_CEC_LOG_ADDR_0_1  0xBC
+#define ADV7533_REG_CEC_CLK_DIV	      0xBE
+#define ADV7533_REG_CEC_SOFT_RESET    0xC0
+
+#define ADV7533_CEC_TX_ENABLE		  BIT(0)
+#define ADV7533_CEC_TX_RETRY_MASK	  0x70
+#define ADV7533_CEC_TX_RETRY_SHIFT	  4
+/* Bits[1:0], [3:2] and [5:4] order the full buffers 0 to 2, 1 is the oldest */
+#define ADV7533_CEC_RX_STATUS_ORDER(s, x) (((s) >> (2 * (x))) & 3)
+/* Use all three buffers, a rising edge on bit x empties buffer x */
+#define ADV7533_CEC_RX_BUFFERS_ALL	  BIT(3)
+#define ADV7533_CEC_RX_BUFFERS_CLEAR(x)	  BIT(x)
+#define ADV7533_CEC_LOG_ADDR_MASK_0	  BIT(4)
+#define ADV7533_CEC_LOG_ADDR_MASK_ALL	  0x70
+#define ADV7533_CEC_LOG_ADDR_0_MASK	  0x0F
+#define ADV7533_CEC_CLK_DIV_SHIFT	  2
+#define ADV7533_CEC_POWER_MASK		  0x03
+#define ADV7533_CEC_POWER_ON		  0x01
+#define ADV7533_CEC_SOFT_RESET		  BIT(0)
+#define ADV7533_CEC_RX_BUFFER_COUNT	  3
+#define ADV7533_CEC_RX_FRAME_LEN_MASK	  0x1F
 
 /* ADV7533 CEC registers */
 #define ADV7533_REG_CEC_HDMI_ENABLE	    0x03
@@ -192,6 +240,14 @@ static const struct reg_sequence adv7533_cec_fixed_registers[] = {
 };
 /* clang-format on */
 
+/* The frame and length registers of the CEC receive buffers */
+static const uint8_t adv7533_cec_rx_frame[ADV7533_CEC_RX_BUFFER_COUNT] = {
+	0x85, 0x97, 0xA8
+};
+static const uint8_t adv7533_cec_rx_frame_len[ADV7533_CEC_RX_BUFFER_COUNT] = {
+	0x95, 0xA7, 0xB8
+};
+
 /* For 2, 3 and 4 lanes */
 static const uint8_t adv7533_clock_div_by_lanes[] = { 6, 4, 3 };
 
@@ -251,6 +307,11 @@ static void hdmi_update_bits(uint8_t reg, uint8_t mask, uint8_t val)
 static void hdmi_cec_write(uint8_t reg, uint8_t data)
 {
 	hdmi_i2c_write(HDMI_I2C_CEC_ADDR, reg, data);
+}
+
+static uint8_t hdmi_cec_read(uint8_t reg)
+{
+	return hdmi_i2c_read(HDMI_I2C_CEC_ADDR, reg);
 }
 
 static void hdmi_cec_clr_bit(uint8_t reg, uint8_t bit)
@@ -651,4 +712,116 @@ void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range)
 	hdmi_update_bits(ADV7533_REG_AVI_INFOFRAME(2),
 			 ADV7533_AVI_INFOFRAME2_Q_MASK,
 			 range << ADV7533_AVI_INFOFRAME2_Q_SHIFT);
+}
+
+void hdmi_cec_enable(void)
+{
+	hdmi_clr_bit(ADV7533_REG_CEC_CTRL, ADV7533_CEC_CTRL_POWER_DOWN);
+
+	hdmi_cec_write(ADV7533_REG_CEC_SOFT_RESET, ADV7533_CEC_SOFT_RESET);
+	hdmi_cec_write(ADV7533_REG_CEC_SOFT_RESET, 0);
+
+	hdmi_cec_write(ADV7533_REG_CEC_RX_BUFFERS, ADV7533_CEC_RX_BUFFERS_ALL);
+	hdmi_cec_write(ADV7533_REG_CEC_CLK_DIV,
+		       HDMI_CEC_CLOCK_DIV << ADV7533_CEC_CLK_DIV_SHIFT |
+			       ADV7533_CEC_POWER_ON);
+
+	/* Drop the frames received before */
+	hdmi_cec_write(ADV7533_REG_CEC_RX_BUFFERS,
+		       ADV7533_CEC_RX_BUFFERS_ALL |
+			       ADV7533_CEC_RX_BUFFERS_CLEAR(0) |
+			       ADV7533_CEC_RX_BUFFERS_CLEAR(1) |
+			       ADV7533_CEC_RX_BUFFERS_CLEAR(2));
+	hdmi_cec_write(ADV7533_REG_CEC_RX_BUFFERS, ADV7533_CEC_RX_BUFFERS_ALL);
+
+	hdmi_cec_clr_bit(ADV7533_REG_CEC_TX_ENABLE, ADV7533_CEC_TX_ENABLE);
+	hdmi_cec_update_bits(ADV7533_REG_CEC_TX_RETRY,
+			     ADV7533_CEC_TX_RETRY_MASK,
+			     HDMI_CEC_TX_RETRIES << ADV7533_CEC_TX_RETRY_SHIFT);
+
+	hdmi_cec_set_logical_address(HDMI_CEC_ADDR_UNREGISTERED);
+}
+
+void hdmi_cec_disable(void)
+{
+	hdmi_cec_set_logical_address(HDMI_CEC_ADDR_UNREGISTERED);
+	hdmi_cec_update_bits(ADV7533_REG_CEC_CLK_DIV, ADV7533_CEC_POWER_MASK,
+			     0);
+}
+
+void hdmi_cec_set_logical_address(uint8_t addr)
+{
+	if (addr >= HDMI_CEC_ADDR_UNREGISTERED) {
+		hdmi_cec_update_bits(ADV7533_REG_CEC_LOG_ADDR_MASK,
+				     ADV7533_CEC_LOG_ADDR_MASK_ALL, 0);
+		return;
+	}
+
+	hdmi_cec_update_bits(ADV7533_REG_CEC_LOG_ADDR_0_1,
+			     ADV7533_CEC_LOG_ADDR_0_MASK, addr);
+	hdmi_cec_update_bits(ADV7533_REG_CEC_LOG_ADDR_MASK,
+			     ADV7533_CEC_LOG_ADDR_MASK_ALL,
+			     ADV7533_CEC_LOG_ADDR_MASK_0);
+}
+
+int hdmi_cec_transmit(const uint8_t *frame, uint32_t len)
+{
+	constexpr uint8_t done = ADV7533_INT1_CEC_TX_READY |
+				 ADV7533_INT1_CEC_TX_ARBIT_LOST |
+				 ADV7533_INT1_CEC_TX_RETRY_TIMEOUT;
+	uint8_t status = 0;
+	uint32_t i;
+
+	if (len == 0 || len > HDMI_CEC_FRAME_SIZE)
+		return -1;
+
+	hdmi_write(ADV7533_REG_INT(1), done);
+	for (i = 0; i < len; i++)
+		hdmi_cec_write(ADV7533_REG_CEC_TX_FRAME(i), frame[i]);
+	hdmi_cec_write(ADV7533_REG_CEC_TX_FRAME_LEN, len);
+	hdmi_cec_write(ADV7533_REG_CEC_TX_ENABLE, ADV7533_CEC_TX_ENABLE);
+
+	POLL_UNTIL_US((status = hdmi_read(ADV7533_REG_INT(1)) & done) != 0,
+		      HDMI_CEC_TX_TIMEOUT_US);
+	hdmi_write(ADV7533_REG_INT(1), status);
+
+	if (status & ADV7533_INT1_CEC_TX_READY)
+		return 0;
+	if (status & ADV7533_INT1_CEC_TX_ARBIT_LOST)
+		return -2;
+	return -1;
+}
+
+int hdmi_cec_receive(uint8_t *frame)
+{
+	uint8_t status = hdmi_cec_read(ADV7533_REG_CEC_RX_STATUS);
+	uint8_t order, oldest = 0;
+	int buf = -1;
+	uint32_t len, i;
+
+	for (i = 0; i < ADV7533_CEC_RX_BUFFER_COUNT; i++) {
+		order = ADV7533_CEC_RX_STATUS_ORDER(status, i);
+		if (order != 0 && (buf < 0 || order < oldest)) {
+			buf = i;
+			oldest = order;
+		}
+	}
+	if (buf < 0)
+		return 0;
+
+	len = hdmi_cec_read(adv7533_cec_rx_frame_len[buf]) &
+	      ADV7533_CEC_RX_FRAME_LEN_MASK;
+	if (len > HDMI_CEC_FRAME_SIZE)
+		len = HDMI_CEC_FRAME_SIZE;
+	for (i = 0; i < len; i++)
+		frame[i] = hdmi_cec_read(adv7533_cec_rx_frame[buf] + i);
+
+	/* Hand the buffer back to the engine */
+	hdmi_cec_write(ADV7533_REG_CEC_RX_BUFFERS,
+		       ADV7533_CEC_RX_BUFFERS_ALL |
+			       ADV7533_CEC_RX_BUFFERS_CLEAR(buf));
+	hdmi_cec_write(ADV7533_REG_CEC_RX_BUFFERS, ADV7533_CEC_RX_BUFFERS_ALL);
+	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_CEC_RX_READY(buf));
+
+	return len;
 }

@@ -94,4 +94,36 @@ void hdmi_set_aspect_ratio(enum hdmi_aspect_ratio aspect);
 /* Tell the TV which range the RGB pixels use */
 void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range);
 
+/*
+ * CEC, the bus the TV sends its remote keys on. A frame is a header byte,
+ * initiator << 4 | destination, then an opcode and its operands, as in
+ * HDMI CEC. See cec.h for the messages.
+ */
+#define HDMI_CEC_FRAME_SIZE	   16
+#define HDMI_CEC_ADDR_BROADCAST	   0x0F
+#define HDMI_CEC_ADDR_UNREGISTERED 0x0F
+
+/*
+ * Power up and reset the CEC engine, with no logical address. Needs the chip
+ * powered up by hdmi_connect().
+ */
+void hdmi_cec_enable(void);
+void hdmi_cec_disable(void);
+/*
+ * Acknowledge and receive the frames sent to addr, besides the broadcast
+ * ones. HDMI_CEC_ADDR_UNREGISTERED only receives the broadcast frames.
+ */
+void hdmi_cec_set_logical_address(uint8_t addr);
+/*
+ * Send a frame of 1 to HDMI_CEC_FRAME_SIZE bytes and wait for it to go out.
+ * 0 when it was acknowledged, -1 when it was not after the retransmissions,
+ * -2 when another initiator won the bus.
+ */
+int hdmi_cec_transmit(const uint8_t *frame, uint32_t len);
+/*
+ * Take the oldest received frame, HDMI_CEC_FRAME_SIZE bytes at most, and
+ * return its length. 0 when no frame came.
+ */
+int hdmi_cec_receive(uint8_t *frame);
+
 #endif
