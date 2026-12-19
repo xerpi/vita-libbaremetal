@@ -18,9 +18,15 @@ SECTIONS
 		*(.text*)
 	} :text
 
+	.rodata : {
+		*(.rodata)
+		*(.rodata.*)
+	} :text
+
 	.data ALIGN(4) : {
 		_data_start = .;
 		*(.data)
+		*(.data.*)
 		. = ALIGN(4);
 		_data_end = .;
 	} :data
@@ -28,6 +34,7 @@ SECTIONS
 	.bss ALIGN(4) (NOLOAD) : {
 		_bss_start = .;
 		*(.bss)
+		*(.bss.*)
 		*(COMMON)
 		. = ALIGN(4);
 		_bss_end = .;
