@@ -13,6 +13,7 @@
 /* Configurable addresses */
 #define HDMI_I2C_CEC_ADDR    0x7C
 #define HDMI_I2C_PACKET_ADDR 0x70
+#define HDMI_I2C_EDID_ADDR   0x7E
 
 /* What the TV is told the source is */
 #define HDMI_SPD_DEFAULT_VENDOR	 "SCEI"
@@ -46,6 +47,7 @@
 #define ADV7533_REG_AVI_INFOFRAME(x) (0x55 + (x))
 #define ADV7533_REG_INT(x)	     (0x96 + (x))
 #define ADV7533_REG_PLL_STATUS	     0x9E
+#define ADV7533_REG_EDID_I2C_ADDR    0x43
 #define ADV7533_REG_PACKET_I2C_ADDR  0x45
 #define ADV7533_REG_HDCP_HDMI_CFG    0xAF
 #define ADV7533_REG_CEC_I2C_ADDR     0xE1
@@ -259,6 +261,7 @@ int hdmi_init(void)
 
 	hdmi_write(ADV7533_REG_CEC_I2C_ADDR, HDMI_I2C_CEC_ADDR);
 	hdmi_write(ADV7533_REG_PACKET_I2C_ADDR, HDMI_I2C_PACKET_ADDR);
+	hdmi_write(ADV7533_REG_EDID_I2C_ADDR, HDMI_I2C_EDID_ADDR);
 
 	return 0;
 }
