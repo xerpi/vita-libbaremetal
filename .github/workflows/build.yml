@@ -26,3 +26,19 @@ jobs:
           path: sample/baremetal-sample.bin
           archive: false
           if-no-files-found: error
+
+  format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install clang-format
+        run: pipx install clang-format==23.1.8
+
+      # --dry-run reports false errors with InsertBraces and RemoveBracesLLVM,
+      # so format in place and fail on any change
+      - name: Check the formatting
+        run: |
+          git ls-files '*.c' '*.h' | xargs clang-format -i
+          git diff --exit-code
