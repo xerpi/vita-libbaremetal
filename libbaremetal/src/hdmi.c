@@ -450,6 +450,23 @@ void hdmi_set_refresh_rate(uint32_t hz)
 			 rate << ADV7533_LOW_REFRESH_RATE_SHIFT);
 }
 
+/* Frames, or fields of an interlaced mode, per second, rounded */
+static uint32_t hdmi_refresh_rate(uint32_t vic, const struct dsi_timing *timing)
+{
+	uint32_t frame = timing->htotal * timing->vtotal;
+	uint32_t clock;
+
+	if (dsi_get_vic_pixel_clock(vic, 24, &clock) != 0)
+		return 0;
+
+	/* The DSI clock in 100 Hz units, 4 clocks a pixel at 24 bpp on 3 lanes */
+	clock *= 100 / 4;
+	if (timing->interlaced)
+		clock *= 2;
+
+	return (clock + frame / 2) / frame;
+}
+
 int hdmi_connect(uint32_t vic)
 {
 	constexpr uint32_t lanes = 3;
@@ -492,6 +509,8 @@ int hdmi_connect(uint32_t vic)
 		hdmi_set_timing_generator(&timing);
 	else
 		hdmi_set_timing_generator(nullptr);
+
+	hdmi_set_refresh_rate(known ? hdmi_refresh_rate(vic, &timing) : 0);
 
 	/* GC Packet Enable */
 	hdmi_write(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_GC);
