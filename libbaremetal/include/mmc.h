@@ -7,13 +7,22 @@
 
 /*
  * SD commands and OCR bits, as in the SD Physical Layer Simplified
- * Specification, and the eMMC tuning command of JEDEC JESD84
+ * Specification, and the eMMC commands of JEDEC JESD84
  */
 #define MMC_CMD_GO_IDLE_STATE		0
+#define MMC_CMD_SEND_OP_COND		1
+#define MMC_CMD_ALL_SEND_CID		2
+#define MMC_CMD_SET_RELATIVE_ADDR	3
+#define MMC_CMD_SELECT_CARD		7
 #define SD_CMD_SEND_IF_COND		8
+#define MMC_CMD_SEND_CSD		9
 #define MMC_CMD_STOP_TRANSMISSION	12
 #define MMC_CMD_SEND_TUNING_BLOCK	19
 #define MMC_CMD_SEND_TUNING_BLOCK_HS200 21
+
+/* OCR: power up done, and sector instead of byte addressing */
+#define MMC_OCR_BUSY	      BIT(31)
+#define MMC_OCR_ACCESS_SECTOR BIT(30)
 
 /* OCR voltage window: bit 7 is the low voltage range, bits 15 to 23 */
 #define MMC_VDD_165_195 BIT(7)
@@ -34,6 +43,10 @@
 #define MMC_RSP_CRC	BIT(2)
 #define MMC_RSP_BUSY	BIT(3)
 #define MMC_RSP_OPCODE	BIT(4) /* the response echoes the command index */
+#define MMC_RSP_R1	(MMC_RSP_PRESENT | MMC_RSP_CRC | MMC_RSP_OPCODE)
+#define MMC_RSP_R1B	(MMC_RSP_R1 | MMC_RSP_BUSY)
+#define MMC_RSP_R2	(MMC_RSP_PRESENT | MMC_RSP_136 | MMC_RSP_CRC)
+#define MMC_RSP_R3	MMC_RSP_PRESENT
 /* R7, the CMD8 response */
 #define MMC_RSP_R7	(MMC_RSP_PRESENT | MMC_RSP_CRC | MMC_RSP_OPCODE)
 

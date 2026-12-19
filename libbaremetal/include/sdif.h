@@ -27,6 +27,10 @@ struct sdif_device {
 	enum sdif_host host;
 	uint32_t voltages; /* MMC_VDD_* the host supplies */
 	uint32_t version;  /* SD_VERSION_* of an SD card */
+	uint32_t ocr;	   /* The eMMC OCR, MMC_OCR_ACCESS_SECTOR and more */
+	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
+	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
+	uint16_t rca;	   /* Relative card address of the selected eMMC */
 };
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);

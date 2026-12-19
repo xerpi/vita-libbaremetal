@@ -17,6 +17,15 @@
 
 /* Divider of the 48 MHz base clock while the card powers up, 187.5 kHz */
 #define SDIF_CLOCK_DIV_POWER_UP 128
+/* And while the eMMC is identified, 375 kHz */
+#define SDIF_CLOCK_DIV_IDENTIFY 64
+
+/* Longest wait for the eMMC card detect after the host reset */
+#define SDIF_EMMC_DETECT_TIMEOUT_MS  100
+/* JESD84 gives the eMMC 1 s to finish powering up */
+#define SDIF_EMMC_OP_COND_TIMEOUT_MS 1000
+/* The address the host gives the eMMC */
+#define SDIF_EMMC_RCA		     1
 
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
@@ -402,6 +411,75 @@ static int sdif_mmc_send_if_cond(struct sdif_device *dev)
 	return 0;
 }
 
+/* CMD1 until the eMMC is powered up, asking for sector addressing at 1.8 V */
+static int sdif_mmc_send_op_cond(struct sdif_device *dev)
+{
+	const uint32_t start = timer_get_us();
+	struct mmc_cmd cmd;
+	int ret;
+
+	do {
+		cmd.cmdidx = MMC_CMD_SEND_OP_COND;
+		cmd.cmdarg = MMC_OCR_ACCESS_SECTOR | MMC_VDD_165_195;
+		cmd.resp_type = MMC_RSP_R3;
+		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+		if (!ret && (cmd.response[0] & MMC_OCR_BUSY)) {
+			dev->ocr = cmd.response[0];
+			return 0;
+		}
+		mdelay(1);
+	} while (timer_get_us() - start < SDIF_EMMC_OP_COND_TIMEOUT_MS * 1000);
+
+	return SDIF_ERROR_TIMEOUT;
+}
+
+/* Identify the eMMC, give it an address and select it */
+static int sdif_mmc_identify(struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+	struct mmc_cmd cmd;
+	int ret;
+
+	ret = sdif_mmc_go_idle(host);
+	if (ret)
+		return ret;
+
+	sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+
+	ret = sdif_mmc_send_op_cond(dev);
+	if (ret)
+		return ret;
+
+	cmd.cmdidx = MMC_CMD_ALL_SEND_CID;
+	cmd.cmdarg = 0;
+	cmd.resp_type = MMC_RSP_R2;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+	memcpy(dev->cid, cmd.response, sizeof(dev->cid));
+
+	cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
+	cmd.cmdarg = SDIF_EMMC_RCA << 16;
+	cmd.resp_type = MMC_RSP_R1;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+	dev->rca = SDIF_EMMC_RCA;
+
+	cmd.cmdidx = MMC_CMD_SEND_CSD;
+	cmd.cmdarg = dev->rca << 16;
+	cmd.resp_type = MMC_RSP_R2;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+	memcpy(dev->csd, cmd.response, sizeof(dev->csd));
+
+	cmd.cmdidx = MMC_CMD_SELECT_CARD;
+	cmd.cmdarg = dev->rca << 16;
+	cmd.resp_type = MMC_RSP_R1;
+	return sdif_send_cmd(host, &cmd, nullptr);
+}
+
 static int sdif_init_cmd_sequence(struct sdif_device *dev)
 {
 	int ret;
@@ -431,6 +509,16 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 	if (ret)
 		return ret;
 
+	/*
+	 * The eMMC is soldered on, but the host only reports it a while
+	 * after the reset, and hosts without a card are left unpowered
+	 */
+	if (host == SDIF_HOST_EMMC &&
+	    !POLL_UNTIL_MS(sdif_is_card_inserted(host),
+			   SDIF_EMMC_DETECT_TIMEOUT_MS)) {
+		return SDIF_ERROR_TIMEOUT;
+	}
+
 	if (sdif_is_card_inserted(host)) {
 		uint8_t voltage;
 
@@ -447,7 +535,10 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 		if (ret)
 			return ret;
 
-		ret = sdif_init_cmd_sequence(dev);
+		if (host == SDIF_HOST_EMMC)
+			ret = sdif_mmc_identify(dev);
+		else
+			ret = sdif_init_cmd_sequence(dev);
 		if (ret)
 			return ret;
 	}
