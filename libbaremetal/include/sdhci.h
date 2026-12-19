@@ -21,6 +21,7 @@
 #define SDHCI_ARGUMENT 0x08
 
 #define SDHCI_TRANSFER_MODE   0x0C
+#define SDHCI_TRNS_DMA	      BIT(0)
 #define SDHCI_TRNS_BLK_CNT_EN BIT(1)
 #define SDHCI_TRNS_READ	      BIT(4)
 #define SDHCI_TRNS_MULTI      BIT(5)
@@ -50,10 +51,13 @@
 #define SDHCI_CARD_PRESENT	BIT(16)
 #define SDHCI_CARD_STATE_STABLE BIT(17)
 
-#define SDHCI_HOST_CONTROL 0x28
-#define SDHCI_CTRL_4BITBUS BIT(1)
-#define SDHCI_CTRL_HISPD   BIT(2)
-#define SDHCI_CTRL_8BITBUS BIT(5)
+#define SDHCI_HOST_CONTROL  0x28
+#define SDHCI_CTRL_4BITBUS  BIT(1)
+#define SDHCI_CTRL_HISPD    BIT(2)
+#define SDHCI_CTRL_8BITBUS  BIT(5)
+/* DMA select in bits 3 and 4 */
+#define SDHCI_CTRL_DMA_MASK (3 << 3)
+#define SDHCI_CTRL_ADMA32   (2 << 3)
 
 #define SDHCI_POWER_CONTROL 0x29
 #define SDHCI_POWER_ON	    BIT(0)
@@ -112,5 +116,27 @@
 	 SDHCI_INT_INDEX)
 #define SDHCI_INT_DATA_ERRORS \
 	(SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_END_BIT)
+
+/* ADMA error status, and the address of the 32 bit descriptor table */
+#define SDHCI_ADMA_ERROR   0x54
+#define SDHCI_ADMA_ADDRESS 0x58
+
+/* ADMA2 descriptor attributes */
+#define SDHCI_ADMA2_VALID BIT(0)
+#define SDHCI_ADMA2_END	  BIT(1)
+#define SDHCI_ADMA2_TRAN  (2 << 4) /* transfer the data of the line */
+
+/* Most bytes one descriptor moves, a length of 0 means this */
+#define SDHCI_ADMA2_MAX_LEN 0x10000
+/* 32 bit ADMA2 tables and data addresses are 4 byte aligned */
+#define SDHCI_ADMA2_ALIGN   4
+
+/* One 32 bit ADMA2 descriptor */
+struct sdhci_adma2_desc {
+	uint16_t attr; /* SDHCI_ADMA2_* */
+	uint16_t len;  /* Bytes, 0 for SDHCI_ADMA2_MAX_LEN */
+	uint32_t addr; /* Physical address of the data */
+};
+static_assert(sizeof(struct sdhci_adma2_desc) == 8);
 
 #endif

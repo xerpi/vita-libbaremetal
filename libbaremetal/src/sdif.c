@@ -31,8 +31,6 @@
 /* Longest wait for the FIFO or the end of a transfer */
 #define SDIF_DATA_TIMEOUT_MS 1000
 
-/* The block count register is 16 bit */
-#define SDIF_MAX_BLOCKS		65535
 /* Longest wait for the eMMC to program written sectors */
 #define SDIF_PROGRAM_TIMEOUT_MS 2000
 
@@ -335,8 +333,53 @@ static int sdif_transfer_pio(enum sdif_host host, const struct mmc_data *data)
 	return 0;
 }
 
-static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
-			 const struct mmc_data *data)
+/* By DMA when it is on, there are descriptors and buf is aligned for ADMA2 */
+static bool sdif_dma_ok(const struct sdif_device *dev, const void *buf)
+{
+	return dev->dma && dev->dma_desc &&
+	       !((uintptr_t)buf % SDHCI_ADMA2_ALIGN);
+}
+
+/* Most sectors one command moves, by DMA as many as the descriptors cover */
+static uint32_t sdif_max_blocks(const struct sdif_device *dev, const void *buf)
+{
+	if (!sdif_dma_ok(dev, buf))
+		return SDIF_MAX_BLOCKS;
+
+	const uint32_t blocks =
+		dev->dma_desc_count * (SDHCI_ADMA2_MAX_LEN / SDIF_SECTOR_SIZE);
+
+	return blocks < SDIF_MAX_BLOCKS ? blocks : SDIF_MAX_BLOCKS;
+}
+
+/*
+ * Describe size bytes at buf. The payload runs with the MMU and the caches
+ * off, so buf is a physical address and needs no cache maintenance.
+ */
+static void sdif_adma_fill(struct sdhci_adma2_desc *desc, const void *buf,
+			   uint32_t size)
+{
+	uintptr_t addr = (uintptr_t)buf;
+
+	while (size) {
+		const uint32_t len =
+			size < SDHCI_ADMA2_MAX_LEN ? size : SDHCI_ADMA2_MAX_LEN;
+
+		desc->attr = SDHCI_ADMA2_VALID | SDHCI_ADMA2_TRAN;
+		desc->len = (uint16_t)len;
+		desc->addr = addr;
+		addr += len;
+		size -= len;
+		desc++;
+	}
+	desc[-1].attr |= SDHCI_ADMA2_END;
+	dsb();
+}
+
+/* Send a command, its data through the FIFO or by the ADMA2 table adma */
+static int sdif_send_cmd_dma(enum sdif_host host, struct mmc_cmd *cmd,
+			     const struct mmc_data *data,
+			     const struct sdhci_adma2_desc *adma)
 {
 	unsigned int stat = 0;
 	int ret = 0;
@@ -401,6 +444,15 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 					      data->blocksize),
 			     SDHCI_BLOCK_SIZE);
 		sdhci_writew(host, data->blocks, SDHCI_BLOCK_COUNT);
+
+		uint8_t ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+		ctrl &= ~SDHCI_CTRL_DMA_MASK;
+		if (adma) {
+			ctrl |= SDHCI_CTRL_ADMA32;
+			mode |= SDHCI_TRNS_DMA;
+			sdhci_writel(host, (uintptr_t)adma, SDHCI_ADMA_ADDRESS);
+		}
+		sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
 		sdhci_writew(host, mode, SDHCI_TRANSFER_MODE);
 	}
 
@@ -420,7 +472,9 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 		ret = -1;
 	}
 
-	if (!ret && data)
+	if (!ret && data && adma)
+		ret = sdif_wait_int(host, SDHCI_INT_DATA_END) ? 0 : -1;
+	else if (!ret && data)
 		ret = sdif_transfer_pio(host, data);
 
 	stat = sdhci_readl(host, SDHCI_INT_STATUS);
@@ -438,6 +492,12 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 		return SDIF_ERROR_TIMEOUT;
 	else
 		return SDIF_ERROR_COMM;
+}
+
+static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
+			 const struct mmc_data *data)
+{
+	return sdif_send_cmd_dma(host, cmd, data, nullptr);
 }
 
 static int sdif_mmc_go_idle(enum sdif_host host)
@@ -685,6 +745,7 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 
 	memset(dev, 0, sizeof(*dev));
 	dev->host = host;
+	dev->dma = true;
 
 	ret = sdif_reset(dev, SDIF_RESET_HW | SDIF_RESET_SW);
 	if (ret)
@@ -727,6 +788,28 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 	return 0;
 }
 
+int sdif_set_dma_descriptors(struct sdif_device *dev,
+			     struct sdhci_adma2_desc *desc, uint32_t count)
+{
+	if (desc && (!count || (uintptr_t)desc % SDHCI_ADMA2_ALIGN))
+		return SDIF_ERROR_ARGUMENT;
+
+	dev->dma_desc = desc;
+	if (!desc)
+		dev->dma_desc_count = 0;
+	else if (count < SDIF_DMA_MAX_DESCRIPTORS)
+		dev->dma_desc_count = count;
+	else
+		dev->dma_desc_count = SDIF_DMA_MAX_DESCRIPTORS;
+
+	return SDIF_ERROR_OK;
+}
+
+void sdif_set_dma(struct sdif_device *dev, bool enabled)
+{
+	dev->dma = enabled;
+}
+
 bool sdif_is_card_inserted(enum sdif_host host)
 {
 	if (host >= SDIF_HOST__MAX)
@@ -743,7 +826,7 @@ static uint32_t sdif_sector_arg(const struct sdif_device *dev, uint32_t sector)
 	return sector * SDIF_SECTOR_SIZE;
 }
 
-/* Up to SDIF_MAX_BLOCKS sectors, CMD23 first when there are several */
+/* Up to sdif_max_blocks() sectors, CMD23 first when there are several */
 static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 				 uint32_t count, const struct mmc_data *data,
 				 uint16_t single, uint16_t multiple)
@@ -763,6 +846,13 @@ static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 	cmd.cmdidx = count > 1 ? multiple : single;
 	cmd.cmdarg = sdif_sector_arg(dev, sector);
 	cmd.resp_type = MMC_RSP_R1;
+
+	if (sdif_dma_ok(dev, data->src)) {
+		sdif_adma_fill(dev->dma_desc, data->src,
+			       count * SDIF_SECTOR_SIZE);
+		return sdif_send_cmd_dma(dev->host, &cmd, data, dev->dma_desc);
+	}
+
 	return sdif_send_cmd(dev->host, &cmd, data);
 }
 
@@ -783,9 +873,10 @@ int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 	if (!sdif_range_ok(dev, sector, count))
 		return SDIF_ERROR_ARGUMENT;
 
+	const uint32_t max = sdif_max_blocks(dev, dest);
+
 	while (count) {
-		const uint32_t n =
-			count < SDIF_MAX_BLOCKS ? count : SDIF_MAX_BLOCKS;
+		const uint32_t n = count < max ? count : max;
 		const struct mmc_data data = {
 			.dest = dest,
 			.flags = MMC_DATA_READ,
@@ -838,9 +929,10 @@ int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
 	if (!sdif_range_ok(dev, sector, count))
 		return SDIF_ERROR_ARGUMENT;
 
+	const uint32_t max = sdif_max_blocks(dev, src);
+
 	while (count) {
-		const uint32_t n =
-			count < SDIF_MAX_BLOCKS ? count : SDIF_MAX_BLOCKS;
+		const uint32_t n = count < max ? count : max;
 		const struct mmc_data data = {
 			.src = src,
 			.flags = MMC_DATA_WRITE,

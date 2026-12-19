@@ -17,6 +17,13 @@ enum sdif_error {
 
 #define SDIF_SECTOR_SIZE 512
 
+/* Most sectors one command moves, the block count register has 16 bits */
+#define SDIF_MAX_BLOCKS 65535
+/* Most ADMA2 descriptors one command can use, of 64 KiB each */
+#define SDIF_DMA_MAX_DESCRIPTORS                                          \
+	((SDIF_MAX_BLOCKS * SDIF_SECTOR_SIZE + SDHCI_ADMA2_MAX_LEN - 1) / \
+	 SDHCI_ADMA2_MAX_LEN)
+
 enum sdif_host {
 	SDIF_HOST_EMMC = 0,
 	SDIF_HOST_GC = 1,
@@ -38,10 +45,29 @@ struct sdif_device {
 	uint32_t clock_hz; /* The eMMC bus clock after sdif_init() */
 	uint8_t bus_width; /* And its width, 1 or 8 bits */
 	uint16_t rca;	   /* Relative card address of the selected eMMC */
+	bool dma;	   /* Sector transfers by ADMA2, see sdif_set_dma() */
+	/* The caller's ADMA2 table, see sdif_set_dma_descriptors() */
+	struct sdhci_adma2_desc *dma_desc;
+	uint32_t dma_desc_count;
 };
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
 bool sdif_is_card_inserted(enum sdif_host host);
+/*
+ * Give the device count ADMA2 descriptors for its sector transfers, after
+ * sdif_init(). The table stays the caller's: it must be 4 byte aligned,
+ * reachable by the DMA and valid while the device is used, and one transfer
+ * at a time fills it. A command moves up to count * 128 sectors, more than
+ * SDIF_DMA_MAX_DESCRIPTORS are not used. A null desc goes back to the FIFO.
+ */
+int sdif_set_dma_descriptors(struct sdif_device *dev,
+			     struct sdhci_adma2_desc *desc, uint32_t count);
+/*
+ * Move sectors by ADMA2 once the device has descriptors, the default, or
+ * through the FIFO. Buffers that are not 4 byte aligned always go through
+ * the FIFO.
+ */
+void sdif_set_dma(struct sdif_device *dev, bool enabled);
 /*
  * Read count sectors of the eMMC user area into buf, after sdif_init(). buf
  * may have any alignment. A count of 0 returns SDIF_ERROR_OK, a range past
