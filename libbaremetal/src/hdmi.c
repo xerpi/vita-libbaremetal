@@ -38,6 +38,9 @@
  */
 #define HDMI_LINK_SETTLE_MS 700
 
+/* How long an EDID read may take, as in the Linux adv7511 driver */
+#define HDMI_EDID_TIMEOUT_US 200000
+
 /* ADV7533 Main registers */
 #define ADV7533_REG_PACKET_ENABLE0   0x40
 #define ADV7533_REG_POWER	     0x41
@@ -50,6 +53,8 @@
 #define ADV7533_REG_EDID_I2C_ADDR    0x43
 #define ADV7533_REG_PACKET_I2C_ADDR  0x45
 #define ADV7533_REG_HDCP_HDMI_CFG    0xAF
+#define ADV7533_REG_EDID_SEGMENT     0xC4
+#define ADV7533_REG_EDID_CTRL	     0xC9
 #define ADV7533_REG_CEC_I2C_ADDR     0xE1
 #define ADV7533_REG_BLACK_IMAGE	     0xD5
 #define ADV7533_REG_POWER2	     0xD6
@@ -59,6 +64,9 @@
 #define ADV7533_PACKET_ENABLE_SPD BIT(6)
 
 #define ADV7533_POWER_POWER_DOWN BIT(6)
+
+/* A rising edge reads the EDID segment again */
+#define ADV7533_EDID_CTRL_REREAD BIT(4)
 
 #define ADV7533_DOWN_DITHER_8BIT 0x00
 
@@ -83,6 +91,7 @@
 
 #define ADV7533_BLACK_IMAGE_ENABLE BIT(0)
 
+#define ADV7533_INT0_EDID_READY		BIT(2)
 #define ADV7533_INT0_HDCP_AUTHENTICATED BIT(1)
 
 #define ADV7533_INT1_HDCP_ERROR BIT(7)
@@ -269,6 +278,41 @@ int hdmi_init(void)
 int hdmi_get_hpd_state(void)
 {
 	return !!(hdmi_read(ADV7533_REG_STATUS) & ADV7533_STATUS_HPD);
+}
+
+int hdmi_read_edid_block(uint32_t block, uint8_t *buf)
+{
+	uint8_t segment = block / 2;
+	uint8_t offset;
+	bool ready;
+	int i;
+
+	/* The chip reads a whole segment of two blocks into its EDID map */
+	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_EDID_READY);
+	if (hdmi_read(ADV7533_REG_EDID_SEGMENT) != segment)
+		hdmi_write(ADV7533_REG_EDID_SEGMENT, segment);
+	else
+		hdmi_set_bit(ADV7533_REG_EDID_CTRL, ADV7533_EDID_CTRL_REREAD);
+
+	ready = POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(0)) &
+				      ADV7533_INT0_EDID_READY,
+			      HDMI_EDID_TIMEOUT_US);
+	hdmi_clr_bit(ADV7533_REG_EDID_CTRL, ADV7533_EDID_CTRL_REREAD);
+	if (!ready)
+		return -1;
+
+	/* In two parts, as the Linux driver does for smaller I2C controllers */
+	for (i = 0; i < 2; i++) {
+		offset = (block % 2) * HDMI_EDID_BLOCK_SIZE +
+			 i * HDMI_EDID_BLOCK_SIZE / 2;
+		if (i2c_transfer_write_read(I2C_BUS_HDMI, HDMI_I2C_EDID_ADDR,
+					    &offset, 1,
+					    buf + i * HDMI_EDID_BLOCK_SIZE / 2,
+					    HDMI_EDID_BLOCK_SIZE / 2))
+			return -1;
+	}
+
+	return 0;
 }
 
 static bool hdmi_hdcp_failed(void)

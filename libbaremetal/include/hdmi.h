@@ -33,6 +33,17 @@ enum hdmi_quantization_range {
 
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
+
+#define HDMI_EDID_BLOCK_SIZE 128
+
+/*
+ * Read EDID block 0 to 255 of the TV into buf, HDMI_EDID_BLOCK_SIZE bytes,
+ * from the TV itself and not from an earlier read. Needs the chip powered up
+ * by hdmi_connect() and the TV plugged in. -1 when the TV did not answer.
+ * Byte 126 of block 0 counts the blocks after it, read no further: a block
+ * past them is not reported as an error.
+ */
+int hdmi_read_edid_block(uint32_t block, uint8_t *buf);
 /*
  * Start the link and HDCP for the DSI_VIC_* the head sends, -1 when the video
  * goes out without HDCP. Retail units only show encrypted frames, the TV then
