@@ -32,6 +32,13 @@ int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 /* Start the link and HDCP, -1 when the video goes out without HDCP */
 int hdmi_connect(void);
+/*
+ * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
+ * the TV did not answer or failed, the TV is then left muted.
+ */
+int hdmi_hdcp_start(void);
+/* Send plain frames and unmute the TV */
+void hdmi_hdcp_stop(void);
 
 /*
  * Send an SPD (source product description) infoframe. TVs show the product

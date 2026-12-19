@@ -246,7 +246,7 @@ static bool hdmi_hdcp_failed(void)
 }
 
 /* Plain frames, and the TV unmuted */
-static void hdmi_hdcp_stop(void)
+void hdmi_hdcp_stop(void)
 {
 	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
 			 ADV7533_HDMI_CFG_HDCP_ENABLE |
@@ -257,7 +257,7 @@ static void hdmi_hdcp_stop(void)
 }
 
 /* Authenticate the TV, then encrypt the frames */
-static int hdmi_hdcp_start(void)
+int hdmi_hdcp_start(void)
 {
 	/* Stop any earlier handshake and clear the flags it left */
 	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
