@@ -77,7 +77,8 @@
 
 #define ADV7533_INT0_HDCP_AUTHENTICATED BIT(1)
 
-#define ADV7533_INT1_BKSV BIT(6)
+#define ADV7533_INT1_HDCP_ERROR BIT(7)
+#define ADV7533_INT1_BKSV	BIT(6)
 
 #define ADV7533_STATUS_HPD	BIT(6)
 #define ADV7533_STATUS_RX_SENSE BIT(5)
@@ -239,9 +240,23 @@ int hdmi_get_hpd_state(void)
 	return !!(hdmi_read(ADV7533_REG_STATUS) & ADV7533_STATUS_HPD);
 }
 
+static bool hdmi_hdcp_failed(void)
+{
+	return hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_HDCP_ERROR;
+}
+
 /* Authenticate the TV, then encrypt the frames */
 static int hdmi_hdcp_start(void)
 {
+	/* Stop any earlier handshake and clear the flags it left */
+	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
+			 ADV7533_HDMI_CFG_HDCP_ENABLE |
+				 ADV7533_HDMI_CFG_FRAME_ENCRYPTION,
+			 0);
+	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
+	hdmi_write(ADV7533_REG_INT(1),
+		   ADV7533_INT1_BKSV | ADV7533_INT1_HDCP_ERROR);
+
 	/* Mute the TV while the link is not encrypted yet */
 	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
 			 ADV7533_GC_AVMUTE_SET);
@@ -253,16 +268,21 @@ static int hdmi_hdcp_start(void)
 			 ADV7533_HDMI_CFG_HDCP_ENABLE);
 
 	/* Wait for the BKSV flag, a TV in standby never sends it */
-	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_BKSV,
-			   HDMI_BKSV_TIMEOUT_US))
+	if (!POLL_UNTIL_US(
+		    hdmi_read(ADV7533_REG_INT(1)) &
+			    (ADV7533_INT1_BKSV | ADV7533_INT1_HDCP_ERROR),
+		    HDMI_BKSV_TIMEOUT_US) ||
+	    hdmi_hdcp_failed())
 		return -1;
 
 	/* Acknowledge it, the interrupt flags are write 1 to clear */
 	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
 
-	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(0)) &
-				   ADV7533_INT0_HDCP_AUTHENTICATED,
-			   HDMI_HDCP_AUTH_TIMEOUT_US))
+	if (!POLL_UNTIL_US((hdmi_read(ADV7533_REG_INT(0)) &
+			    ADV7533_INT0_HDCP_AUTHENTICATED) ||
+				   hdmi_hdcp_failed(),
+			   HDMI_HDCP_AUTH_TIMEOUT_US) ||
+	    hdmi_hdcp_failed())
 		return -1;
 
 	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
