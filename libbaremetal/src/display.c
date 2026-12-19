@@ -205,9 +205,14 @@ static void display_setup(enum iftu_bus bus, uint32_t vic)
 	display_iftu_setup(bus);
 }
 
+void display_init_hdmi(uint32_t vic)
+{
+	display_start_hdmi(vic);
+	display_setup(IFTU_BUS_HDMI, vic);
+}
+
 void display_init(enum display_type type)
 {
-	enum iftu_bus bus = IFTU_BUS_OLED_LCD;
 	uint32_t vic = DSI_VIC_PANEL_60HZ;
 
 	switch (type) {
@@ -218,13 +223,11 @@ void display_init(enum display_type type)
 		display_start_lcd(vic);
 		break;
 	case DISPLAY_TYPE_HDMI:
-		bus = IFTU_BUS_HDMI;
-		vic = DSI_VIC_720P60;
-		display_start_hdmi(vic);
-		break;
+		display_init_hdmi(DSI_VIC_720P60);
+		return;
 	}
 
-	display_setup(bus, vic);
+	display_setup(IFTU_BUS_OLED_LCD, vic);
 }
 
 void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
