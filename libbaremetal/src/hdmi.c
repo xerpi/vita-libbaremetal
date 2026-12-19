@@ -46,6 +46,7 @@
 #define ADV7533_REG_POWER	     0x41
 #define ADV7533_REG_STATUS	     0x42
 #define ADV7533_REG_DOWN_DITHER	     0x49
+#define ADV7533_REG_INFOFRAME_UPDATE 0x4A
 #define ADV7533_REG_GC(x)	     (0x4B + (x))
 #define ADV7533_REG_AVI_INFOFRAME(x) (0x55 + (x))
 #define ADV7533_REG_INT(x)	     (0x96 + (x))
@@ -64,6 +65,14 @@
 #define ADV7533_PACKET_ENABLE_SPD BIT(6)
 
 #define ADV7533_POWER_POWER_DOWN BIT(6)
+
+/* Frame rates of 30 Hz and less, as in the Linux adv7511 driver */
+#define ADV7533_LOW_REFRESH_RATE_MASK  0x0C
+#define ADV7533_LOW_REFRESH_RATE_SHIFT 2
+#define ADV7533_LOW_REFRESH_RATE_NONE  0
+#define ADV7533_LOW_REFRESH_RATE_24HZ  1
+#define ADV7533_LOW_REFRESH_RATE_25HZ  2
+#define ADV7533_LOW_REFRESH_RATE_30HZ  3
 
 /* A rising edge reads the EDID segment again */
 #define ADV7533_EDID_CTRL_REREAD BIT(4)
@@ -419,6 +428,26 @@ void hdmi_set_interlaced_input(bool interlaced)
 	hdmi_cec_update_bits(ADV7533_REG_CEC_DSI_VIDEO,
 			     ADV7533_CEC_DSI_VIDEO_INTERLACED,
 			     interlaced ? ADV7533_CEC_DSI_VIDEO_INTERLACED : 0);
+}
+
+void hdmi_set_refresh_rate(uint32_t hz)
+{
+	uint8_t rate;
+
+	if (hz == 0)
+		rate = ADV7533_LOW_REFRESH_RATE_NONE;
+	else if (hz <= 24)
+		rate = ADV7533_LOW_REFRESH_RATE_24HZ;
+	else if (hz <= 25)
+		rate = ADV7533_LOW_REFRESH_RATE_25HZ;
+	else if (hz <= 30)
+		rate = ADV7533_LOW_REFRESH_RATE_30HZ;
+	else
+		rate = ADV7533_LOW_REFRESH_RATE_NONE;
+
+	hdmi_update_bits(ADV7533_REG_INFOFRAME_UPDATE,
+			 ADV7533_LOW_REFRESH_RATE_MASK,
+			 rate << ADV7533_LOW_REFRESH_RATE_SHIFT);
 }
 
 int hdmi_connect(uint32_t vic)

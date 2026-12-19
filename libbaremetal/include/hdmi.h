@@ -58,6 +58,11 @@ void hdmi_set_timing_generator(const struct dsi_timing *timing);
 /* Tell the ADV7533 whether the DSI stream is interlaced, hdmi_connect() does it */
 void hdmi_set_interlaced_input(bool interlaced);
 /*
+ * Tell the ADV7533 the frames, or fields, per second of the stream, rates of
+ * 30 Hz and less need it. hdmi_connect() does it, 0 means unknown.
+ */
+void hdmi_set_refresh_rate(uint32_t hz);
+/*
  * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
  * the TV did not answer or failed, the TV is then left muted.
  */
