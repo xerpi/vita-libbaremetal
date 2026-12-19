@@ -98,9 +98,10 @@ static void draw_motion(struct motion_sample *last)
 	int motion_num = motion_read(motion, ARRAY_SIZE(motion));
 
 	for (int i = 0; i < motion_num; i++) {
-		if (motion[i].flags & MOTION_SAMPLE_ACCEL)
+		if (motion[i].flags & MOTION_SAMPLE_ACCEL) {
 			memcpy(last->accel, motion[i].accel,
 			       sizeof(last->accel));
+		}
 		if (motion[i].flags & MOTION_SAMPLE_GYRO)
 			memcpy(last->gyro, motion[i].gyro, sizeof(last->gyro));
 	}
@@ -115,10 +116,9 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 {
 	unsigned int frame = 0;
 
-	if (cpu_id != 0) {
+	if (cpu_id != 0)
 		while (1)
 			wfe();
-	}
 
 	sysroot_init(kbl_param);
 
@@ -145,10 +145,13 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		display_init(DISPLAY_TYPE_OLED);
 	display_set_framebuffer(CDRAM_BASE, 0);
 
+	bool msif_powered = false;
+
 	if (pervasive_removable_memory_get_card_insert_state() &&
 	    (msif_key[0] != 0)) {
 		msif_init();
 		syscon_msif_set_power(true);
+		msif_powered = true;
 		int msif_ret = msif_setup(msif_key);
 
 		uint8_t sector[MS_SECTOR_SIZE];
@@ -215,14 +218,15 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08" PRIX32,
 			  syscon_get_hardware_info());
 
-	if (handheld)
+	if (handheld) {
 		font_draw_stringf(
 			50, 220, WHITE, "Motion: %s, init %d, firmware 0x%04X",
 			motion_info.direct ? "ICM-20608" : "microcontroller",
 			motion_ret, motion_info.firmware_version);
-	else
+	} else {
 		font_draw_string(50, 220, WHITE,
 				 "No touch or motion on the PSTV");
+	}
 
 	while (1) {
 		struct ctrl_data ctrl;
@@ -254,6 +258,13 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 		motion_stop();
 		motion_fini();
 	}
+
+	/*
+	 * Power the memory card down, so that the system software finds it
+	 * unauthenticated after the reset
+	 */
+	if (msif_powered)
+		syscon_msif_set_power(false);
 
 	syscon_reset_device(SYSCON_RESET_TYPE_COLD_RESET, 0);
 
