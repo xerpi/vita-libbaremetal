@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include <inttypes.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <baremetal/pervasive.h>
@@ -18,6 +19,8 @@
 #include <baremetal/font.h>
 #include <baremetal/timer.h>
 #include <baremetal/utils.h>
+#include <baremetal/hdmi.h>
+#include <baremetal/cec.h>
 #include "log.h"
 
 static const uint8_t msif_key[32] = { 0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5,
@@ -62,38 +65,214 @@ static void msif_test_dma(void)
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
 }
 
+#define GREY RGBA8(80, 80, 80, 255)
+
+/* Screen layout, in pixels, sized for the 960x544 panel */
+#define LINE(n)	    (8 + (n) * 20)
+#define TEXT_X	    8
+#define BOX_Y	    LINE(17)
+#define STICK_BOX   68
+#define STICK_L_X   TEXT_X
+#define STICK_R_X   (STICK_L_X + STICK_BOX + 16)
+#define TOUCH_BOX_W (1920 / 8)
+#define TOUCH_BOX_H (1088 / 8)
+#define TOUCH_F_X   (STICK_R_X + STICK_BOX + 32)
+#define TOUCH_B_X   (TOUCH_F_X + TOUCH_BOX_W + 16)
+
+#define CEC_HISTORY 4
+#define TEXT_LINES  16
+#define TEXT_COLS   64
+#define DOT	    4
+
+#define HDMI_MARGIN_X 40
+#define HDMI_MARGIN_Y 32
+
 static const uint32_t touch_colors[] = {
 	RED, GREEN, BLUE, YELLOW, WHITE, CYAN, ORANGE, PINK, LIME, PURPLE,
 };
 
-/* Mark every touch of both panels */
-static void draw_touch(void)
+static const struct {
+	uint32_t mask;
+	const char *name;
+} button_names[] = {
+	{ CTRL_UP, "Up" },
+	{ CTRL_RIGHT, "Right" },
+	{ CTRL_DOWN, "Down" },
+	{ CTRL_LEFT, "Left" },
+	{ CTRL_TRIANGLE, "Triangle" },
+	{ CTRL_CIRCLE, "Circle" },
+	{ CTRL_CROSS, "Cross" },
+	{ CTRL_SQUARE, "Square" },
+	{ CTRL_SELECT, "Select" },
+	{ CTRL_L, "L" },
+	{ CTRL_R, "R" },
+	{ CTRL_START, "Start" },
+	{ CTRL_PSBUTTON, "PS" },
+	{ CTRL_POWER, "Power" },
+	{ CTRL_VOLUP, "Vol+" },
+	{ CTRL_VOLDOWN, "Vol-" },
+	{ CTRL_HEADPHONE, "Headphones" },
+};
+
+/* A dot drawn last frame, to erase it */
+struct dot {
+	int x;
+	int y;
+	bool shown;
+};
+
+/* The live state, kept between frames */
+struct sample_state {
+	/*
+	 * What each text line shows. The framebuffer is uncached, so only the
+	 * characters that change get drawn.
+	 */
+	char text[TEXT_LINES][TEXT_COLS];
+	struct dot sticks[2];
+	struct dot touches[TOUCH_MAX_REPORT_FRONT + TOUCH_MAX_REPORT_BACK];
+	uint32_t old_buttons;
+	struct motion_sample motion_last;
+	bool cec_on;
+	bool cec_held;
+	uint8_t cec_key;
+	uint8_t cec_history[CEC_HISTORY];
+	int cec_keys;
+};
+
+static void draw_frame(int x, int y, int w, int h, uint32_t color)
+{
+	draw_rectangle(x - 1, y - 1, w + 2, 1, color);
+	draw_rectangle(x - 1, y + h, w + 2, 1, color);
+	draw_rectangle(x - 1, y, 1, h, color);
+	draw_rectangle(x + w, y, 1, h, color);
+}
+
+/* Print a line of the live panel, drawing only the characters that changed */
+[[gnu::format(printf, 3, 4)]] static void draw_text(struct sample_state *st,
+						    int line, const char *fmt,
+						    ...)
+{
+	char *old = st->text[line];
+	char buf[TEXT_COLS];
+	int len, old_len;
+	va_list args;
+
+	va_start(args, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, args);
+	va_end(args);
+
+	len = strlen(buf);
+	old_len = strlen(old);
+	for (int i = 0; i < len || i < old_len; i++) {
+		char c = i < len ? buf[i] : ' ';
+
+		if (c != (i < old_len ? old[i] : ' '))
+			font_draw_char(TEXT_X + i * 16, LINE(line), WHITE, c);
+	}
+	memcpy(old, buf, len + 1);
+}
+
+/* Move a dot: erase it where it was and draw it where it is */
+static void draw_dot(struct dot *dot, int x, int y, bool shown, uint32_t color)
+{
+	if (dot->shown && (!shown || dot->x != x || dot->y != y))
+		draw_rectangle(dot->x, dot->y, DOT, DOT, BLACK);
+	if (shown)
+		draw_rectangle(x, y, DOT, DOT, color);
+	dot->x = x;
+	dot->y = y;
+	dot->shown = shown;
+}
+
+/* The held buttons by name, on two lines, and the new presses in the log */
+static void draw_buttons(struct sample_state *st, uint32_t buttons)
+{
+	char line[2][64] = { "", "" };
+	int len[2] = { 0, 0 };
+
+	for (int i = 0; i < ARRAY_SIZE(button_names); i++) {
+		int l;
+
+		if (CTRL_BUTTON_PRESSED(buttons, st->old_buttons,
+					button_names[i].mask)) {
+			LOG("Button %s\n", button_names[i].name);
+		}
+		if (!CTRL_BUTTON_HELD(buttons, button_names[i].mask))
+			continue;
+
+		l = len[0] + strlen(button_names[i].name) < 48 ? 0 : 1;
+		len[l] += snprintf(&line[l][len[l]], sizeof(line[l]) - len[l],
+				   "%s ", button_names[i].name);
+	}
+	st->old_buttons = buttons;
+
+	draw_text(st, 6, "Buttons %s", line[0]);
+	draw_text(st, 7, "        %s", line[1]);
+}
+
+/* Stick values and a dot in a box for each stick */
+static void draw_sticks(struct sample_state *st, const struct ctrl_data *ctrl)
+{
+	draw_text(st, 8, "Sticks  left %3u %3u   right %3u %3u", ctrl->lx,
+		  ctrl->ly, ctrl->rx, ctrl->ry);
+
+	draw_dot(&st->sticks[0], STICK_L_X + ctrl->lx / 4, BOX_Y + ctrl->ly / 4,
+		 true, ORANGE);
+	draw_dot(&st->sticks[1], STICK_R_X + ctrl->rx / 4, BOX_Y + ctrl->ry / 4,
+		 true, CYAN);
+}
+
+static void draw_touch_points(struct dot *dots, int max, int box_x,
+			      const struct touch_report *points, int num,
+			      int color_base)
+{
+	for (int i = 0; i < max; i++) {
+		int x = 0, y = 0;
+
+		if (i < num) {
+			x = points[i].x / 8;
+			y = points[i].y / 8;
+			if (x > TOUCH_BOX_W - DOT)
+				x = TOUCH_BOX_W - DOT;
+			if (y > TOUCH_BOX_H - DOT)
+				y = TOUCH_BOX_H - DOT;
+		}
+		draw_dot(&dots[i], box_x + x, BOX_Y + y, i < num,
+			 touch_colors[(color_base + i) %
+				      ARRAY_SIZE(touch_colors)]);
+	}
+}
+
+/* The touches of both panels, scaled into their boxes */
+static void draw_touch(struct sample_state *st)
 {
 	struct touch_data touch;
 
 	touch_read(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, &touch);
 
-	for (int i = 0; i < touch.num_front; i++) {
-		draw_rectangle((touch.front[i].x * 960) / 1920,
-			       (touch.front[i].y * 544) / 1088, 6, 6,
-			       touch_colors[i % ARRAY_SIZE(touch_colors)]);
-	}
+	draw_touch_points(st->touches, TOUCH_MAX_REPORT_FRONT, TOUCH_F_X,
+			  touch.front, touch.num_front, 0);
+	draw_touch_points(&st->touches[TOUCH_MAX_REPORT_FRONT],
+			  TOUCH_MAX_REPORT_BACK, TOUCH_B_X, touch.back,
+			  touch.num_back, touch.num_front);
 
-	for (int i = 0; i < touch.num_back; i++) {
-		draw_rectangle((touch.back[i].x * 960) / 1920,
-			       (touch.back[i].y * 544) / 1088, 6, 6,
-			       touch_colors[(touch.num_front + i) %
-					    ARRAY_SIZE(touch_colors)]);
+	if (touch.num_front) {
+		draw_text(st, 10,
+			  "Touch   front %" PRIu32
+			  "  id %02d force %03d at %4d %4d   back %" PRIu32,
+			  touch.num_front, touch.front[0].id,
+			  touch.front[0].force, touch.front[0].x,
+			  touch.front[0].y, touch.num_back);
+	} else {
+		draw_text(st, 10, "Touch   front 0%32s back %" PRIu32, "",
+			  touch.num_back);
 	}
-
-	font_draw_stringf(670, 10, WHITE, "%02d %03d %04d %04d",
-			  touch.front[0].id, touch.front[0].force,
-			  touch.front[0].x, touch.front[0].y);
 }
 
-/* Show the newest accelerometer and gyroscope values, kept in last */
-static void draw_motion(struct motion_sample *last)
+/* The newest accelerometer and gyroscope values, kept in last */
+static void draw_motion(struct sample_state *st)
 {
+	struct motion_sample *last = &st->motion_last;
 	struct motion_sample motion[16];
 	int motion_num = motion_read(motion, ARRAY_SIZE(motion));
 
@@ -106,14 +285,57 @@ static void draw_motion(struct motion_sample *last)
 			memcpy(last->gyro, motion[i].gyro, sizeof(last->gyro));
 	}
 
-	font_draw_stringf(50, 240, WHITE, "Accel: %6d %6d %6d", last->accel[0],
-			  last->accel[1], last->accel[2]);
-	font_draw_stringf(50, 260, WHITE, "Gyro:  %6d %6d %6d", last->gyro[0],
-			  last->gyro[1], last->gyro[2]);
+	draw_text(st, 9, "Accel   %6d %6d %6d  gyro %6d %6d %6d",
+		  last->accel[0], last->accel[1], last->accel[2], last->gyro[0],
+		  last->gyro[1], last->gyro[2]);
+}
+
+/* Remote keys the TV forwards over CEC, the held one and the last ones */
+static void draw_cec(struct cec_device *cec, struct sample_state *st)
+{
+	struct cec_event ev;
+	/* As many of the last keys as fit on the line */
+	char history[49] = "";
+	int len = 0;
+
+	/* A key press and its release come in frames of their own */
+	for (int i = 0; i < 4; i++) {
+		if (!cec_poll(cec, &ev))
+			continue;
+		if (ev.type == CEC_EVENT_KEY_PRESSED) {
+			LOG("CEC key %s\n", cec_ui_cmd_name(ev.key));
+			st->cec_held = true;
+			st->cec_key = ev.key;
+			for (int k = CEC_HISTORY - 1; k > 0; k--)
+				st->cec_history[k] = st->cec_history[k - 1];
+			st->cec_history[0] = ev.key;
+			if (st->cec_keys < CEC_HISTORY)
+				st->cec_keys++;
+		} else if (ev.type == CEC_EVENT_KEY_RELEASED) {
+			st->cec_held = false;
+		} else if (ev.type == CEC_EVENT_STANDBY) {
+			LOG("CEC standby from %u\n", ev.from);
+		}
+	}
+
+	for (int i = 0; i < st->cec_keys; i++) {
+		const char *name = cec_ui_cmd_name(st->cec_history[i]);
+
+		if (len + strlen(name) + 2 >= sizeof(history))
+			break;
+		len += snprintf(&history[len], sizeof(history) - len, "%s  ",
+				name);
+	}
+
+	draw_text(st, 12, "Remote  %s",
+		  st->cec_held ? cec_ui_cmd_name(st->cec_key) : "");
+	draw_text(st, 13, "Last    %s", history);
 }
 
 int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 {
+	struct sample_state st = {};
+	struct cec_device cec = {};
 	unsigned int frame = 0;
 
 	if (cpu_id != 0)
@@ -173,11 +395,11 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	ctrl_set_analog_sampling(true);
 
-	/* The PSTV has no touch panels and no motion sensor */
+	/* The PSTV has no touch panels and no motion sensor, but HDMI */
 	bool handheld = !sysroot_model_is_dolce();
 	struct motion_info motion_info = {};
-	struct motion_sample motion_last = {};
 	int motion_ret = -1;
+	int cec_ret = -1;
 
 	if (handheld) {
 		touch_init();
@@ -191,56 +413,92 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 			motion_ret = motion_start();
 		motion_get_info(&motion_info);
 		LOG("Motion init: %d\n", motion_ret);
+	} else if (hdmi_get_hpd_state()) {
+		/* Become the input the TV shows, it then sends its remote keys */
+		cec_ret = cec_init(&cec, "PS TV");
+		if (cec_ret == 0)
+			cec_set_active_source(&cec);
+		st.cec_on = cec_ret == 0;
+		LOG("CEC init: %d, address %u\n", cec_ret, cec.log_addr);
 	}
 
 	LOG("Init done!\n");
 
 	draw_fill_screen(BLACK);
 
-	draw_rectangle(50, 50, 100, 100, RED);
-	draw_rectangle(50 + 150, 50, 100, 100, GREEN);
-	draw_rectangle(50 + 2 * 150, 50, 100, 100, BLUE);
-	font_draw_string(10, 10, WHITE, "Hello world from baremetal!");
-	font_draw_stringf(50, 60, WHITE, "Company code: 0x%04X",
-			  kbl_param->pscode.company_code);
-	font_draw_stringf(50, 80, WHITE, "Product code: 0x%04X",
-			  kbl_param->pscode.product_code);
-	font_draw_stringf(50, 100, WHITE, "Product sub code: 0x%04X",
-			  kbl_param->pscode.product_sub_code);
-	font_draw_stringf(50, 120, WHITE, "Factory code: 0x%04X",
+	/*
+	 * In a larger HDMI framebuffer, keep the layout clear of the edges a
+	 * TV crops, about 16 pixels on each side
+	 */
+	const struct display_config *config = display_get_current_config();
+	if (config->width > 960) {
+		draw_set_framebuffer(
+			config->addr +
+			4 * (HDMI_MARGIN_Y * config->pitch + HDMI_MARGIN_X));
+	}
+
+	font_draw_string(TEXT_X, LINE(0), WHITE,
+			 "Hello world from baremetal!  Hold Power to exit");
+	font_draw_stringf(TEXT_X, LINE(1), WHITE,
+			  "Company 0x%04X product 0x%04X sub 0x%04X factory "
+			  "0x%04X",
+			  kbl_param->pscode.company_code,
+			  kbl_param->pscode.product_code,
+			  kbl_param->pscode.product_sub_code,
 			  kbl_param->pscode.factory_code);
-	font_draw_stringf(50, 140, WHITE, "Hardware info: 0x%08" PRIX32,
-			  kbl_param->hardware_info);
-
-	font_draw_stringf(50, 180, WHITE, "Memory Card inserted: %d",
-			  pervasive_removable_memory_get_card_insert_state());
-
-	font_draw_stringf(50, 200, WHITE, "Syscon hardware info: 0x%08" PRIX32,
-			  syscon_get_hardware_info());
+	font_draw_stringf(TEXT_X, LINE(2), WHITE,
+			  "HW info 0x%08" PRIX32 "  syscon 0x%08" PRIX32
+			  "  memory card %s",
+			  kbl_param->hardware_info, syscon_get_hardware_info(),
+			  pervasive_removable_memory_get_card_insert_state()
+				  ? "in"
+				  : "out");
 
 	if (handheld) {
-		font_draw_stringf(
-			50, 220, WHITE, "Motion: %s, init %d, firmware 0x%04X",
-			motion_info.direct ? "ICM-20608" : "microcontroller",
-			motion_ret, motion_info.firmware_version);
+		font_draw_stringf(TEXT_X, LINE(3), WHITE,
+				  "Motion  %s, init %d, firmware 0x%04X",
+				  motion_info.direct ? "ICM-20608"
+						     : "microcontroller",
+				  motion_ret, motion_info.firmware_version);
+	} else if (st.cec_on) {
+		font_draw_stringf(TEXT_X, LINE(3), WHITE,
+				  "CEC     address %u, physical %u.%u.%u.%u",
+				  cec.log_addr, cec.phys_addr >> 12,
+				  (cec.phys_addr >> 8) & 0xF,
+				  (cec.phys_addr >> 4) & 0xF,
+				  cec.phys_addr & 0xF);
 	} else {
-		font_draw_string(50, 220, WHITE,
-				 "No touch or motion on the PSTV");
+		font_draw_stringf(TEXT_X, LINE(3), WHITE, "CEC     off, %s",
+				  cec_ret == -1 && hdmi_get_hpd_state()
+					  ? "no free address"
+					  : "no TV plugged in");
 	}
+
+	draw_rectangle(TEXT_X, LINE(4) + 6, 944, 2, GREY);
+
+	if (handheld) {
+		font_draw_string(TOUCH_F_X, BOX_Y - 22, WHITE, "Front");
+		font_draw_string(TOUCH_B_X, BOX_Y - 22, WHITE, "Back");
+		draw_frame(TOUCH_F_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
+		draw_frame(TOUCH_B_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
+	}
+	font_draw_string(STICK_L_X, BOX_Y - 22, WHITE, "Sticks");
+	draw_frame(STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
+	draw_frame(STICK_R_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
 
 	while (1) {
 		struct ctrl_data ctrl;
 		ctrl_read(&ctrl);
 
-		draw_rectangle(960 / 2 + ctrl.lx - 128,
-			       544 / 2 + ctrl.ly - 128 - 4, 8, 8, ORANGE);
-		draw_rectangle(960 / 2 + ctrl.rx - 128,
-			       544 / 2 + ctrl.ry - 128 - 4, 8, 8, CYAN);
+		draw_buttons(&st, ctrl.buttons);
+		draw_sticks(&st, &ctrl);
 
 		if (handheld) {
-			draw_touch();
-			draw_motion(&motion_last);
+			draw_motion(&st);
+			draw_touch(&st);
 		}
+		if (st.cec_on)
+			draw_cec(&cec, &st);
 
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))
 			break;
