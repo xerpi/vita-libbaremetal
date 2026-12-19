@@ -127,7 +127,7 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
 }
 
 /* Plane A shows the framebuffer once one is set, plane B stays off */
-static void display_iftu_setup(enum iftu_bus bus)
+static void display_iftu_setup(enum iftu_bus bus, bool interlaced)
 {
 	display_init_iftu_plane(bus, IFTU_PLANE_A);
 	display_init_iftu_plane(bus, IFTU_PLANE_B);
@@ -135,6 +135,7 @@ static void display_iftu_setup(enum iftu_bus bus)
 	iftu_plane_select_bank(bus, IFTU_PLANE_A, IFTU_BANK_0);
 	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
 	iftu_bus_enable(bus);
+	iftu_bus_set_interlaced(bus, interlaced);
 }
 
 /* Feed the pixel clock, take the DSI head out of reset and start the video */
@@ -192,9 +193,12 @@ static void display_start_hdmi(uint32_t vic)
 static void display_setup(enum iftu_bus bus, uint32_t vic)
 {
 	uint32_t width = 0, height = 0;
+	struct dsi_timing timing;
+	bool interlaced;
 
 	/* Only valid once the panel is set, the LCD has its own timings */
 	dsi_get_vic_resolution(vic, &width, &height);
+	interlaced = dsi_get_vic_timing(vic, &timing) == 0 && timing.interlaced;
 
 	current_config.addr = 0;
 	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
@@ -202,7 +206,7 @@ static void display_setup(enum iftu_bus bus, uint32_t vic)
 	current_config.height = height;
 	current_bus = bus;
 
-	display_iftu_setup(bus);
+	display_iftu_setup(bus, interlaced);
 }
 
 void display_init_hdmi(uint32_t vic)
