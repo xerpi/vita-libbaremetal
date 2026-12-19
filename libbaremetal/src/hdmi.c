@@ -21,6 +21,9 @@
 /* How long to wait for the TV to answer the HDCP handshake */
 #define HDMI_BKSV_TIMEOUT_US 1000000
 
+/* How long the HDCP authentication may take once the TV answered */
+#define HDMI_HDCP_AUTH_TIMEOUT_US 5000000
+
 /* How long to wait for the TV to load the TMDS lines and the PLL to lock */
 #define HDMI_LINK_TIMEOUT_US 2000000
 
@@ -53,6 +56,10 @@
 
 #define ADV7533_DOWN_DITHER_8BIT 0x00
 
+#define ADV7533_GC_AVMUTE_MASK	0xC0
+#define ADV7533_GC_AVMUTE_CLEAR BIT(7)
+#define ADV7533_GC_AVMUTE_SET	BIT(6)
+
 #define ADV7533_GC_COLOR_DEPTH_MASK  0x0F
 #define ADV7533_GC_COLOR_DEPTH_24BPP 0x04
 
@@ -62,9 +69,13 @@
 #define ADV7533_AVI_INFOFRAME2_Q_MASK  0x0C
 #define ADV7533_AVI_INFOFRAME2_Q_SHIFT 2
 
-#define ADV7533_HDMI_CFG_MODE_HDMI BIT(1)
+#define ADV7533_HDMI_CFG_HDCP_ENABLE	  BIT(7)
+#define ADV7533_HDMI_CFG_FRAME_ENCRYPTION BIT(4)
+#define ADV7533_HDMI_CFG_MODE_HDMI	  BIT(1)
 
 #define ADV7533_V1P2_ENABLE 0xC0
+
+#define ADV7533_INT0_HDCP_AUTHENTICATED BIT(1)
 
 #define ADV7533_INT1_BKSV BIT(6)
 
@@ -312,8 +323,15 @@ int hdmi_connect(void)
 
 	mdelay(HDMI_LINK_SETTLE_MS);
 
-	/* Set HDCP */
-	hdmi_write(ADV7533_REG_HDCP_HDMI_CFG, 0x96);
+	/* Mute the TV while the link is not encrypted yet */
+	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
+			 ADV7533_GC_AVMUTE_SET);
+
+	/* Authenticate first, the frames get encrypted once that passed */
+	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
+			 ADV7533_HDMI_CFG_HDCP_ENABLE |
+				 ADV7533_HDMI_CFG_FRAME_ENCRYPTION,
+			 ADV7533_HDMI_CFG_HDCP_ENABLE);
 
 	/* Wait for the BKSV flag, a TV in standby never sends it */
 	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_BKSV,
@@ -322,6 +340,18 @@ int hdmi_connect(void)
 
 	/* Acknowledge it, the interrupt flags are write 1 to clear */
 	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
+
+	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(0)) &
+				   ADV7533_INT0_HDCP_AUTHENTICATED,
+			   HDMI_HDCP_AUTH_TIMEOUT_US))
+		return -1;
+
+	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
+
+	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
+			 ADV7533_GC_AVMUTE_CLEAR);
+	hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG,
+		     ADV7533_HDMI_CFG_FRAME_ENCRYPTION);
 
 	return 0;
 }
