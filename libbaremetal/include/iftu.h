@@ -70,6 +70,11 @@ struct iftu_csc_params {
 };
 
 void iftu_bus_enable(enum iftu_bus bus);
+/*
+ * Scan out the planes of the bus one field at a time, for an interlaced head.
+ * Without it each field fetches the whole frame and the picture breaks up.
+ */
+void iftu_bus_set_interlaced(enum iftu_bus bus, bool interlaced);
 void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
 			    enum iftu_bank bank);
 /* The bank last selected, it may not be on screen yet */

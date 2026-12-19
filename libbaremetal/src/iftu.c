@@ -131,6 +131,18 @@ void iftu_bus_enable(enum iftu_bus bus)
 	dmb();
 }
 
+void iftu_bus_set_interlaced(enum iftu_bus bus, bool interlaced)
+{
+	constexpr uint32_t mask = IFTU_CREG_PLANE_CONTROL_INTERLACED_A |
+				  IFTU_CREG_PLANE_CONTROL_INTERLACED_B;
+	void *cregs = IFTU_CREG_BASE(bus);
+	uint32_t ctrl = read32(cregs + IFTU_CREG_PLANE_CONTROL) & ~mask;
+
+	write32(interlaced ? ctrl | mask : ctrl,
+		cregs + IFTU_CREG_PLANE_CONTROL);
+	dmb();
+}
+
 void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
 			    enum iftu_bank bank)
 {
