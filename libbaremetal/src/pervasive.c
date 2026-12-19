@@ -271,6 +271,22 @@ void pervasive_dsi_reset_disable(int port, uint32_t mask)
 	pervasive_reset_clear(PERVASIVE_DEV_DSI(port), mask);
 }
 
+void pervasive_dsi_reset_enable(int port, uint32_t mask)
+{
+	pervasive_reset_set(PERVASIVE_DEV_DSI(port), mask);
+}
+
+bool pervasive_dsi_is_running(int port)
+{
+	uint32_t gate =
+		read32(PERVASIVE_GATE_BASE + 4 * PERVASIVE_DEV_DSI(port));
+	uint32_t reset =
+		read32(PERVASIVE_RESET_BASE + 4 * PERVASIVE_DEV_DSI(port));
+
+	return (gate & PERVASIVE_DSI_CLOCK_ALL) == PERVASIVE_DSI_CLOCK_ALL &&
+	       !(reset & PERVASIVE_DSI_RESET_ALL);
+}
+
 void pervasive_msif_clock_enable(void)
 {
 	pervasive_gate_set(PERVASIVE_DEV_MSIF, 1);

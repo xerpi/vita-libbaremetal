@@ -2,6 +2,7 @@
 #ifndef PERVASIVE_H
 #define PERVASIVE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* The SoC revision is in these bits of pervasive_get_soc_revision() */
@@ -30,6 +31,9 @@ void pervasive_spi_reset_disable(int port);
 
 void pervasive_dsi_clock_enable(int port, uint32_t mask);
 void pervasive_dsi_reset_disable(int port, uint32_t mask);
+void pervasive_dsi_reset_enable(int port, uint32_t mask);
+/* True when the port is clocked and out of reset, its registers answer */
+bool pervasive_dsi_is_running(int port);
 
 void pervasive_msif_clock_enable(void);
 void pervasive_msif_clock_disable(void);
