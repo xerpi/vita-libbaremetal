@@ -30,6 +30,7 @@ enum hdmi_quantization_range {
 
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
+/* Start the link and HDCP, -1 when the video goes out without HDCP */
 int hdmi_connect(void);
 
 /*

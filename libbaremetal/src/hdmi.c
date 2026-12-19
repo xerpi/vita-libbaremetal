@@ -245,6 +245,17 @@ static bool hdmi_hdcp_failed(void)
 	return hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_HDCP_ERROR;
 }
 
+/* Plain frames, and the TV unmuted */
+static void hdmi_hdcp_stop(void)
+{
+	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
+			 ADV7533_HDMI_CFG_HDCP_ENABLE |
+				 ADV7533_HDMI_CFG_FRAME_ENCRYPTION,
+			 0);
+	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
+			 ADV7533_GC_AVMUTE_CLEAR);
+}
+
 /* Authenticate the TV, then encrypt the frames */
 static int hdmi_hdcp_start(void)
 {
@@ -384,7 +395,13 @@ int hdmi_connect(void)
 
 	mdelay(HDMI_LINK_SETTLE_MS);
 
-	return hdmi_hdcp_start();
+	/* A TV without HDCP, or one that fails it, still gets plain video */
+	if (hdmi_hdcp_start() < 0) {
+		hdmi_hdcp_stop();
+		return -1;
+	}
+
+	return 0;
 }
 
 void hdmi_set_spd(const char *vendor, const char *product,
