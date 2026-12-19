@@ -404,7 +404,7 @@ static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key,
  */
 static uint32_t ms_read_status(uint32_t *status)
 {
-	uint32_t tmp = read16(MSIF_BASE + MSIF_REG_STATUS);
+	const uint32_t tmp = read16(MSIF_BASE + MSIF_REG_STATUS);
 
 	write16(tmp, MSIF_BASE + MSIF_REG_STATUS);
 	*status |= tmp;
@@ -587,7 +587,7 @@ static int ms_set_rw_reg_adrs(uint8_t read_addr, uint32_t read_size,
 
 static int ms_read_reg(uint8_t addr, void *buff, uint32_t size)
 {
-	int ret = ms_set_rw_reg_adrs(addr, size, 0, 0);
+	const int ret = ms_set_rw_reg_adrs(addr, size, 0, 0);
 
 	if (ret)
 		return ret;
@@ -597,7 +597,7 @@ static int ms_read_reg(uint8_t addr, void *buff, uint32_t size)
 
 static int ms_write_reg(uint8_t addr, const void *buff, uint32_t size)
 {
-	int ret = ms_set_rw_reg_adrs(0, 0, addr, size);
+	const int ret = ms_set_rw_reg_adrs(0, 0, addr, size);
 
 	if (ret)
 		return ret;
@@ -757,7 +757,7 @@ static void msif_seq_set_command(uint16_t control, uint8_t cmd, uint32_t sector,
 
 static void msif_seq_ack_done(void)
 {
-	uint16_t control = read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+	const uint16_t control = read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL);
 
 	if (control & MSIF_SEQ_CONTROL_DONE) {
 		write16(control | MSIF_SEQ_CONTROL_DONE_ACK,
@@ -824,7 +824,7 @@ static void msif_dma_set(const void *buff, uint32_t size)
 	struct msif_dma_desc *desc = msif_dma_descs;
 
 	while (size > 0) {
-		uint32_t chunk =
+		const uint32_t chunk =
 			size < MSIF_DMA_CHUNK_SIZE ? size : MSIF_DMA_CHUNK_SIZE;
 
 		desc->addr = addr;
@@ -1089,7 +1089,7 @@ static void des3_cmac(void *mac, const void *data, const void *key,
 		      uint32_t size)
 {
 	uint8_t l[8];
-	uint8_t zero[8] = {};
+	const uint8_t zero[8] = {};
 	des3_cbc_enc_zero_iv(l, zero, key, 8);
 
 	uint32_t k1[2];
@@ -1285,7 +1285,7 @@ int msif_setup(const uint8_t key[32])
 int msif_get_info(struct msif_info *info)
 {
 	struct ms_status_registers status;
-	int ret = ms_read_reg(0, &status, sizeof(status));
+	const int ret = ms_read_reg(0, &status, sizeof(status));
 
 	memset(info, 0, sizeof(*info));
 	if (ret)
@@ -1336,7 +1336,7 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	}
 
 	for (uint32_t i = 0; i < count; i++) {
-		int ret =
+		const int ret =
 			msif_read_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
 
 		if (ret)
@@ -1350,7 +1350,7 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 static int ms_check_writable(void)
 {
 	struct msif_info info;
-	int ret = msif_get_info(&info);
+	const int ret = msif_get_info(&info);
 
 	if (ret)
 		return ret;
@@ -1392,7 +1392,7 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 
 int msif_write_sector(uint32_t sector, const void *buff)
 {
-	int ret = ms_check_writable();
+	const int ret = ms_check_writable();
 
 	if (ret)
 		return ret;

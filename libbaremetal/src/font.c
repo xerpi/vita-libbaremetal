@@ -33,7 +33,7 @@ void font_draw_char(int x, int y, uint32_t color, char c)
 void font_draw_string(int x, int y, uint32_t color, const char *s)
 {
 	const struct display_config *config = display_get_current_config();
-	int start_x = x;
+	const int start_x = x;
 
 	while (*s) {
 		if (*s == '\n') {

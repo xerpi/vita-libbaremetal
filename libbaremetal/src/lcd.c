@@ -190,7 +190,7 @@ static void lcd_i2c_bl_write_cmdlist(const struct lcd_bl_cmd *cmdlist)
 
 static void lcd_bl_write(uint8_t reg, uint8_t data)
 {
-	struct lcd_bl_cmd cmd = { .reg = reg, .data = data };
+	const struct lcd_bl_cmd cmd = { .reg = reg, .data = data };
 
 	lcd_i2c_bl_write_cmd(&cmd);
 }
@@ -199,7 +199,7 @@ static void lcd_bl_write(uint8_t reg, uint8_t data)
 static void lcd_bl_reset(void)
 {
 	const struct lcd_bl_cmd *cmdlist;
-	uint32_t hw_info = sysroot_get_hardware_info() & 0xffff00;
+	const uint32_t hw_info = sysroot_get_hardware_info() & 0xffff00;
 
 	if (sysroot_is_au_codec_ic_conexant())
 		cmdlist = lcd_bl_reset_cmd_conexant;

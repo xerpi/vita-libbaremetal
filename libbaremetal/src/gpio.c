@@ -79,7 +79,7 @@ void gpio_port_clear(enum gpio_bus bus, int port)
 void gpio_set_intr_mode(enum gpio_bus bus, int port, int mode)
 {
 	void *base = gpio_bases[bus];
-	uint32_t shift = GPIO_INT_MODE_SHIFT(port);
+	const uint32_t shift = GPIO_INT_MODE_SHIFT(port);
 
 	clrsetbits32(base + GPIO_REG_INT_MODE(port),
 		     GPIO_INT_MODE_FIELD << shift, mode << shift);
@@ -97,7 +97,7 @@ int gpio_query_intr(enum gpio_bus bus, int port)
 int gpio_acquire_intr(enum gpio_bus bus, int port)
 {
 	uint32_t ret;
-	uint32_t mask = 1 << port;
+	const uint32_t mask = 1 << port;
 	void *base = gpio_bases[bus];
 
 	ret = mask & gpio_pending_intr(base);

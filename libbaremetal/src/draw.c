@@ -12,7 +12,8 @@ void draw_set_framebuffer(uint32_t addr)
 void draw_pixel(int x, int y, uint32_t color)
 {
 	const struct display_config *config = display_get_current_config();
-	uint32_t addr = draw_framebuffer ? draw_framebuffer : config->addr;
+	const uint32_t addr =
+		draw_framebuffer ? draw_framebuffer : config->addr;
 
 	*(uint32_t *)(addr + 4 * (x + y * config->pitch)) = color;
 }

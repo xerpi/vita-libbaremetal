@@ -257,7 +257,7 @@ static const uint8_t adv7533_clock_div_by_lanes[] = { 6, 4, 3 };
 
 static void hdmi_i2c_write(uint8_t addr, uint8_t reg, uint8_t data)
 {
-	uint8_t buffer[2] = { reg, data };
+	const uint8_t buffer[2] = { reg, data };
 
 	i2c_transfer_write(I2C_BUS_HDMI, addr, buffer, sizeof(buffer));
 }
@@ -265,7 +265,7 @@ static void hdmi_i2c_write(uint8_t addr, uint8_t reg, uint8_t data)
 static uint8_t hdmi_i2c_read(uint8_t addr, uint8_t reg)
 {
 	uint8_t read_buffer;
-	uint8_t write_buffer = reg;
+	const uint8_t write_buffer = reg;
 
 	i2c_transfer_write_read(I2C_BUS_HDMI, addr, &write_buffer,
 				sizeof(write_buffer), &read_buffer,
@@ -363,7 +363,7 @@ int hdmi_get_hpd_state(void)
 
 int hdmi_read_edid_block(uint32_t block, uint8_t *buf)
 {
-	uint8_t segment = block / 2;
+	const uint8_t segment = block / 2;
 	uint8_t offset;
 	bool ready;
 	int i;
@@ -528,7 +528,7 @@ void hdmi_set_refresh_rate(uint32_t hz)
 /* Frames, or fields of an interlaced mode, per second, rounded */
 static uint32_t hdmi_refresh_rate(uint32_t vic, const struct dsi_timing *timing)
 {
-	uint32_t frame = timing->htotal * timing->vtotal;
+	const uint32_t frame = timing->htotal * timing->vtotal;
 	uint32_t clock;
 
 	if (dsi_get_vic_pixel_clock(vic, 24, &clock) != 0)
@@ -804,7 +804,7 @@ int hdmi_cec_transmit(const uint8_t *frame, uint32_t len)
 
 int hdmi_cec_receive(uint8_t *frame)
 {
-	uint8_t status = hdmi_cec_read(ADV7533_REG_CEC_RX_STATUS);
+	const uint8_t status = hdmi_cec_read(ADV7533_REG_CEC_RX_STATUS);
 	uint8_t order, oldest = 0;
 	int buf = -1;
 	uint32_t len, i;

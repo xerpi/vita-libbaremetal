@@ -296,7 +296,7 @@ static const struct dsi_vic_mode dsi_vic_modes[] = {
 };
 /* clang-format on */
 
-static int dsi_lanes_for_head[] = { [DSI_HEAD_0] = 2, [DSI_HEAD_1] = 3 };
+static const int dsi_lanes_for_head[] = { [DSI_HEAD_0] = 2, [DSI_HEAD_1] = 3 };
 
 /*
  * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
@@ -365,9 +365,9 @@ static uint32_t dsi_build_panel_program(uint32_t *program,
 					const struct dsi_mode *mode, int output)
 {
 	uint32_t *p = program;
-	uint32_t blank =
+	const uint32_t blank =
 		DSI_PROG_LONG(DSI_DT_BLANKING, output == 0 ? 0xB40 : 0xB78);
-	uint32_t width = mode->htotal - (mode->hfp + mode->hsw);
+	const uint32_t width = mode->htotal - (mode->hfp + mode->hsw);
 
 	*p++ = DSI_PROG_REPEAT_FOREVER(7);
 	*p++ = DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_PANEL_VIDEO);
@@ -485,17 +485,20 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 					      int lanes, uint32_t pixel_size)
 {
 	uint32_t *p = program;
-	uint32_t flags = mode->flags;
-	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
-	uint32_t lines = mode->vtotal - (mode->vfp + mode->vsw + mode->vbp);
-	uint32_t hfp = dsi_blank(1, (mode->hfp * pixel_size >> 3) - 12, 0, 0);
-	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING,
-				 (mode->hsw * pixel_size >> 3) - 10,
-				 DSI_WAIT_HSYNC_END, 0);
-	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
-				 (mode->hbp * pixel_size >> 3) - 10,
-				 DSI_WAIT_ACTIVE_END, 0);
-	uint32_t pixels = dsi_pixels(width, pixel_size, 0);
+	const uint32_t flags = mode->flags;
+	const uint32_t width =
+		mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
+	const uint32_t lines =
+		mode->vtotal - (mode->vfp + mode->vsw + mode->vbp);
+	const uint32_t hfp =
+		dsi_blank(1, (mode->hfp * pixel_size >> 3) - 12, 0, 0);
+	const uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING,
+				       (mode->hsw * pixel_size >> 3) - 10,
+				       DSI_WAIT_HSYNC_END, 0);
+	const uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
+				       (mode->hbp * pixel_size >> 3) - 10,
+				       DSI_WAIT_ACTIVE_END, 0);
+	const uint32_t pixels = dsi_pixels(width, pixel_size, 0);
 
 	*p++ = DSI_PROG_REPEAT_FOREVER((flags & DSI_MODE_HFP_BLANKING) ? 23
 								       : 13);
@@ -574,19 +577,20 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	const uint32_t vc = DSI_VC(2);
 	const uint32_t vc_field2 = DSI_VC(3);
 	uint32_t *p = program;
-	uint32_t flags = mode->flags;
-	uint32_t width = mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
-	uint32_t lines =
+	const uint32_t flags = mode->flags;
+	const uint32_t width =
+		mode->htotal - (mode->hfp + mode->hsw + mode->hbp);
+	const uint32_t lines =
 		(mode->vtotal + 1 - 2 * (mode->vsw + mode->vfp + mode->vbp)) >>
 		1;
-	uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING,
-				 (mode->hsw * pixel_size >> 3) - 10,
-				 DSI_WAIT_HSYNC_END, vc);
-	uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
-				 (mode->hbp * pixel_size >> 3) - 10,
-				 DSI_WAIT_ACTIVE_END, vc);
-	uint32_t pixels = dsi_pixels(width, pixel_size, vc);
-	uint32_t active = DSI_PROG_REPEAT(5, lines - 1);
+	const uint32_t hsw = dsi_blank(flags & DSI_MODE_HSW_BLANKING,
+				       (mode->hsw * pixel_size >> 3) - 10,
+				       DSI_WAIT_HSYNC_END, vc);
+	const uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
+				       (mode->hbp * pixel_size >> 3) - 10,
+				       DSI_WAIT_ACTIVE_END, vc);
+	const uint32_t pixels = dsi_pixels(width, pixel_size, vc);
+	const uint32_t active = DSI_PROG_REPEAT(5, lines - 1);
 
 	*p++ = DSI_PROG_REPEAT_FOREVER(21);
 	*p++ = dsi_hdmi_video_control(lanes);
@@ -767,8 +771,8 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 	const struct dsi_phy_timing *phy;
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	void *base = dsi_bases[head];
-	int lanes = dsi_lanes_for_head[head];
-	int output = dsi_output_for_head(head);
+	const int lanes = dsi_lanes_for_head[head];
+	const int output = dsi_output_for_head(head);
 	uint32_t i;
 
 	pervasive_dsi_control_clear(head);
@@ -843,7 +847,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 void dsi_stop_master(enum dsi_head head)
 {
 	void *base = dsi_bases[head];
-	int lanes = dsi_lanes_for_head[head];
+	const int lanes = dsi_lanes_for_head[head];
 
 	/*
 	 * The queue only drains once the output stops, within a frame. A head
@@ -872,19 +876,19 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	void *base = dsi_bases[head];
-	int lanes = dsi_lanes_for_head[head];
-	uint32_t htotal = mode->htotal;
-	uint32_t vtotal = mode->vtotal;
-	uint32_t vfp = mode->vfp;
-	uint32_t vsw = mode->vsw;
-	uint32_t hblank = mode->hsw + mode->hbp;
-	uint32_t vblank = mode->vsw + mode->vbp;
+	const int lanes = dsi_lanes_for_head[head];
+	const uint32_t htotal = mode->htotal;
+	const uint32_t vtotal = mode->vtotal;
+	const uint32_t vfp = mode->vfp;
+	const uint32_t vsw = mode->vsw;
+	const uint32_t hblank = mode->hsw + mode->hbp;
+	const uint32_t vblank = mode->vsw + mode->vbp;
 	uint32_t width = htotal - hblank - mode->hfp;
-	uint32_t field = (vtotal + 1) >> 1;
+	const uint32_t field = (vtotal + 1) >> 1;
 	uint32_t clocks_per_pixel;
 	uint32_t htotal_clocks;
 	uint32_t hhalf_clocks;
-	int interlaced = mode->interlaced == 1;
+	const int interlaced = mode->interlaced == 1;
 	int i;
 
 	if (mode->flags & DSI_MODE_NARROW)
@@ -1008,7 +1012,7 @@ bool dsi_frame_interrupt_pending(enum dsi_head head)
 
 void dsi_get_position(enum dsi_head head, struct dsi_position *position)
 {
-	uint32_t val = read32(dsi_bases[head] + DSI_REG_POSITION);
+	const uint32_t val = read32(dsi_bases[head] + DSI_REG_POSITION);
 
 	position->line = DSI_POSITION_LINE(val);
 	position->clock = DSI_POSITION_CLOCK(val);

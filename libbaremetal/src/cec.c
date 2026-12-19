@@ -272,7 +272,7 @@ static bool cec_is_new_source(const struct cec_device *cec, const uint8_t *addr)
 
 static void cec_route(struct cec_device *cec, const uint8_t *addr)
 {
-	bool was_active = cec->active_source;
+	const bool was_active = cec->active_source;
 
 	cec->active_source = cec_is_new_source(cec, addr);
 	if (cec->active_source && !was_active)
@@ -283,7 +283,7 @@ bool cec_poll(struct cec_device *cec, struct cec_event *event)
 {
 	uint8_t frame[HDMI_CEC_FRAME_SIZE];
 	uint8_t from, to, opcode;
-	int len = hdmi_cec_receive(frame);
+	const int len = hdmi_cec_receive(frame);
 
 	event->type = CEC_EVENT_NONE;
 

@@ -164,7 +164,7 @@ static void draw_frame(int x, int y, int w, int h, uint32_t color)
 	len = strlen(buf);
 	old_len = strlen(old);
 	for (int i = 0; i < len || i < old_len; i++) {
-		char c = i < len ? buf[i] : ' ';
+		const char c = i < len ? buf[i] : ' ';
 
 		if (c != (i < old_len ? old[i] : ' '))
 			font_draw_char(TEXT_X + i * 16, LINE(line), WHITE, c);
@@ -274,7 +274,7 @@ static void draw_motion(struct sample_state *st)
 {
 	struct motion_sample *last = &st->motion_last;
 	struct motion_sample motion[16];
-	int motion_num = motion_read(motion, ARRAY_SIZE(motion));
+	const int motion_num = motion_read(motion, ARRAY_SIZE(motion));
 
 	for (int i = 0; i < motion_num; i++) {
 		if (motion[i].flags & MOTION_SAMPLE_ACCEL) {
@@ -396,7 +396,7 @@ int main(struct kbl_param *kbl_param, uint32_t cpu_id)
 	ctrl_set_analog_sampling(true);
 
 	/* The PSTV has no touch panels and no motion sensor, but HDMI */
-	bool handheld = !sysroot_model_is_dolce();
+	const bool handheld = !sysroot_model_is_dolce();
 	struct motion_info motion_info = {};
 	int motion_ret = -1;
 	int cec_ret = -1;

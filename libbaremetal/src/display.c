@@ -217,7 +217,7 @@ void display_init_hdmi(uint32_t vic)
 
 void display_init(enum display_type type)
 {
-	uint32_t vic = DSI_VIC_PANEL_60HZ;
+	const uint32_t vic = DSI_VIC_PANEL_60HZ;
 
 	switch (type) {
 	case DISPLAY_TYPE_OLED:
@@ -236,7 +236,8 @@ void display_init(enum display_type type)
 
 void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
 {
-	uint32_t min_pitch = ALIGN(current_config.width, DISPLAY_PITCH_ALIGN);
+	const uint32_t min_pitch =
+		ALIGN(current_config.width, DISPLAY_PITCH_ALIGN);
 
 	current_config.addr = paddr;
 	current_config.pitch = pitch > min_pitch ? pitch : min_pitch;
@@ -249,10 +250,11 @@ void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
 
 void display_flip(uint32_t paddr)
 {
-	enum iftu_bank shown =
+	const enum iftu_bank shown =
 		iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A);
 	/* Load the bank that is not on screen, it takes over at the next frame */
-	enum iftu_bank bank = shown == IFTU_BANK_0 ? IFTU_BANK_1 : IFTU_BANK_0;
+	const enum iftu_bank bank =
+		shown == IFTU_BANK_0 ? IFTU_BANK_1 : IFTU_BANK_0;
 
 	current_config.addr = paddr;
 	display_load_bank(IFTU_PLANE_A, bank);
@@ -261,7 +263,7 @@ void display_flip(uint32_t paddr)
 
 bool display_wait_flip(void)
 {
-	enum iftu_bank bank =
+	const enum iftu_bank bank =
 		iftu_plane_get_selected_bank(current_bus, IFTU_PLANE_A);
 
 	/* The plane reports the bank it scans out, it switches at a frame */

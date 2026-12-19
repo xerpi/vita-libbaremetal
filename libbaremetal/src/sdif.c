@@ -80,7 +80,7 @@ static void sdif_wait_card_stable(enum sdif_host host)
 /* Per SoC revision and model setup before the host is put into reset */
 static void sdif_misc_setup(enum sdif_host host)
 {
-	uint32_t soc =
+	const uint32_t soc =
 		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
 
 	if (soc == PERVASIVE_SOC_REVISION_0) {

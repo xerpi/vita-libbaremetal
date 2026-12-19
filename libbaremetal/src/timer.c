@@ -39,7 +39,7 @@ uint32_t timer_get_us(void)
 
 void udelay(uint32_t us)
 {
-	uint32_t start = timer_get_us();
+	const uint32_t start = timer_get_us();
 
 	while (timer_get_us() - start < us)
 		;

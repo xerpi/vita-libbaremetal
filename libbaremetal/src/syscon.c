@@ -115,7 +115,7 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	uint8_t tx[SYSCON_TX_MAX_SIZE];
 	uint8_t rx[SYSCON_RX_MAX_SIZE];
 	const uint8_t *p = params;
-	size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
+	const size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
 	size_t length, i;
 	int received, data_size, tries = SYSCON_MAX_TRIES;
 	uint8_t sum, result;
@@ -277,7 +277,7 @@ void syscon_reset_device(int type, int mode)
 
 void syscon_set_hdmi_cdc_hpd(bool enable)
 {
-	uint8_t param = enable;
+	const uint8_t param = enable;
 
 	syscon_cmd(SYSCON_CMD_SET_HDMI_CDC_HPD, &param, sizeof(param), nullptr,
 		   0);
@@ -285,7 +285,7 @@ void syscon_set_hdmi_cdc_hpd(bool enable)
 
 void syscon_msif_set_power(bool enable)
 {
-	uint8_t param = enable;
+	const uint8_t param = enable;
 
 	syscon_cmd(SYSCON_CMD_MSIF_SET_POWER, &param, sizeof(param), nullptr,
 		   0);
@@ -293,7 +293,7 @@ void syscon_msif_set_power(bool enable)
 
 int syscon_motion_set_power(bool enable)
 {
-	uint8_t param = enable;
+	const uint8_t param = enable;
 
 	return syscon_cmd(SYSCON_CMD_MOTION_SET_POWER, &param, sizeof(param),
 			  nullptr, 0);
@@ -301,7 +301,7 @@ int syscon_motion_set_power(bool enable)
 
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state)
 {
-	uint8_t params[2] = { state, device };
+	const uint8_t params[2] = { state, device };
 
 	syscon_cmd(SYSCON_CMD_CTRL_DEVICE_RESET, params, sizeof(params),
 		   nullptr, 0);

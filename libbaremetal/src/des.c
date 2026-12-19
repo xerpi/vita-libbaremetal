@@ -171,7 +171,7 @@ static uint32_t des_rotl28(uint32_t v, int n)
 static void des_key_schedule(const uint8_t key[DES_BLOCK_SIZE],
 			     uint64_t subkeys[DES_ROUNDS])
 {
-	uint64_t cd = des_permute(des_load(key), 64, des_pc1, 56);
+	const uint64_t cd = des_permute(des_load(key), 64, des_pc1, 56);
 	uint32_t c = cd >> 28;
 	uint32_t d = cd & 0xFFFFFFF;
 	int i;
@@ -187,7 +187,7 @@ static void des_key_schedule(const uint8_t key[DES_BLOCK_SIZE],
 /* The cipher function f */
 static uint32_t des_f(uint32_t r, uint64_t subkey)
 {
-	uint64_t e = des_permute(r, 32, des_e, 48) ^ subkey;
+	const uint64_t e = des_permute(r, 32, des_e, 48) ^ subkey;
 	uint32_t s = 0;
 	uint32_t six;
 	int i;
@@ -205,7 +205,7 @@ static uint32_t des_f(uint32_t r, uint64_t subkey)
 static uint64_t des_crypt_block(const uint64_t subkeys[DES_ROUNDS],
 				uint64_t block, bool decrypt)
 {
-	uint64_t x = des_permute(block, 64, des_ip, 64);
+	const uint64_t x = des_permute(block, 64, des_ip, 64);
 	uint32_t l = x >> 32;
 	uint32_t r = x;
 	uint32_t t;

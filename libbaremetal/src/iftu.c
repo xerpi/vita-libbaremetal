@@ -136,7 +136,7 @@ void iftu_bus_set_interlaced(enum iftu_bus bus, bool interlaced)
 	constexpr uint32_t mask = IFTU_CREG_PLANE_CONTROL_INTERLACED_A |
 				  IFTU_CREG_PLANE_CONTROL_INTERLACED_B;
 	void *cregs = IFTU_CREG_BASE(bus);
-	uint32_t ctrl = read32(cregs + IFTU_CREG_PLANE_CONTROL) & ~mask;
+	const uint32_t ctrl = read32(cregs + IFTU_CREG_PLANE_CONTROL) & ~mask;
 
 	write32(interlaced ? ctrl | mask : ctrl,
 		cregs + IFTU_CREG_PLANE_CONTROL);
@@ -267,10 +267,10 @@ void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
 	 * registers drop the alignment padding again. The row padding skips
 	 * the rest of each row up to the pitch.
 	 */
-	uint32_t width = ALIGN(fb->width, 16);
-	uint32_t height = ALIGN(fb->height, 8);
-	uint32_t pitch = fb->pitch > width ? fb->pitch : width;
-	uint32_t row_pad =
+	const uint32_t width = ALIGN(fb->width, 16);
+	const uint32_t height = ALIGN(fb->height, 8);
+	const uint32_t pitch = fb->pitch > width ? fb->pitch : width;
+	const uint32_t row_pad =
 		(pitch - width) * iftu_bytes_per_pixel(fb->pixelformat);
 
 	write32(fb->paddr, regs + IFTU_PLANE_BANK_FB_PADDR);

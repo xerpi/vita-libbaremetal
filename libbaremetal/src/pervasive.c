@@ -277,9 +277,9 @@ void pervasive_dsi_reset_enable(int port, uint32_t mask)
 
 bool pervasive_dsi_is_running(int port)
 {
-	uint32_t gate =
+	const uint32_t gate =
 		read32(PERVASIVE_GATE_BASE + 4 * PERVASIVE_DEV_DSI(port));
-	uint32_t reset =
+	const uint32_t reset =
 		read32(PERVASIVE_RESET_BASE + 4 * PERVASIVE_DEV_DSI(port));
 
 	return (gate & PERVASIVE_DSI_CLOCK_ALL) == PERVASIVE_DSI_CLOCK_ALL &&

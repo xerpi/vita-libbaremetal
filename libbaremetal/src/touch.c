@@ -141,7 +141,7 @@ static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
 
 void touch_init(void)
 {
-	uint32_t baryon_version = syscon_get_baryon_version();
+	const uint32_t baryon_version = syscon_get_baryon_version();
 
 	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 0);
 	mdelay(TOUCH_RESET_MS);

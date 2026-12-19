@@ -190,7 +190,7 @@ static int icm20608_transfer(const uint8_t *tx, uint8_t *rx, size_t size)
 
 static int icm20608_write(uint8_t reg, uint8_t value)
 {
-	uint8_t tx[2] = { reg, value };
+	const uint8_t tx[2] = { reg, value };
 	uint8_t rx[2];
 
 	return icm20608_transfer(tx, rx, sizeof(tx));
@@ -199,7 +199,7 @@ static int icm20608_write(uint8_t reg, uint8_t value)
 /* Returns the register value, or -1 */
 static int icm20608_read(uint8_t reg)
 {
-	uint8_t tx[2] = { reg | ICM20608_READ, 0 };
+	const uint8_t tx[2] = { reg | ICM20608_READ, 0 };
 	uint8_t rx[2];
 
 	if (icm20608_transfer(tx, rx, sizeof(tx)) < 0)
@@ -427,7 +427,7 @@ static const uint8_t *motion_mcu_find(const uint8_t *reply, int length,
 	int left = length - 1;
 
 	while (left > 1 && record[0]) {
-		uint8_t size = record[1];
+		const uint8_t size = record[1];
 
 		if (size < MOTION_MCU_RECORD_HEADER_SIZE || size > left)
 			return nullptr;
@@ -443,7 +443,7 @@ static const uint8_t *motion_mcu_find(const uint8_t *reply, int length,
 
 static int motion_mcu_send_record(uint8_t type, uint8_t value)
 {
-	uint8_t record[MOTION_MCU_RECORD_HEADER_SIZE + 1] = {
+	const uint8_t record[MOTION_MCU_RECORD_HEADER_SIZE + 1] = {
 		type,
 		sizeof(record),
 		value,
@@ -455,7 +455,7 @@ static int motion_mcu_send_record(uint8_t type, uint8_t value)
 
 static int motion_mcu_read_device_info(void)
 {
-	uint8_t request[MOTION_MCU_RECORD_HEADER_SIZE] = {
+	const uint8_t request[MOTION_MCU_RECORD_HEADER_SIZE] = {
 		MOTION_MCU_RECORD_GET_DEVICE_INFO,
 		sizeof(request),
 	};
@@ -586,8 +586,8 @@ static int motion_mcu_decode(const uint8_t *record,
 			     struct motion_sample *samples, int max)
 {
 	const uint8_t *data = &record[MOTION_MCU_SAMPLES_DATA];
-	bool two_gyros = record[MOTION_MCU_SAMPLES_FORMAT] ==
-			 MOTION_MCU_FORMAT_TWO_GYROS;
+	const bool two_gyros = record[MOTION_MCU_SAMPLES_FORMAT] ==
+			       MOTION_MCU_FORMAT_TWO_GYROS;
 	uint32_t flags;
 	int left, entry, count = 0;
 
@@ -599,7 +599,7 @@ static int motion_mcu_decode(const uint8_t *record,
 
 	for (entry = 0; entry < MOTION_MCU_SAMPLES_MAX_ENTRIES && count < max;
 	     entry++) {
-		uint8_t parts = (flags >> (4 * entry)) & 0xF;
+		const uint8_t parts = (flags >> (4 * entry)) & 0xF;
 		struct motion_sample *sample = &samples[count];
 		int size = 0;
 
@@ -640,7 +640,7 @@ static int motion_mcu_decode(const uint8_t *record,
 
 static int motion_mcu_read(struct motion_sample *samples, int max)
 {
-	uint8_t request[] = {
+	const uint8_t request[] = {
 		MOTION_MCU_RECORD_SAMPLES, MOTION_MCU_RECORD_HEADER_SIZE,
 		MOTION_MCU_RECORD_MODE,	   MOTION_MCU_RECORD_HEADER_SIZE + 1,
 		MOTION_MCU_MODE_RUN,
