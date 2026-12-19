@@ -733,6 +733,25 @@ int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock)
 	return 0;
 }
 
+int dsi_get_vic_timing(uint32_t vic, struct dsi_timing *timing)
+{
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+	if (!mode)
+		return -1;
+
+	timing->htotal = mode->htotal;
+	timing->vtotal = mode->vtotal;
+	timing->interlaced = mode->interlaced == 1;
+	timing->hfp = mode->hfp;
+	timing->hsw = mode->hsw;
+	timing->hbp = mode->hbp;
+	timing->vfp = mode->vfp;
+	timing->vsw = mode->vsw;
+	timing->vbp = mode->vbp;
+
+	return 0;
+}
+
 void dsi_start_master(enum dsi_head head, uint32_t vic)
 {
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;

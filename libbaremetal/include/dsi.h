@@ -37,10 +37,24 @@ enum dsi_panel {
 #define DSI_VIC_1080P50	   0x8790
 #define DSI_VIC_720P60_ALT 0x8900 /* 1280x720, alternate timing */
 
+/* The timing of a VIC, in pixels and lines */
+struct dsi_timing {
+	uint32_t htotal;
+	uint32_t vtotal;
+	bool interlaced;
+	uint32_t hfp;
+	uint32_t hsw;
+	uint32_t hbp;
+	uint32_t vfp;
+	uint32_t vsw;
+	uint32_t vbp;
+};
+
 void dsi_init(void);
 void dsi_set_panel(enum dsi_panel panel);
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height);
 int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock);
+int dsi_get_vic_timing(uint32_t vic, struct dsi_timing *timing);
 void dsi_start_master(enum dsi_head head, uint32_t vic);
 void dsi_stop_master(enum dsi_head head);
 void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode);
