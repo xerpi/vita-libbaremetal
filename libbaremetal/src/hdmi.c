@@ -268,6 +268,9 @@ int hdmi_connect(void)
 	hdmi_set_bit(ADV7533_REG_AVI_INFOFRAME(1),
 		     ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER);
 
+	/* The framebuffer holds full range RGB */
+	hdmi_set_rgb_quantization_range(HDMI_QUANTIZATION_RANGE_FULL);
+
 	/* Name the source, TVs show the product and use the game picture mode */
 	hdmi_set_spd(HDMI_SPD_DEFAULT_VENDOR, HDMI_SPD_DEFAULT_PRODUCT,
 		     HDMI_SPD_SOURCE_GAME);
