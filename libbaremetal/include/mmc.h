@@ -13,11 +13,13 @@
 #define MMC_CMD_SEND_OP_COND		1
 #define MMC_CMD_ALL_SEND_CID		2
 #define MMC_CMD_SET_RELATIVE_ADDR	3
+#define MMC_CMD_SWITCH			6
 #define MMC_CMD_SELECT_CARD		7
 #define SD_CMD_SEND_IF_COND		8
 #define MMC_CMD_SEND_EXT_CSD		8
 #define MMC_CMD_SEND_CSD		9
 #define MMC_CMD_STOP_TRANSMISSION	12
+#define MMC_CMD_SEND_STATUS		13
 #define MMC_CMD_READ_SINGLE_BLOCK	17
 #define MMC_CMD_READ_MULTIPLE_BLOCK	18
 #define MMC_CMD_SEND_TUNING_BLOCK	19
@@ -70,8 +72,25 @@ struct mmc_cmd {
 
 /* EXT_CSD: its size and the byte offsets of the fields */
 #define MMC_EXT_CSD_SIZE      512
+#define MMC_EXT_CSD_BUS_WIDTH 183
+#define MMC_EXT_CSD_HS_TIMING 185
 #define MMC_EXT_CSD_CARD_TYPE 196
 #define MMC_EXT_CSD_SEC_CNT   212 /* 4 bytes, little endian */
+
+#define MMC_EXT_CSD_BUS_WIDTH_8	 2
+#define MMC_EXT_CSD_CARD_TYPE_26 BIT(0) /* High speed at 26 MHz */
+#define MMC_EXT_CSD_CARD_TYPE_52 BIT(1) /* High speed at 52 MHz */
+
+/* CMD6 argument that writes value to the EXT_CSD byte at index */
+#define MMC_SWITCH_WRITE_BYTE 3
+#define MMC_SWITCH_ARG(index, value) \
+	((uint32_t)MMC_SWITCH_WRITE_BYTE << 24 | (index) << 16 | (value) << 8)
+
+/* Card status, the R1 response */
+#define MMC_STATUS_SWITCH_ERROR	  BIT(7)
+#define MMC_STATUS_READY_FOR_DATA BIT(8)
+#define MMC_STATUS_STATE(status)  (((status) >> 9) & 0xF)
+#define MMC_STATE_TRAN		  4
 
 #define MMC_DATA_READ  1
 #define MMC_DATA_WRITE 2

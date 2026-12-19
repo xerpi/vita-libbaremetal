@@ -35,6 +35,8 @@ struct sdif_device {
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
 	uint32_t sectors;  /* Size of the eMMC user area in 512 byte sectors */
 	uint8_t card_type; /* EXT_CSD CARD_TYPE, the eMMC bus speeds */
+	uint32_t clock_hz; /* The eMMC bus clock after sdif_init() */
+	uint8_t bus_width; /* And its width, 1 or 8 bits */
 	uint16_t rca;	   /* Relative card address of the selected eMMC */
 };
 

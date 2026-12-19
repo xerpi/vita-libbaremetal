@@ -19,6 +19,7 @@
 #define SDIF_CLOCK_DIV_POWER_UP 128
 /* And while the eMMC is identified, 375 kHz */
 #define SDIF_CLOCK_DIV_IDENTIFY 64
+#define SDIF_BASE_CLOCK_HZ	48000000
 
 /* Longest wait for the eMMC card detect after the host reset */
 #define SDIF_EMMC_DETECT_TIMEOUT_MS  100
@@ -504,6 +505,83 @@ static int sdif_mmc_read_ext_csd(struct sdif_device *dev)
 	return 0;
 }
 
+/* CMD13, the card status of the selected eMMC */
+static int sdif_mmc_send_status(const struct sdif_device *dev, uint32_t *status)
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = MMC_CMD_SEND_STATUS,
+		.cmdarg = dev->rca << 16,
+		.resp_type = MMC_RSP_R1,
+	};
+	const int ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+
+	*status = cmd.response[0];
+	return ret;
+}
+
+/* CMD6, write a byte of the EXT_CSD and check that the eMMC took it */
+static int sdif_mmc_switch(const struct sdif_device *dev, uint8_t index,
+			   uint8_t value)
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = MMC_CMD_SWITCH,
+		.cmdarg = MMC_SWITCH_ARG(index, value),
+		.resp_type = MMC_RSP_R1B,
+	};
+	uint32_t status;
+	int ret;
+
+	ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+	if (ret)
+		return ret;
+
+	ret = sdif_mmc_send_status(dev, &status);
+	if (ret)
+		return ret;
+	if (status & MMC_STATUS_SWITCH_ERROR)
+		return SDIF_ERROR_COMM;
+
+	return 0;
+}
+
+/* High speed timing at the full base clock, then the 8 bit bus */
+static int sdif_mmc_set_bus(struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+	uint16_t divider = 1;
+	uint8_t ctrl;
+	int ret;
+
+	if (dev->card_type &
+	    (MMC_EXT_CSD_CARD_TYPE_26 | MMC_EXT_CSD_CARD_TYPE_52)) {
+		ret = sdif_mmc_switch(dev, MMC_EXT_CSD_HS_TIMING, 1);
+		if (ret)
+			return ret;
+		divider = 0;
+	}
+
+	sdif_set_clock(host, divider);
+	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+	if (divider == 0)
+		ctrl |= SDHCI_CTRL_HISPD;
+	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+	dev->clock_hz = divider ? SDIF_BASE_CLOCK_HZ / (2 * divider)
+				: SDIF_BASE_CLOCK_HZ;
+
+	ret = sdif_mmc_switch(dev, MMC_EXT_CSD_BUS_WIDTH,
+			      MMC_EXT_CSD_BUS_WIDTH_8);
+	if (ret)
+		return ret;
+
+	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+	ctrl &= ~SDHCI_CTRL_4BITBUS;
+	ctrl |= SDHCI_CTRL_8BITBUS;
+	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+	dev->bus_width = 8;
+
+	return 0;
+}
+
 /* CMD1 until the eMMC is powered up, asking for sector addressing at 1.8 V */
 static int sdif_mmc_send_op_cond(struct sdif_device *dev)
 {
@@ -574,7 +652,11 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	if (ret)
 		return ret;
 
-	return sdif_mmc_read_ext_csd(dev);
+	ret = sdif_mmc_read_ext_csd(dev);
+	if (ret)
+		return ret;
+
+	return sdif_mmc_set_bus(dev);
 }
 
 static int sdif_init_cmd_sequence(struct sdif_device *dev)
