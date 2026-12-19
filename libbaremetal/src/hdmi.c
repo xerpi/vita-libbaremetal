@@ -11,7 +11,8 @@
 #define HDMI_I2C_ADDR 0x7A
 
 /* Configurable addresses */
-#define HDMI_I2C_CEC_ADDR 0x7C
+#define HDMI_I2C_CEC_ADDR    0x7C
+#define HDMI_I2C_PACKET_ADDR 0x70
 
 /* How long to wait for the TV to answer the HDCP handshake */
 #define HDMI_BKSV_TIMEOUT_US 1000000
@@ -24,6 +25,7 @@
 #define ADV7533_REG_GC(x)	     (0x4B + (x))
 #define ADV7533_REG_AVI_INFOFRAME(x) (0x55 + (x))
 #define ADV7533_REG_INT(x)	     (0x96 + (x))
+#define ADV7533_REG_PACKET_I2C_ADDR  0x45
 #define ADV7533_REG_HDCP_HDMI_CFG    0xAF
 #define ADV7533_REG_CEC_I2C_ADDR     0xE1
 #define ADV7533_REG_POWER2	     0xD6
@@ -174,6 +176,7 @@ int hdmi_init(void)
 	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_HDMI_BRIDGE);
 
 	hdmi_write(ADV7533_REG_CEC_I2C_ADDR, HDMI_I2C_CEC_ADDR);
+	hdmi_write(ADV7533_REG_PACKET_I2C_ADDR, HDMI_I2C_PACKET_ADDR);
 
 	return 0;
 }
