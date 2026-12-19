@@ -99,6 +99,14 @@
 #define ADV7533_REG_CEC_DSI_CLOCK_DIV	    0x16
 #define ADV7533_REG_CEC_DSI_LANES	    0x1C
 #define ADV7533_REG_CEC_DSI_INTERNAL_TIMING 0x27
+#define ADV7533_REG_CEC_DSI_HTOTAL	    0x28
+#define ADV7533_REG_CEC_DSI_HSYNC	    0x2A
+#define ADV7533_REG_CEC_DSI_HFP		    0x2C
+#define ADV7533_REG_CEC_DSI_HBP		    0x2E
+#define ADV7533_REG_CEC_DSI_VTOTAL	    0x30
+#define ADV7533_REG_CEC_DSI_VSYNC	    0x32
+#define ADV7533_REG_CEC_DSI_VFP		    0x34
+#define ADV7533_REG_CEC_DSI_VBP		    0x36
 #define ADV7533_REG_CEC_TEST_MODE	    0x55
 
 #define ADV7533_CEC_HDMI_ENABLE 0x89
@@ -108,6 +116,8 @@
 #define ADV7533_CEC_DSI_LANES_SHIFT 4
 
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE 0x0B
+#define ADV7533_CEC_DSI_INTERNAL_TIMING_ENABLE	0xCB
+#define ADV7533_CEC_DSI_INTERNAL_TIMING_RESET	0x8B
 
 #define ADV7533_CEC_TEST_MODE_ENABLE BIT(7)
 
@@ -312,6 +322,39 @@ int hdmi_hdcp_start(void)
 	return 0;
 }
 
+/* A 12 bit timing, the high 8 bits first and the low 4 in the top of the next */
+static void hdmi_cec_write_timing(uint8_t reg, uint32_t val)
+{
+	hdmi_cec_write(reg, val >> 4);
+	hdmi_cec_write(reg + 1, (val << 4) & 0xFF);
+}
+
+void hdmi_set_timing_generator(const struct dsi_timing *timing)
+{
+	if (!timing) {
+		hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
+			       ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE);
+		return;
+	}
+
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_HTOTAL, timing->htotal);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_HSYNC, timing->hsw);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_HFP, timing->hfp);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_HBP, timing->hbp);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_VTOTAL, timing->vtotal);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_VSYNC, timing->vsw);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_VFP, timing->vfp);
+	hdmi_cec_write_timing(ADV7533_REG_CEC_DSI_VBP, timing->vbp);
+
+	/* Restart it with the new timing, as the Linux adv7533 driver does */
+	hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
+		       ADV7533_CEC_DSI_INTERNAL_TIMING_ENABLE);
+	hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
+		       ADV7533_CEC_DSI_INTERNAL_TIMING_RESET);
+	hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
+		       ADV7533_CEC_DSI_INTERNAL_TIMING_ENABLE);
+}
+
 int hdmi_connect(uint32_t vic)
 {
 	constexpr uint32_t lanes = 3;
@@ -341,8 +384,7 @@ int hdmi_connect(uint32_t vic)
 			       << ADV7533_CEC_DSI_CLOCK_DIV_SHIFT);
 
 	/* Disable internal timing generator */
-	hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
-		       ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE);
+	hdmi_set_timing_generator(nullptr);
 
 	/* GC Packet Enable */
 	hdmi_write(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_GC);

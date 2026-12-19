@@ -3,6 +3,7 @@
 #define HDMI_H
 
 #include <stdint.h>
+#include "dsi.h"
 
 /* Source device types of the SPD infoframe, as in CEA-861 */
 enum hdmi_spd_source {
@@ -38,6 +39,11 @@ int hdmi_get_hpd_state(void);
  * gets a black image.
  */
 int hdmi_connect(uint32_t vic);
+/*
+ * Regenerate the sync in the ADV7533 from a timing that matches the one of
+ * the DSI stream, or with nullptr take it from the stream.
+ */
+void hdmi_set_timing_generator(const struct dsi_timing *timing);
 /*
  * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
  * the TV did not answer or failed, the TV is then left muted.
