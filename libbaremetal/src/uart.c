@@ -109,7 +109,7 @@ int uart_init(int bus, uint32_t baudrate)
 
 void uart_wait_ready(int bus)
 {
-	void *base = uart_bases[bus];
+	const void *base = uart_bases[bus];
 
 	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_READY))
 		dmb();

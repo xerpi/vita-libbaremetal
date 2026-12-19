@@ -155,7 +155,7 @@ void iftu_plane_select_bank(enum iftu_bus bus, enum iftu_plane plane,
 enum iftu_bank iftu_plane_get_selected_bank(enum iftu_bus bus,
 					    enum iftu_plane plane)
 {
-	void *cregs = IFTU_CREG_BASE(bus);
+	const void *cregs = IFTU_CREG_BASE(bus);
 
 	return read32(cregs + IFTU_CREG_PLANE_BANK_SELECT(plane)) ? IFTU_BANK_1
 								  : IFTU_BANK_0;
@@ -164,7 +164,7 @@ enum iftu_bank iftu_plane_get_selected_bank(enum iftu_bus bus,
 enum iftu_bank iftu_plane_get_scanout_bank(enum iftu_bus bus,
 					   enum iftu_plane plane)
 {
-	void *regs = IFTU_PLANE_BASE(bus, plane);
+	const void *regs = IFTU_PLANE_BASE(bus, plane);
 
 	return (read32(regs + IFTU_PLANE_STATUS) &
 		IFTU_PLANE_STATUS_SCANOUT_BANK)

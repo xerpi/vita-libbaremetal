@@ -12,7 +12,7 @@ extern uint8_t msx_font[];
 void font_draw_char(int x, int y, uint32_t color, char c)
 {
 	int i, j;
-	uint8_t *glyph = &msx_font[c * 8];
+	const uint8_t *glyph = &msx_font[c * 8];
 
 	if (c < 0x20 || c > 0x7E)
 		return;

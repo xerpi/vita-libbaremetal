@@ -47,7 +47,7 @@ static void *const i2c_bases[] = {
 };
 
 /* False if the controller stays busy, a device holding the bus */
-static inline bool i2c_wait_busy(void *base)
+static inline bool i2c_wait_busy(const void *base)
 {
 	return POLL_UNTIL(!read32(base + I2C_REG_BUSY), POLL_TRIES);
 }
@@ -71,7 +71,7 @@ static void i2c_push(void *base, const uint8_t *buffer, size_t size)
 		write32(buffer[i], base + I2C_REG_TX_FIFO);
 }
 
-static void i2c_pull(void *base, uint8_t *buffer, size_t size)
+static void i2c_pull(const void *base, uint8_t *buffer, size_t size)
 {
 	for (size_t i = 0; i < size; i++)
 		buffer[i] = read32(base + I2C_REG_RX_FIFO);

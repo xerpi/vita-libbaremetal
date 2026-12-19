@@ -262,7 +262,7 @@ static void sdhci_cmd_done(enum sdif_host host, struct mmc_cmd *cmd)
 }
 
 static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
-			 struct mmc_data *data)
+			 const struct mmc_data *data)
 {
 	unsigned int stat = 0;
 	int ret = 0;

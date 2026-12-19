@@ -95,7 +95,7 @@ int spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
 /* Drop what is left in the RX FIFO from the previous transfer */
 void spi_rx_drain(enum spi_bus bus)
 {
-	void *base = spi_bases[bus];
+	const void *base = spi_bases[bus];
 
 	while (read32(base + SPI_REG_RX_FIFO_LEVEL))
 		read32(base + SPI_REG_RX_FIFO);
@@ -109,7 +109,7 @@ bool spi_rx_pending(enum spi_bus bus)
 /* Wait for a word in the RX FIFO and take it */
 bool spi_rx_pop(enum spi_bus bus, uint32_t *word)
 {
-	void *base = spi_bases[bus];
+	const void *base = spi_bases[bus];
 
 	if (!POLL_UNTIL(read32(base + SPI_REG_RX_FIFO_LEVEL), POLL_TRIES))
 		return false;

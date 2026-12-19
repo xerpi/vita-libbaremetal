@@ -332,7 +332,7 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
 	draw_text(st, 13, "Last    %s", history);
 }
 
-int main(struct kbl_param *kbl_param, uint32_t cpu_id)
+int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 {
 	struct sample_state st = {};
 	struct cec_device cec = {};

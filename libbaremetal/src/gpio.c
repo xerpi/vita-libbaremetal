@@ -26,7 +26,7 @@ static void *const gpio_bases[] = {
 };
 
 /* Interrupts raised and not masked, in any of the gates */
-static uint32_t gpio_pending_intr(void *base)
+static uint32_t gpio_pending_intr(const void *base)
 {
 	uint32_t pending = 0;
 
@@ -49,7 +49,7 @@ void gpio_set_port_mode(enum gpio_bus bus, int port, int mode)
 
 int gpio_port_read(enum gpio_bus bus, int port)
 {
-	void *base = gpio_bases[bus];
+	const void *base = gpio_bases[bus];
 
 	return (read32(base + GPIO_REG_READ) >> port) & 1;
 }
@@ -89,7 +89,7 @@ void gpio_set_intr_mode(enum gpio_bus bus, int port, int mode)
 
 int gpio_query_intr(enum gpio_bus bus, int port)
 {
-	void *base = gpio_bases[bus];
+	const void *base = gpio_bases[bus];
 
 	return (1 << port) & gpio_pending_intr(base);
 }
