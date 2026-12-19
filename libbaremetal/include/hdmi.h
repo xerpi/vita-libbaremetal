@@ -44,6 +44,8 @@ int hdmi_connect(uint32_t vic);
  * the DSI stream, or with nullptr take it from the stream.
  */
 void hdmi_set_timing_generator(const struct dsi_timing *timing);
+/* Tell the ADV7533 whether the DSI stream is interlaced, hdmi_connect() does it */
+void hdmi_set_interlaced_input(bool interlaced);
 /*
  * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
  * the TV did not answer or failed, the TV is then left muted.

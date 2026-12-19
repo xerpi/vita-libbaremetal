@@ -98,6 +98,7 @@
 #define ADV7533_REG_CEC_HDMI_ENABLE	    0x03
 #define ADV7533_REG_CEC_DSI_CLOCK_DIV	    0x16
 #define ADV7533_REG_CEC_DSI_LANES	    0x1C
+#define ADV7533_REG_CEC_DSI_VIDEO	    0x25
 #define ADV7533_REG_CEC_DSI_INTERNAL_TIMING 0x27
 #define ADV7533_REG_CEC_DSI_HTOTAL	    0x28
 #define ADV7533_REG_CEC_DSI_HSYNC	    0x2A
@@ -114,6 +115,9 @@
 #define ADV7533_CEC_DSI_CLOCK_DIV_SHIFT 3
 
 #define ADV7533_CEC_DSI_LANES_SHIFT 4
+
+/* The DSI stream is interlaced, needed to detect a 1080i stream */
+#define ADV7533_CEC_DSI_VIDEO_INTERLACED BIT(7)
 
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE 0x0B
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_ENABLE	0xCB
@@ -228,6 +232,14 @@ static void hdmi_cec_clr_bit(uint8_t reg, uint8_t bit)
 	val = hdmi_i2c_read(HDMI_I2C_CEC_ADDR, reg);
 	val &= ~bit;
 	hdmi_cec_write(reg, val);
+}
+
+static void hdmi_cec_update_bits(uint8_t reg, uint8_t mask, uint8_t val)
+{
+	uint8_t data = hdmi_i2c_read(HDMI_I2C_CEC_ADDR, reg);
+	data &= ~mask;
+	data |= val & mask;
+	hdmi_cec_write(reg, data);
 }
 
 static void hdmi_packet_write(uint8_t reg, uint8_t data)
@@ -353,6 +365,13 @@ void hdmi_set_timing_generator(const struct dsi_timing *timing)
 		       ADV7533_CEC_DSI_INTERNAL_TIMING_RESET);
 	hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
 		       ADV7533_CEC_DSI_INTERNAL_TIMING_ENABLE);
+}
+
+void hdmi_set_interlaced_input(bool interlaced)
+{
+	hdmi_cec_update_bits(ADV7533_REG_CEC_DSI_VIDEO,
+			     ADV7533_CEC_DSI_VIDEO_INTERLACED,
+			     interlaced ? ADV7533_CEC_DSI_VIDEO_INTERLACED : 0);
 }
 
 int hdmi_connect(uint32_t vic)
