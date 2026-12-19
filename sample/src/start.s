@@ -7,10 +7,19 @@
 
 	.global _start
 
+	.equ	PAYLOAD_RETURN_MAGIC, 0x4E525452
+
 # r0 = Sysroot buffer paddr
+# r2 = PAYLOAD_RETURN_MAGIC to get main's result back, r3 = where to return to
 _start:
 	# Disable interrupts and enter System mode
 	cpsid	aif, #0x1F
+
+	# Keep the return address in r8, main preserves it. 0 parks the CPU.
+	ldr	r12, =PAYLOAD_RETURN_MAGIC
+	cmp	r2, r12
+	movne	r3, #0
+	mov	r8, r3
 
 	# Get CPU ID
 	mrc	p15, 0, r1, c0, c0, 5
@@ -52,6 +61,10 @@ wait_bss_init:
 b_main:
 	# Jump to main(sysroot, cpu_id)
 	blx	main
+
+	# Return main's result in r0 to a caller that asked for it
+	cmp	r8, #0
+	bxne	r8
 
 cpu_park:
 	wfi
