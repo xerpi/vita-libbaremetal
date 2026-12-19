@@ -225,15 +225,11 @@ bool display_wait_flip(void)
 {
 	enum iftu_bank bank =
 		iftu_plane_get_selected_bank(current_bus, IFTU_PLANE_A);
-	uint32_t start = timer_get_us();
 
 	/* The plane reports the bank it scans out, it switches at a frame */
-	while (iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A) != bank) {
-		if (timer_get_us() - start > DISPLAY_FLIP_TIMEOUT_US)
-			return false;
-	}
-
-	return true;
+	return POLL_UNTIL_US(
+		iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A) == bank,
+		DISPLAY_FLIP_TIMEOUT_US);
 }
 
 const struct display_config *display_get_current_config(void)
