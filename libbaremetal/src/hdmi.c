@@ -43,6 +43,7 @@
 
 /* ADV7533 Main registers */
 #define ADV7533_REG_PACKET_ENABLE0   0x40
+#define ADV7533_REG_VIDEO_CFG	     0x17
 #define ADV7533_REG_POWER	     0x41
 #define ADV7533_REG_STATUS	     0x42
 #define ADV7533_REG_DOWN_DITHER	     0x49
@@ -66,6 +67,9 @@
 
 #define ADV7533_POWER_POWER_DOWN BIT(6)
 
+/* Aspect of the input, picks the VIC of the 480p and 576p modes */
+#define ADV7533_VIDEO_CFG_ASPECT_16_9 BIT(1)
+
 /* Frame rates of 30 Hz and less, as in the Linux adv7511 driver */
 #define ADV7533_LOW_REFRESH_RATE_MASK  0x0C
 #define ADV7533_LOW_REFRESH_RATE_SHIFT 2
@@ -88,6 +92,12 @@
 
 #define ADV7533_AVI_INFOFRAME1_AR_MASK	      0x1F
 #define ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER 0x2A
+
+/* Picture aspect M1:M0 and active format R3:R0, as in CEA-861 */
+#define ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_MASK   0x30
+#define ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_SHIFT  4
+#define ADV7533_AVI_INFOFRAME1_ACTIVE_ASPECT_MASK    0x0F
+#define ADV7533_AVI_INFOFRAME1_ACTIVE_ASPECT_PICTURE 0x08
 
 #define ADV7533_AVI_INFOFRAME2_Q_MASK  0x0C
 #define ADV7533_AVI_INFOFRAME2_Q_SHIFT 2
@@ -621,6 +631,21 @@ void hdmi_set_spd(const char *vendor, const char *product,
 void hdmi_clear_spd(void)
 {
 	hdmi_clr_bit(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_SPD);
+}
+
+void hdmi_set_aspect_ratio(enum hdmi_aspect_ratio aspect)
+{
+	hdmi_update_bits(ADV7533_REG_VIDEO_CFG, ADV7533_VIDEO_CFG_ASPECT_16_9,
+			 aspect == HDMI_ASPECT_RATIO_16_9
+				 ? ADV7533_VIDEO_CFG_ASPECT_16_9
+				 : 0);
+
+	/* The active format fills the picture */
+	hdmi_update_bits(ADV7533_REG_AVI_INFOFRAME(1),
+			 ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_MASK |
+				 ADV7533_AVI_INFOFRAME1_ACTIVE_ASPECT_MASK,
+			 aspect << ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_SHIFT |
+				 ADV7533_AVI_INFOFRAME1_ACTIVE_ASPECT_PICTURE);
 }
 
 void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range)

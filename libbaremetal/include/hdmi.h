@@ -31,6 +31,12 @@ enum hdmi_quantization_range {
 	HDMI_QUANTIZATION_RANGE_FULL = 2,
 };
 
+/* Picture aspect ratio of the AVI infoframe, as in CEA-861 */
+enum hdmi_aspect_ratio {
+	HDMI_ASPECT_RATIO_4_3 = 1,
+	HDMI_ASPECT_RATIO_16_9 = 2,
+};
+
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 
@@ -79,6 +85,12 @@ void hdmi_set_spd(const char *vendor, const char *product,
 		  enum hdmi_spd_source source);
 /* Stop sending the SPD infoframe */
 void hdmi_clear_spd(void);
+/*
+ * Tell the TV the aspect ratio of the picture. It also picks the VIC of the
+ * 480p and 576p modes, 2 or 3 and 17 or 18. hdmi_connect() sends 4:3 for
+ * them and 16:9 for the HD modes.
+ */
+void hdmi_set_aspect_ratio(enum hdmi_aspect_ratio aspect);
 /* Tell the TV which range the RGB pixels use */
 void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range);
 
