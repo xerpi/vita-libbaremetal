@@ -2,6 +2,8 @@
 #ifndef HDMI_H
 #define HDMI_H
 
+#include <stdint.h>
+
 /* Source device types of the SPD infoframe, as in CEA-861 */
 enum hdmi_spd_source {
 	HDMI_SPD_SOURCE_UNKNOWN = 0x00,
@@ -31,10 +33,11 @@ enum hdmi_quantization_range {
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 /*
- * Start the link and HDCP, -1 when the video goes out without HDCP. Retail
- * units only show encrypted frames, the TV then gets a black image.
+ * Start the link and HDCP for the DSI_VIC_* the head sends, -1 when the video
+ * goes out without HDCP. Retail units only show encrypted frames, the TV then
+ * gets a black image.
  */
-int hdmi_connect(void);
+int hdmi_connect(uint32_t vic);
 /*
  * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
  * the TV did not answer or failed, the TV is then left muted.

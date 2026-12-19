@@ -185,7 +185,7 @@ static void display_init_hdmi(uint32_t vic)
 	hdmi_init();
 
 	if (hdmi_get_hpd_state())
-		hdmi_connect();
+		hdmi_connect(vic);
 }
 
 void display_init(enum display_type type)

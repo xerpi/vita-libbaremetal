@@ -312,7 +312,7 @@ int hdmi_hdcp_start(void)
 	return 0;
 }
 
-int hdmi_connect(void)
+int hdmi_connect(uint32_t vic)
 {
 	constexpr uint32_t lanes = 3;
 
