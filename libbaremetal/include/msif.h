@@ -45,8 +45,10 @@ struct msif_info {
 
 void msif_init(void);
 /*
- * Reset the card, switch it to the 4 bit parallel bus and authenticate it.
- * Returns MSIF_OK or a negative enum msif_error.
+ * Power cycle the card through syscon, reset it, switch it to the 4 bit
+ * parallel bus and authenticate it. The card stays powered afterwards, turn
+ * it off with syscon_msif_set_power(false) when done. Returns MSIF_OK or a
+ * negative enum msif_error.
  */
 int msif_setup(const uint8_t key[32]);
 /*

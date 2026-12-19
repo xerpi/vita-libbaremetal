@@ -75,6 +75,10 @@
 #define MSIF_SEQ_TIMEOUT_US	   20000000
 #define MSIF_SEQ_CANCEL_TIMEOUT_US 1000000
 
+/* Card power off and settle times for the power cycle in msif_setup() */
+#define MSIF_POWER_OFF_MS 10
+#define MSIF_POWER_ON_MS  10
+
 /*
  * Sequencer instruction encoders. Branch offsets count 16 bit words from
  * the branch itself, so they are written as target minus here. A test
@@ -1238,6 +1242,15 @@ int msif_setup(const uint8_t key[32])
 	uint32_t hw_info_masked;
 	uint32_t model_name_type, write_protected;
 	int ret;
+
+	/*
+	 * A card that an earlier payload set up fails the setup with
+	 * MSIF_ERROR_CARD until it is powered off, so start from power on
+	 */
+	syscon_msif_set_power(false);
+	mdelay(MSIF_POWER_OFF_MS);
+	syscon_msif_set_power(true);
+	mdelay(MSIF_POWER_ON_MS);
 
 	ret = msif_reset();
 	if (ret)
