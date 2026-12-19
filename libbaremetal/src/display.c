@@ -15,6 +15,9 @@
 /* A few frames at any refresh rate */
 #define DISPLAY_FLIP_TIMEOUT_US 100000
 
+/* How long a running DSI head is held in reset before it starts again */
+#define DISPLAY_DSI_RESET_US 100
+
 /* clang-format off */
 static const struct iftu_csc_params display_csc_identity = {
 	.post_add_0		= 0,
@@ -131,6 +134,17 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 	uint32_t pixelclock;
 
 	dsi_get_vic_pixel_clock(vic, 24, &pixelclock);
+
+	/*
+	 * A head still running, from an earlier payload for example, stalls
+	 * the IFTU a few rows into its first frame when started again. Stop it
+	 * and pulse its reset first.
+	 */
+	if (pervasive_dsi_is_running(head)) {
+		dsi_stop_master(head);
+		pervasive_dsi_reset_enable(head, PERVASIVE_DSI_RESET_ALL);
+		udelay(DISPLAY_DSI_RESET_US);
+	}
 
 	pervasive_dsi_set_pixel_clock(head, pixelclock);
 	pervasive_dsi_clock_enable(head, PERVASIVE_DSI_CLOCK_ALL);
