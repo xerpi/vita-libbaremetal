@@ -13,8 +13,9 @@
 
 #define IFTU_CREG_PLANE_CONTROL		       0x04
 #define IFTU_CREG_PLANE_CONTROL_ALPHA_BLENDING BIT(0)
-#define IFTU_CREG_PLANE_CONTROL_PLANE_A	       BIT(2)
-#define IFTU_CREG_PLANE_CONTROL_PLANE_B	       BIT(4)
+/* Scan out by field, for an interlaced head */
+#define IFTU_CREG_PLANE_CONTROL_INTERLACED_A   BIT(2)
+#define IFTU_CREG_PLANE_CONTROL_INTERLACED_B   BIT(4)
 
 /* Selects the configuration bank of a plane */
 #define IFTU_CREG_PLANE_BANK_SELECT(plane) (0x10 + (plane) * 0x08)
