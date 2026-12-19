@@ -15,6 +15,9 @@
 /* Check pattern echoed back by SD_CMD_SEND_IF_COND */
 #define SDIF_IF_COND_CHECK 0xAA
 
+/* Divider of the 48 MHz base clock while the card powers up, 187.5 kHz */
+#define SDIF_CLOCK_DIV_POWER_UP 128
+
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
@@ -188,11 +191,36 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 	return 0;
 }
 
+/* Run the card clock at the base clock divided by 2 * divider */
+static void sdif_set_clock(enum sdif_host host, uint16_t divider)
+{
+	uint16_t clockctrl, tmp16;
+
+	sdhci_writew(host, 0, SDHCI_CLOCK_CONTROL);
+
+	clockctrl = SDHCI_CLOCK_INT_EN |
+		    (divider & SDHCI_DIV_MASK) << SDHCI_DIVIDER_SHIFT |
+		    ((divider & SDHCI_DIV_HI_MASK) >> SDHCI_DIV_MASK_LEN)
+			    << SDHCI_DIVIDER_HI_SHIFT;
+
+	sdhci_writew(host, clockctrl, SDHCI_CLOCK_CONTROL);
+
+	while (!(sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
+		 SDHCI_CLOCK_INT_STABLE))
+		;
+
+	/*
+	 * Leave the card clock on. TODO: it could be gated between
+	 * commands on every host but WLAN/BT.
+	 */
+	tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
+	tmp16 |= SDHCI_CLOCK_CARD_EN;
+	sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
+}
+
 static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 {
 	uint8_t tmp8;
-	uint16_t clockctrl, tmp16;
-	const uint16_t sdclk_freq = 128;
 
 	sdif_wait_card_stable(host);
 
@@ -209,27 +237,7 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 		tmp8 |= SDHCI_POWER_ON;
 		sdhci_writeb(host, tmp8, SDHCI_POWER_CONTROL);
 
-		sdhci_writew(host, 0, SDHCI_CLOCK_CONTROL);
-
-		clockctrl =
-			SDHCI_CLOCK_INT_EN |
-			(sdclk_freq & SDHCI_DIV_MASK) << SDHCI_DIVIDER_SHIFT |
-			((sdclk_freq & SDHCI_DIV_HI_MASK) >> SDHCI_DIV_MASK_LEN)
-				<< SDHCI_DIVIDER_HI_SHIFT;
-
-		sdhci_writew(host, clockctrl, SDHCI_CLOCK_CONTROL);
-
-		while (!(sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
-			 SDHCI_CLOCK_INT_STABLE))
-			;
-
-		/*
-		 * Leave the card clock on. TODO: it could be gated between
-		 * commands on every host but WLAN/BT.
-		 */
-		tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
-		tmp16 |= SDHCI_CLOCK_CARD_EN;
-		sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
+		sdif_set_clock(host, SDIF_CLOCK_DIV_POWER_UP);
 
 		sdhci_writeb(host, 0, SDHCI_HOST_CONTROL);
 	}
