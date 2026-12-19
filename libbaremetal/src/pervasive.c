@@ -150,6 +150,8 @@ static const struct pervasive_pixel_clock_entry pervasive_pixel_clocks[] = {
 };
 /* clang-format on */
 
+/* The asm stores through addr, cppcheck cannot see it */
+/* cppcheck-suppress constParameterPointer */
 static inline void pervasive_mask_or(volatile void *addr, uint32_t val)
 {
 	volatile unsigned long tmp;
@@ -164,6 +166,8 @@ static inline void pervasive_mask_or(volatile void *addr, uint32_t val)
 			 : "r"(addr), "r"(val));
 }
 
+/* The asm stores through addr, cppcheck cannot see it */
+/* cppcheck-suppress constParameterPointer */
 static inline void pervasive_mask_and_not(volatile void *addr, uint32_t val)
 {
 	volatile unsigned long tmp;

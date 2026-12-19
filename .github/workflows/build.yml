@@ -42,3 +42,28 @@ jobs:
         run: |
           git ls-files '*.c' '*.h' | xargs clang-format -i
           git diff --exit-code
+
+  const:
+    runs-on: ubuntu-latest
+    # A recent cppcheck, older ones cannot parse the C23 sources
+    container: archlinux:latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install cppcheck
+        run: pacman -Sy --noconfirm --needed cppcheck
+
+      # Only the const checks and parse errors fail the job. __asm__(x) drops
+      # the register names of local register variables, cppcheck cannot parse
+      # them.
+      - name: Check for missing const
+        run: |
+          mkdir -p build/include
+          ln -s "$PWD/libbaremetal/include" build/include/baremetal
+          cppcheck -q --inline-suppr --enable=style --inconclusive \
+            --std=c23 '-D__asm__(x)=' \
+            -Ilibbaremetal/include -Isample/include -Ibuild/include \
+            -i libbaremetal/src/font_data.c libbaremetal/src sample/src \
+            --template='{id} {file}:{line} {message}' 2> cppcheck.txt
+          ! grep -E '^(const|syntaxError)' cppcheck.txt
