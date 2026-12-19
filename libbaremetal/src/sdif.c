@@ -27,6 +27,9 @@
 /* The address the host gives the eMMC */
 #define SDIF_EMMC_RCA		     1
 
+/* Longest wait for the FIFO or the end of a transfer */
+#define SDIF_DATA_TIMEOUT_MS 1000
+
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
@@ -273,6 +276,59 @@ static void sdhci_cmd_done(enum sdif_host host, struct mmc_cmd *cmd)
 	}
 }
 
+static void sdif_reset_lines(enum sdif_host host, uint8_t lines)
+{
+	sdhci_writeb(host, lines, SDHCI_SOFTWARE_RESET);
+	POLL_UNTIL_MS(!(sdhci_readb(host, SDHCI_SOFTWARE_RESET) & lines),
+		      SDIF_DATA_TIMEOUT_MS);
+}
+
+/* Wait for one of bits in the interrupt status, false on an error */
+static bool sdif_wait_int(enum sdif_host host, uint32_t bits)
+{
+	uint32_t stat = 0;
+
+	return POLL_UNTIL_MS((stat = sdhci_readl(host, SDHCI_INT_STATUS)) &
+				     (bits | SDHCI_INT_ERROR),
+			     SDIF_DATA_TIMEOUT_MS) &&
+	       !(stat & SDHCI_INT_ERROR);
+}
+
+/* Move the data of a command through the FIFO, a block at a time */
+static int sdif_transfer_pio(enum sdif_host host, const struct mmc_data *data)
+{
+	const bool read = data->flags == MMC_DATA_READ;
+	const uint32_t ready =
+		read ? SDHCI_INT_DATA_AVAIL : SDHCI_INT_SPACE_AVAIL;
+	uint8_t *dest = data->dest;
+	const uint8_t *src = data->src;
+	uint32_t word;
+
+	for (uint32_t block = 0; block < data->blocks; block++) {
+		if (!sdif_wait_int(host, ready))
+			return -1;
+		sdhci_writel(host, ready, SDHCI_INT_STATUS);
+
+		/* memcpy, the buffer may be unaligned */
+		for (uint32_t i = 0; i < data->blocksize; i += 4) {
+			if (read) {
+				word = sdhci_readl(host, SDHCI_BUFFER);
+				memcpy(dest + i, &word, sizeof(word));
+			} else {
+				memcpy(&word, src + i, sizeof(word));
+				sdhci_writel(host, word, SDHCI_BUFFER);
+			}
+		}
+		dest += data->blocksize;
+		src += data->blocksize;
+	}
+
+	if (!sdif_wait_int(host, SDHCI_INT_DATA_END))
+		return -1;
+
+	return 0;
+}
+
 static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 			 const struct mmc_data *data)
 {
@@ -358,13 +414,19 @@ static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
 		ret = -1;
 	}
 
-	/*if (!ret && data)
-		ret = sdhci_transfer_data(host, data);*/
+	if (!ret && data)
+		ret = sdif_transfer_pio(host, data);
 
 	stat = sdhci_readl(host, SDHCI_INT_STATUS);
 	sdhci_writel(host, SDHCI_INT_ALL_MASK, SDHCI_INT_STATUS);
 	if (!ret)
 		return 0;
+
+	/* A failed command leaves its lines for a reset */
+	if (stat & SDHCI_INT_CMD_ERRORS)
+		sdif_reset_lines(host, SDHCI_RESET_CMD);
+	if (data || (stat & SDHCI_INT_DATA_ERRORS))
+		sdif_reset_lines(host, SDHCI_RESET_DATA);
 
 	if (stat & SDHCI_INT_TIMEOUT)
 		return SDIF_ERROR_TIMEOUT;
@@ -407,6 +469,34 @@ static int sdif_mmc_send_if_cond(struct sdif_device *dev)
 		return SDIF_ERROR_NOTSUPP;
 	else
 		dev->version = SD_VERSION_2;
+
+	return 0;
+}
+
+/* The EXT_CSD of the selected eMMC, for its size */
+static int sdif_mmc_read_ext_csd(struct sdif_device *dev)
+{
+	uint8_t ext_csd[MMC_EXT_CSD_SIZE];
+	struct mmc_cmd cmd = {
+		.cmdidx = MMC_CMD_SEND_EXT_CSD,
+		.resp_type = MMC_RSP_R1,
+	};
+	const struct mmc_data data = {
+		.dest = ext_csd,
+		.flags = MMC_DATA_READ,
+		.blocks = 1,
+		.blocksize = sizeof(ext_csd),
+	};
+	const int ret = sdif_send_cmd(dev->host, &cmd, &data);
+
+	if (ret)
+		return ret;
+
+	dev->sectors = ext_csd[MMC_EXT_CSD_SEC_CNT] |
+		       ext_csd[MMC_EXT_CSD_SEC_CNT + 1] << 8 |
+		       ext_csd[MMC_EXT_CSD_SEC_CNT + 2] << 16 |
+		       (uint32_t)ext_csd[MMC_EXT_CSD_SEC_CNT + 3] << 24;
+	dev->card_type = ext_csd[MMC_EXT_CSD_CARD_TYPE];
 
 	return 0;
 }
@@ -477,7 +567,11 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SELECT_CARD;
 	cmd.cmdarg = dev->rca << 16;
 	cmd.resp_type = MMC_RSP_R1;
-	return sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+
+	return sdif_mmc_read_ext_csd(dev);
 }
 
 static int sdif_init_cmd_sequence(struct sdif_device *dev)

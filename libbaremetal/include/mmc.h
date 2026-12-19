@@ -15,6 +15,7 @@
 #define MMC_CMD_SET_RELATIVE_ADDR	3
 #define MMC_CMD_SELECT_CARD		7
 #define SD_CMD_SEND_IF_COND		8
+#define MMC_CMD_SEND_EXT_CSD		8
 #define MMC_CMD_SEND_CSD		9
 #define MMC_CMD_STOP_TRANSMISSION	12
 #define MMC_CMD_SEND_TUNING_BLOCK	19
@@ -64,10 +65,19 @@ struct mmc_cmd {
 	uint32_t response[4];
 };
 
-#define MMC_DATA_READ 1
+/* EXT_CSD: its size and the byte offsets of the fields */
+#define MMC_EXT_CSD_SIZE      512
+#define MMC_EXT_CSD_CARD_TYPE 196
+#define MMC_EXT_CSD_SEC_CNT   212 /* 4 bytes, little endian */
+
+#define MMC_DATA_READ  1
+#define MMC_DATA_WRITE 2
 
 struct mmc_data {
-	void *buffer;
+	union {
+		void *dest;	 /* MMC_DATA_READ */
+		const void *src; /* MMC_DATA_WRITE */
+	};
 	uint32_t flags;
 	uint32_t blocks;
 	uint32_t blocksize;

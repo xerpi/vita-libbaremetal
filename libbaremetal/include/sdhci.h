@@ -39,9 +39,14 @@
 
 #define SDHCI_RESPONSE 0x10
 
+/* The 32 bit data port of the FIFO */
+#define SDHCI_BUFFER 0x20
+
 #define SDHCI_PRESENT_STATE	0x24
 #define SDHCI_CMD_INHIBIT	BIT(0)
 #define SDHCI_DATA_INHIBIT	BIT(1)
+#define SDHCI_SPACE_AVAILABLE	BIT(10)
+#define SDHCI_DATA_AVAILABLE	BIT(11)
 #define SDHCI_CARD_PRESENT	BIT(16)
 #define SDHCI_CARD_STATE_STABLE BIT(17)
 
@@ -69,6 +74,8 @@
 
 #define SDHCI_SOFTWARE_RESET 0x2F
 #define SDHCI_RESET_ALL	     BIT(0)
+#define SDHCI_RESET_CMD	     BIT(1)
+#define SDHCI_RESET_DATA     BIT(2)
 
 /*
  * The normal (bits 0 to 15) and error (16 to 31) interrupt registers, read
@@ -96,5 +103,11 @@
 #define SDHCI_INT_ACMD12ERR    BIT(24)
 #define SDHCI_INT_ADMA_ERROR   BIT(25)
 #define SDHCI_INT_ALL_MASK     0xFFFFFFFFU
+/* The errors that leave the command or the data line to be reset */
+#define SDHCI_INT_CMD_ERRORS                                     \
+	(SDHCI_INT_TIMEOUT | SDHCI_INT_CRC | SDHCI_INT_END_BIT | \
+	 SDHCI_INT_INDEX)
+#define SDHCI_INT_DATA_ERRORS \
+	(SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_END_BIT)
 
 #endif
