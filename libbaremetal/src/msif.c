@@ -762,15 +762,9 @@ static void msif_seq_ack_done(void)
 
 static bool msif_seq_wait_done(uint32_t timeout_us)
 {
-	uint32_t start = timer_get_us();
-
-	while (!(read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) &
-		 MSIF_SEQ_CONTROL_DONE)) {
-		if (timer_get_us() - start > timeout_us)
-			return false;
-	}
-
-	return true;
+	return POLL_UNTIL_US(read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL) &
+				     MSIF_SEQ_CONTROL_DONE,
+			     timeout_us);
 }
 
 /* Run the loaded program from the start and wait until it halts */
