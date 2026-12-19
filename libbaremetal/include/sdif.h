@@ -49,5 +49,11 @@ bool sdif_is_card_inserted(enum sdif_host host);
  */
 int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 		      uint32_t count, void *buf);
+/*
+ * Write count sectors of the eMMC user area from buf, after sdif_init(), and
+ * wait until the eMMC has programmed them. Same rules as sdif_read_sectors().
+ */
+int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
+		       uint32_t count, const void *buf);
 
 #endif

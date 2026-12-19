@@ -32,7 +32,9 @@
 #define SDIF_DATA_TIMEOUT_MS 1000
 
 /* The block count register is 16 bit */
-#define SDIF_MAX_BLOCKS 65535
+#define SDIF_MAX_BLOCKS		65535
+/* Longest wait for the eMMC to program written sectors */
+#define SDIF_PROGRAM_TIMEOUT_MS 2000
 
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
@@ -799,6 +801,63 @@ int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 		sector += n;
 		count -= n;
 		dest += n * SDIF_SECTOR_SIZE;
+	}
+
+	return SDIF_ERROR_OK;
+}
+
+/* After a write, wait for the eMMC to be back in transfer state */
+static int sdif_mmc_wait_programmed(const struct sdif_device *dev)
+{
+	const uint32_t start = timer_get_us();
+	uint32_t status;
+	int ret;
+
+	do {
+		ret = sdif_mmc_send_status(dev, &status);
+		if (ret)
+			return ret;
+		if (status & MMC_STATUS_ERRORS)
+			return SDIF_ERROR_COMM;
+		if ((status & MMC_STATUS_READY_FOR_DATA) &&
+		    MMC_STATUS_STATE(status) == MMC_STATE_TRAN) {
+			return 0;
+		}
+	} while (timer_get_us() - start < SDIF_PROGRAM_TIMEOUT_MS * 1000);
+
+	return SDIF_ERROR_TIMEOUT;
+}
+
+int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
+		       uint32_t count, const void *buf)
+{
+	const uint8_t *src = buf;
+
+	if (!count)
+		return SDIF_ERROR_OK;
+	if (!sdif_range_ok(dev, sector, count))
+		return SDIF_ERROR_ARGUMENT;
+
+	while (count) {
+		const uint32_t n =
+			count < SDIF_MAX_BLOCKS ? count : SDIF_MAX_BLOCKS;
+		const struct mmc_data data = {
+			.src = src,
+			.flags = MMC_DATA_WRITE,
+			.blocks = n,
+			.blocksize = SDIF_SECTOR_SIZE,
+		};
+		int ret = sdif_transfer_sectors(dev, sector, n, &data,
+						MMC_CMD_WRITE_SINGLE_BLOCK,
+						MMC_CMD_WRITE_MULTIPLE_BLOCK);
+
+		if (!ret)
+			ret = sdif_mmc_wait_programmed(dev);
+		if (ret)
+			return ret;
+		sector += n;
+		count -= n;
+		src += n * SDIF_SECTOR_SIZE;
 	}
 
 	return SDIF_ERROR_OK;

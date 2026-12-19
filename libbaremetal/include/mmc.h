@@ -25,6 +25,8 @@
 #define MMC_CMD_SEND_TUNING_BLOCK	19
 #define MMC_CMD_SEND_TUNING_BLOCK_HS200 21
 #define MMC_CMD_SET_BLOCK_COUNT		23
+#define MMC_CMD_WRITE_SINGLE_BLOCK	24
+#define MMC_CMD_WRITE_MULTIPLE_BLOCK	25
 
 /* OCR: power up done, and sector instead of byte addressing */
 #define MMC_OCR_BUSY	      BIT(31)
@@ -91,6 +93,8 @@ struct mmc_cmd {
 #define MMC_STATUS_READY_FOR_DATA BIT(8)
 #define MMC_STATUS_STATE(status)  (((status) >> 9) & 0xF)
 #define MMC_STATE_TRAN		  4
+/* The error bits of the card status, bits 31 to 26, 24 to 13 and 3 */
+#define MMC_STATUS_ERRORS	  0xFDFFE008
 
 #define MMC_DATA_READ  1
 #define MMC_DATA_WRITE 2
