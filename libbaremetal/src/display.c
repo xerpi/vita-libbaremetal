@@ -188,11 +188,27 @@ static void display_init_hdmi(uint32_t vic)
 		hdmi_connect(vic);
 }
 
+/* The framebuffer size of the mode and the planes of its bus */
+static void display_setup(enum iftu_bus bus, uint32_t vic)
+{
+	uint32_t width = 0, height = 0;
+
+	/* Only valid once the panel is set, the LCD has its own timings */
+	dsi_get_vic_resolution(vic, &width, &height);
+
+	current_config.addr = 0;
+	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
+	current_config.width = width;
+	current_config.height = height;
+	current_bus = bus;
+
+	display_iftu_setup(bus);
+}
+
 void display_init(enum display_type type)
 {
 	enum iftu_bus bus = IFTU_BUS_OLED_LCD;
 	uint32_t vic = DSI_VIC_PANEL_60HZ;
-	uint32_t width = 0, height = 0;
 
 	switch (type) {
 	case DISPLAY_TYPE_OLED:
@@ -208,16 +224,7 @@ void display_init(enum display_type type)
 		break;
 	}
 
-	/* Only valid once the panel is set, the LCD has its own timings */
-	dsi_get_vic_resolution(vic, &width, &height);
-
-	current_config.addr = 0;
-	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
-	current_config.width = width;
-	current_config.height = height;
-	current_bus = bus;
-
-	display_iftu_setup(bus);
+	display_setup(bus, vic);
 }
 
 void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
