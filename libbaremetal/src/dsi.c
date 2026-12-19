@@ -341,10 +341,9 @@ static const struct dsi_mode *dsi_get_mode_for_vic(uint32_t vic)
 			return nullptr;
 	}
 
-	for (i = 0; i < ARRAY_SIZE(dsi_vic_modes); i++) {
+	for (i = 0; i < ARRAY_SIZE(dsi_vic_modes); i++)
 		if (dsi_vic_modes[i].vic == vic)
 			return dsi_vic_modes[i].mode;
-	}
 
 	return nullptr;
 }
@@ -404,9 +403,10 @@ static uint32_t dsi_build_panel_program(uint32_t *program,
 /* The configuration word of the HDMI video programs, by lane count. */
 static uint32_t dsi_hdmi_video_control(int lanes)
 {
-	if (lanes == 3)
+	if (lanes == 3) {
 		return DSI_PROG_CFG_SET(DSI_CFG_CONTROL,
 					DSI_CONTROL_HDMI_VIDEO(3));
+	}
 	return DSI_PROG_CFG_SET(DSI_CFG_CONTROL, DSI_CONTROL_HDMI_VIDEO(2));
 }
 
@@ -678,8 +678,9 @@ static const uint32_t dsi_start_mode_controls[] = { 2, 2, 3, 4 };
 static uint32_t dsi_start_mode_control(enum dsi_head head, uint32_t start_mode)
 {
 	if ((start_mode == 1 && head == DSI_HEAD_0) ||
-	    (start_mode == 2 && head == DSI_HEAD_1) || start_mode - 1 > 3)
+	    (start_mode == 2 && head == DSI_HEAD_1) || start_mode - 1 > 3) {
 		return 1;
+	}
 
 	return dsi_start_mode_controls[start_mode - 1];
 }
@@ -710,12 +711,13 @@ int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height)
 	}
 
 	if (height) {
-		if (mode->interlaced == 1)
+		if (mode->interlaced == 1) {
 			*height = mode->vtotal + 1 -
 				  2 * (mode->vfp + mode->vsw + mode->vbp);
-		else
+		} else {
 			*height = mode->vtotal - (mode->vbp + mode->vsw) -
 				  mode->vfp;
+		}
 	}
 
 	return 0;
@@ -813,15 +815,16 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 		write32(1, base + DSI_REG_PHY_RESET);
 		write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
 
-		if (output == 1)
+		if (output == 1) {
 			program_length =
 				dsi_build_fixed_program(program, mode, lanes);
-		else if (mode->interlaced == 0)
+		} else if (mode->interlaced == 0) {
 			program_length = dsi_build_progressive_program(
 				program, mode, lanes, pixel_size);
-		else
+		} else {
 			program_length = dsi_build_interlaced_program(
 				program, mode, lanes, pixel_size);
+		}
 	} else {
 		write32(DSI_LANE_ENABLE(2), base + DSI_REG_LANE_ENABLE);
 		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);

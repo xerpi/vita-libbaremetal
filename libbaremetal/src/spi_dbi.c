@@ -164,8 +164,9 @@ int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
 			cmd++;
 		} else {
 			if (spi_dbi_send(bus, cmd->cmd, cmd->data, cmd->size) <
-			    0)
+			    0) {
 				return -1;
+			}
 			cmd = (const struct spi_dbi_cmd *)&cmd->data[cmd->size];
 		}
 	}

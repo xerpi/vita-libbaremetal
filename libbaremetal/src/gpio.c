@@ -30,9 +30,10 @@ static uint32_t gpio_pending_intr(void *base)
 {
 	uint32_t pending = 0;
 
-	for (int i = 0; i < GPIO_INT_GATES; i++)
+	for (int i = 0; i < GPIO_INT_GATES; i++) {
 		pending |= read32(base + GPIO_REG_INT_STATUS(i)) &
 			   ~read32(base + GPIO_REG_INT_MASK(i));
+	}
 
 	return pending;
 }

@@ -446,8 +446,9 @@ static int ms_wait_ready(uint32_t *status)
 static int ms_wait_fifo_rw(uint32_t *status)
 {
 	if (!POLL_UNTIL(ms_read_status(status) & MSIF_STATUS_FIFO_RW,
-			MS_POLL_TRIES))
+			MS_POLL_TRIES)) {
 		return MSIF_ERROR_TIMEOUT;
+	}
 
 	return MSIF_OK;
 }
@@ -455,8 +456,9 @@ static int ms_wait_fifo_rw(uint32_t *status)
 static int ms_wait_msint(uint32_t *status)
 {
 	if (!POLL_UNTIL((ms_read_status(status), *status & MSIF_STATUS_MSINT),
-			MS_POLL_TRIES))
+			MS_POLL_TRIES)) {
 		return MSIF_ERROR_TIMEOUT;
+	}
 
 	return MSIF_OK;
 }
@@ -465,8 +467,9 @@ static int ms_wait_not_reset(void)
 {
 	if (!POLL_UNTIL(
 		    !(read16(MSIF_BASE + MSIF_REG_SYSTEM) & MSIF_SYSTEM_RESET),
-		    MS_POLL_TRIES))
+		    MS_POLL_TRIES)) {
 		return MSIF_ERROR_TIMEOUT;
+	}
 
 	return MSIF_OK;
 }
@@ -715,8 +718,9 @@ static int msif_seq_reset(void)
 	/* Give up if it never leaves reset, so a stuck sequencer cannot hang */
 	if (!POLL_UNTIL(!(read16(MSIF_BASE + MSIF_REG_SEQ_RESET) &
 			  MSIF_SEQ_RESET_START),
-			POLL_TRIES))
+			POLL_TRIES)) {
 		return MSIF_ERROR_TIMEOUT;
+	}
 
 	write32(val, MSIF_BASE + MSIF_REG_CONFIG);
 
@@ -755,9 +759,10 @@ static void msif_seq_ack_done(void)
 {
 	uint16_t control = read16(MSIF_BASE + MSIF_REG_SEQ_CONTROL);
 
-	if (control & MSIF_SEQ_CONTROL_DONE)
+	if (control & MSIF_SEQ_CONTROL_DONE) {
 		write16(control | MSIF_SEQ_CONTROL_DONE_ACK,
 			MSIF_BASE + MSIF_REG_SEQ_CONTROL);
+	}
 }
 
 static bool msif_seq_wait_done(uint32_t timeout_us)
@@ -794,14 +799,16 @@ static int msif_seq_run(void)
 
 	/* The program sets a nonzero code when the card failed a step */
 	result = read16(MSIF_BASE + MSIF_REG_SEQ_RESULT);
-	if (result & MSIF_SEQ_RESULT_ENDED)
+	if (result & MSIF_SEQ_RESULT_ENDED) {
 		return (result & MSIF_SEQ_RESULT_CODE_MASK) ? MSIF_ERROR_CARD
 							    : MSIF_OK;
+	}
 	if (!(result & MSIF_SEQ_RESULT_STOPPED))
 		return MSIF_ERROR_CARD;
 	if ((read16(MSIF_BASE + MSIF_REG_SEQ_ADDRESS) &
-	     MSIF_SEQ_ADDRESS_PC_MASK) != MSIF_SEQ_ADDRESS_PC_CMD_ERROR)
+	     MSIF_SEQ_ADDRESS_PC_MASK) != MSIF_SEQ_ADDRESS_PC_CMD_ERROR) {
 		return MSIF_ERROR_CARD;
+	}
 
 	return read16(MSIF_BASE + MSIF_REG_SEQ_ERROR) ? MSIF_ERROR_CARD
 						      : MSIF_OK;
@@ -1032,8 +1039,9 @@ static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 					uint32_t v16 = 0xA820;
 					if (!(read16(MSIF_BASE +
 						     MSIF_REG_STATUS) &
-					      0x400))
+					      0x400)) {
 						v16 = 0xE820;
+					}
 					type = (1 << status.class) | v16;
 				}
 			} else {
@@ -1048,8 +1056,9 @@ static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 			if (status.if_mode == 7) {
 				type = 0xA880;
 				if (!(read16(MSIF_BASE + MSIF_REG_STATUS) &
-				      0x400))
+				      0x400)) {
 					type = 0xE880;
+				}
 			}
 		}
 	} else {
@@ -1318,12 +1327,13 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	if (!msif_sectors_valid(sector, count, buff))
 		return MSIF_ERROR_ARGUMENT;
 
-	if (msif_dma_enabled)
+	if (msif_dma_enabled) {
 		return msif_seq_transfer(msif_seq_read_program,
 					 ARRAY_SIZE(msif_seq_read_program),
 					 MSIF_SEQ_CONTROL_READ,
 					 MSPRO_CMD_READ_DATA, sector, count,
 					 buff);
+	}
 
 	for (uint32_t i = 0; i < count; i++) {
 		int ret =
@@ -1362,12 +1372,13 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 	if (ret)
 		return ret;
 
-	if (msif_dma_enabled)
+	if (msif_dma_enabled) {
 		return msif_seq_transfer(msif_seq_write_program,
 					 ARRAY_SIZE(msif_seq_write_program),
 					 MSIF_SEQ_CONTROL_WRITE,
 					 MSPRO_CMD_WRITE_DATA, sector, count,
 					 buff);
+	}
 
 	for (uint32_t i = 0; i < count; i++) {
 		ret = ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector + i,

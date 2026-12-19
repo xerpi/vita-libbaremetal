@@ -18,6 +18,11 @@ BraceWrapping:
   BeforeWhile: false
   SplitEmptyFunction: true
 
+# Braces around an if, else or loop body that spans more than one line, and
+# around every branch of an if else chain where one branch needs them
+InsertBraces: true
+RemoveBracesLLVM: true
+
 AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: None

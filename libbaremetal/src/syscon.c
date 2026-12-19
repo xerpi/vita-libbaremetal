@@ -121,8 +121,9 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	uint8_t sum, result;
 
 	if (params_size > SYSCON_PARAMS_MAX_SIZE ||
-	    reply_size > SYSCON_REPLY_MAX_SIZE)
+	    reply_size > SYSCON_REPLY_MAX_SIZE) {
 		return -1;
+	}
 
 	/* Callers read the reply even when the command fails */
 	if (reply_size)
@@ -175,9 +176,9 @@ static int syscon_init_cmd(uint16_t cmd, const void *params, size_t params_size,
 	int tries = SYSCON_INIT_TRIES;
 	int ret;
 
-	do
+	do {
 		ret = syscon_cmd(cmd, params, params_size, reply, reply_size);
-	while (ret < 0 && --tries);
+	} while (ret < 0 && --tries);
 
 	return ret;
 }
@@ -196,20 +197,23 @@ int syscon_init(void)
 			   GPIO_INT_MODE_FALLING_EDGE);
 
 	if (syscon_init_cmd(SYSCON_CMD_GET_BARYON_VERSION, nullptr, 0,
-			    &g_baryon_version, sizeof(g_baryon_version)) < 0)
+			    &g_baryon_version, sizeof(g_baryon_version)) < 0) {
 		return -1;
+	}
 
 	if (g_baryon_version > 0x1000003)
 		config[0] = 0x12;
 	else if (g_baryon_version > 0x70501)
 		config[0] = 2;
-	if (config[0])
+	if (config[0]) {
 		syscon_init_cmd(SYSCON_CMD_SET_UNK_080, config, sizeof(config),
 				nullptr, 0);
+	}
 
 	if (syscon_init_cmd(SYSCON_CMD_GET_HARDWARE_INFO, nullptr, 0,
-			    &g_hardware_info, sizeof(g_hardware_info)) < 0)
+			    &g_hardware_info, sizeof(g_hardware_info)) < 0) {
 		return -1;
+	}
 	syscon_init_cmd(SYSCON_CMD_GET_HARDWARE_FLAGS, nullptr, 0,
 			g_hardware_flags, sizeof(g_hardware_flags));
 
@@ -221,8 +225,9 @@ int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size)
 	uint8_t params[3];
 
 	if (!size || size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
-	    offset + size > SYSCON_SCRATCHPAD_SIZE)
+	    offset + size > SYSCON_SCRATCHPAD_SIZE) {
 		return -1;
+	}
 
 	params[0] = offset & 0xFF;
 	params[1] = offset >> 8;
@@ -237,8 +242,9 @@ int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size)
 	uint8_t params[3 + SYSCON_SCRATCHPAD_MAX_TRANSFER];
 
 	if (!size || size > SYSCON_SCRATCHPAD_MAX_TRANSFER ||
-	    offset + size > SYSCON_SCRATCHPAD_SIZE)
+	    offset + size > SYSCON_SCRATCHPAD_SIZE) {
 		return -1;
+	}
 
 	params[0] = offset & 0xFF;
 	params[1] = offset >> 8;

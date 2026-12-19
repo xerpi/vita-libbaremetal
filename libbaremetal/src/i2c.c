@@ -94,10 +94,11 @@ void i2c_init_bus(enum i2c_bus bus)
 	write32(I2C_INT_BIT24, base + I2C_REG_INT_ENABLE);
 
 	if ((sysroot_get_hardware_info() & SYSCON_HARDWARE_INFO_MODEL_MASK) <
-	    SYSCON_HARDWARE_INFO_MODEL_VITA2K)
+	    SYSCON_HARDWARE_INFO_MODEL_VITA2K) {
 		write32(I2C_SPEED_EARLY, base + I2C_REG_SPEED);
-	else
+	} else {
 		write32(I2C_SPEED_LATE, base + I2C_REG_SPEED);
+	}
 }
 
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,

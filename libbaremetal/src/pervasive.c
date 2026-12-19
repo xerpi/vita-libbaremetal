@@ -203,10 +203,9 @@ static const struct pervasive_pixel_clock *pervasive_find_pixel_clock(
 {
 	int i;
 
-	for (i = 0; i < ARRAY_SIZE(pervasive_pixel_clocks); i++) {
+	for (i = 0; i < ARRAY_SIZE(pervasive_pixel_clocks); i++)
 		if (pervasive_pixel_clocks[i].pixelclock == pixelclock)
 			return pervasive_pixel_clocks[i].clock;
-	}
 
 	return nullptr;
 }
@@ -377,24 +376,26 @@ void pervasive_dsi_set_pixel_clock(int port, int pixelclock)
 
 void pervasive_dsi_control_clear(int port)
 {
-	if (port)
+	if (port) {
 		write32(0,
 			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI1_CONTROL);
-	else
+	} else {
 		write32(0,
 			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI0_CONTROL);
+	}
 
 	dmb();
 }
 
 void pervasive_dsi_control_set(int port)
 {
-	if (port)
+	if (port) {
 		write32(1,
 			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI1_CONTROL);
-	else
+	} else {
 		write32(1,
 			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI0_CONTROL);
+	}
 
 	dmb();
 }

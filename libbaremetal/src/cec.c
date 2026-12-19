@@ -146,8 +146,9 @@ static uint16_t cec_edid_phys_addr(void)
 
 	for (block = 1; block <= blocks; block++) {
 		if (hdmi_read_edid_block(block, edid) != 0 ||
-		    edid[0] != CEC_EDID_CEA_TAG)
+		    edid[0] != CEC_EDID_CEA_TAG) {
 			continue;
+		}
 
 		for (i = CEC_EDID_CEA_DATA_START;
 		     i < edid[CEC_EDID_CEA_DTD_OFFSET] &&
@@ -158,11 +159,13 @@ static uint16_t cec_edid_phys_addr(void)
 				    CEC_EDID_DB_TAG_VENDOR ||
 			    len < CEC_EDID_VSDB_PHYS_ADDR + 1 ||
 			    i + CEC_EDID_VSDB_PHYS_ADDR + 1 >=
-				    HDMI_EDID_BLOCK_SIZE)
+				    HDMI_EDID_BLOCK_SIZE) {
 				continue;
+			}
 			if ((edid[i + 1] | edid[i + 2] << 8 |
-			     edid[i + 3] << 16) != CEC_EDID_HDMI_OUI)
+			     edid[i + 3] << 16) != CEC_EDID_HDMI_OUI) {
 				continue;
+			}
 			return edid[i + CEC_EDID_VSDB_PHYS_ADDR] << 8 |
 			       edid[i + CEC_EDID_VSDB_PHYS_ADDR + 1];
 		}
@@ -344,11 +347,12 @@ bool cec_poll(struct cec_device *cec, struct cec_event *event)
 	}
 
 	/* Directed messages this device does not handle get an answer */
-	if (to != HDMI_CEC_ADDR_BROADCAST)
+	if (to != HDMI_CEC_ADDR_BROADCAST) {
 		cec_feature_abort(cec, from, opcode,
 				  opcode == CEC_MSG_ABORT
 					  ? CEC_OP_ABORT_REFUSED
 					  : CEC_OP_ABORT_UNRECOGNIZED_OP);
+	}
 
 	return false;
 }

@@ -30,14 +30,13 @@ void ctrl_set_analog_sampling(bool enable)
 {
 	uint8_t param;
 
-	if (enable) {
+	if (enable)
 		if (syscon_get_baryon_version() < 0x90202)
 			param = 1;
 		else
 			param = 3;
-	} else {
+	else
 		param = 0;
-	}
 
 	syscon_cmd(SYSCON_CMD_CTRL_SET_ANALOG_SAMPLING, &param, sizeof(param),
 		   nullptr, 0);

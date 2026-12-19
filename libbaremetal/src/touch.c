@@ -74,8 +74,9 @@ static void touch_read_panel_info(void)
 
 	while (syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
 			  sizeof(info)) >= 0 &&
-	       !(info.front_product_id && info.back_product_id) && --tries)
+	       !(info.front_product_id && info.back_product_id) && --tries) {
 		mdelay(TOUCH_INFO_RETRY_MS);
+	}
 
 	g_front.info.vendor_id = bswap16(info.front_vendor_id);
 	g_front.info.product_id = bswap16(info.front_product_id);
@@ -87,13 +88,15 @@ static void touch_read_panel_info(void)
 
 	/* Both replies are big endian */
 	if (syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_FW_VERSION, nullptr, 0,
-		       &fw_version, sizeof(fw_version)) < 0)
+		       &fw_version, sizeof(fw_version)) < 0) {
 		return;
+	}
 	g_front.info.fw_version = bswap16(fw_version);
 
 	if (syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION, nullptr, 0,
-		       &fw_version, sizeof(fw_version)) < 0)
+		       &fw_version, sizeof(fw_version)) < 0) {
 		return;
+	}
 	g_back.info.fw_version = bswap16(fw_version);
 }
 
@@ -104,8 +107,9 @@ static void touch_read_panel_info_ext(void)
 
 	while (syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0,
 			  info, sizeof(info)) >= 0 &&
-	       !(info[0].product_id && info[1].product_id) && --tries)
+	       !(info[0].product_id && info[1].product_id) && --tries) {
 		mdelay(TOUCH_INFO_RETRY_MS);
+	}
 
 	g_front.info.vendor_id = bswap16(info[0].vendor_id);
 	g_front.info.product_id = bswap16(info[0].product_id);
@@ -220,13 +224,15 @@ void touch_read(int port_mask, struct touch_data *data)
 	syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, raw, sizeof(raw));
 
 	data->num_front = 0;
-	if (port_mask & TOUCH_PORT_FRONT)
+	if (port_mask & TOUCH_PORT_FRONT) {
 		data->num_front = touch_parse_reports(
 			raw[0], TOUCH_MAX_REPORT_FRONT, data->front);
+	}
 
 	back = (port_mask & TOUCH_PORT_FRONT) ? raw[1] : raw[0];
 	data->num_back = 0;
-	if (port_mask & TOUCH_PORT_BACK)
+	if (port_mask & TOUCH_PORT_BACK) {
 		data->num_back = touch_parse_reports(
 			back, TOUCH_MAX_REPORT_BACK, data->back);
+	}
 }

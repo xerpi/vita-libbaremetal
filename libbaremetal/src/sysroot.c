@@ -60,8 +60,9 @@ bool sysroot_model_is_dolce(void)
 	const uint16_t product_code = bswap16(kbl->pscode.product_code);
 
 	if (product_code == KBL_PRODUCT_CODE_TOOL &&
-	    product_sub_code == SYSROOT_TOOL_DOLCE_PRODUCT_SUB_CODE)
+	    product_sub_code == SYSROOT_TOOL_DOLCE_PRODUCT_SUB_CODE) {
 		return true;
+	}
 
 	if (product_sub_code & SYSROOT_PRODUCT_SUB_CODE_DOLCE)
 		return true;

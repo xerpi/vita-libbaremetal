@@ -133,8 +133,10 @@ static int oled_write_gamma(uint32_t level)
 	if (spi_dbi_command_buf(SPI_BUS_OLED_LCD, OLED_MCS_SET_GAMMA,
 				oled_gamma[level], OLED_GAMMA_SIZE) < 0 ||
 	    spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_SET_GAMMA, 0) < 0 ||
-	    spi_dbi_command(SPI_BUS_OLED_LCD, MIPI_DCS_SET_GAMMA_CURVE, 0) < 0)
+	    spi_dbi_command(SPI_BUS_OLED_LCD, MIPI_DCS_SET_GAMMA_CURVE, 0) <
+		    0) {
 		return -1;
+	}
 
 	return spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_TEMP_SWIRE,
 			       oled_elvss[level]);

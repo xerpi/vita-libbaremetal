@@ -237,8 +237,9 @@ static int lcd_display_on(uint16_t supplier_elective_data)
 	/* The modes go in after sleep out, before display on */
 	if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_init) < 0 ||
 	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_colormode) < 0 ||
-	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode) < 0)
+	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_mode) < 0) {
 		return -1;
+	}
 
 	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, lcd_cmd_disp_on);
 }
@@ -249,8 +250,9 @@ static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 
 	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_READ_DDB_START, ddb,
 				 sizeof(ddb)) < 0 ||
-	    ddb[4] != LCD_DDB_EXIT_CODE)
+	    ddb[4] != LCD_DDB_EXIT_CODE) {
 		return -1;
+	}
 
 	if (supplier_id)
 		*supplier_id = ddb[0] | (ddb[1] << 8);
@@ -269,8 +271,9 @@ static bool lcd_display_is_on(void)
 	uint8_t mode;
 
 	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_GET_POWER_MODE,
-				 &mode, sizeof(mode)) < 0)
+				 &mode, sizeof(mode)) < 0) {
 		return false;
+	}
 
 	mode &= ~MIPI_DCS_POWER_MODE_RESERVED_MASK;
 
@@ -338,8 +341,9 @@ int lcd_init(void)
 
 	/* Without a valid DDB, use the lists of the newest panels */
 	if (lcd_read_ddb(nullptr, &supplier_elective_data) < 0 ||
-	    supplier_elective_data == 0)
+	    supplier_elective_data == 0) {
 		supplier_elective_data = LCD_DDB_INIT_3;
+	}
 	lcd_supplier_elective_data = supplier_elective_data;
 
 	if (!already_on) {

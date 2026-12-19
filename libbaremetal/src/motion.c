@@ -214,8 +214,9 @@ static int icm20608_write_settings(void)
 
 	for (i = 0; i < ARRAY_SIZE(icm20608_settings); i++) {
 		if (icm20608_write(icm20608_settings[i].reg,
-				   icm20608_settings[i].value) < 0)
+				   icm20608_settings[i].value) < 0) {
 			return -1;
+		}
 	}
 
 	return 0;
@@ -229,9 +230,10 @@ static bool icm20608_check_settings(void)
 		uint8_t value = icm20608_settings[i].value;
 
 		/* USER_CTRL is written twice, only the last value stays */
-		if (icm20608_settings[i].reg == ICM20608_REG_USER_CTRL)
+		if (icm20608_settings[i].reg == ICM20608_REG_USER_CTRL) {
 			value = ICM20608_USER_CTRL_RUN &
 				~ICM20608_USER_CTRL_RESETS;
+		}
 
 		if (icm20608_read(icm20608_settings[i].reg) != value)
 			return false;
@@ -284,8 +286,9 @@ static int icm20608_reset_fifo(void)
 				   ICM20608_USER_CTRL_FIFO_RST) < 0 ||
 	    icm20608_write(ICM20608_REG_USER_CTRL,
 			   ICM20608_USER_CTRL_FIFO_EN |
-				   ICM20608_USER_CTRL_I2C_IF_DIS) < 0)
+				   ICM20608_USER_CTRL_I2C_IF_DIS) < 0) {
 		return -1;
+	}
 
 	return icm20608_write(ICM20608_REG_FIFO_EN,
 			      ICM20608_FIFO_EN_GYRO | ICM20608_FIFO_EN_ACCEL);
@@ -294,8 +297,9 @@ static int icm20608_reset_fifo(void)
 static int icm20608_start(void)
 {
 	if (icm20608_write(ICM20608_REG_PWR_MGMT_1,
-			   ICM20608_PWR_MGMT_1_CLKSEL_AUTO) < 0)
+			   ICM20608_PWR_MGMT_1_CLKSEL_AUTO) < 0) {
 		return -1;
+	}
 	mdelay(ICM20608_START_MS);
 
 	return icm20608_reset_fifo();
@@ -342,8 +346,9 @@ static int icm20608_read_fifo(struct motion_sample *samples, int max)
 
 	tx[0] = ICM20608_REG_FIFO_R_W | ICM20608_READ;
 	if (icm20608_transfer(tx, rx, 1 + count * ICM20608_FIFO_SAMPLE_SIZE) <
-	    0)
+	    0) {
 		return -1;
+	}
 
 	for (i = 0; i < count; i++) {
 		const uint8_t *data = &rx[1 + i * ICM20608_FIFO_SAMPLE_SIZE];
@@ -459,8 +464,9 @@ static int motion_mcu_read_device_info(void)
 	for (tries = 0; tries < MOTION_MCU_REPLY_TRIES; tries++) {
 		if (length > 0) {
 			if (motion_mcu_find(reply, length,
-					    MOTION_MCU_RECORD_REJECTED))
+					    MOTION_MCU_RECORD_REJECTED)) {
 				return -1;
+			}
 
 			info = motion_mcu_find(reply, length,
 					       MOTION_MCU_RECORD_DEVICE_INFO);
@@ -500,8 +506,9 @@ static int motion_mcu_init(void)
 	    motion_mcu_send_record(MOTION_MCU_RECORD_CONTROL,
 				   MOTION_MCU_CONTROL_SENSORS) < 0 ||
 	    motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
-				   MOTION_MCU_MODE_STOP) < 0)
+				   MOTION_MCU_MODE_STOP) < 0) {
 		return -1;
+	}
 
 	g_mcu_stopped = true;
 

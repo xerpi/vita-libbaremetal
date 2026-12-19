@@ -72,10 +72,9 @@ static void *const uart_bases[] = {
 
 static uint32_t value_for_baudrate(uint32_t baudrate)
 {
-	for (size_t i = 0; i < ARRAY_SIZE(baudrate_table); i++) {
+	for (size_t i = 0; i < ARRAY_SIZE(baudrate_table); i++)
 		if (baudrate == baudrate_table[i].baudrate)
 			return baudrate_table[i].clkgen;
-	}
 
 	return 0;
 }
@@ -139,8 +138,9 @@ uint32_t uart_read(int bus)
 	void *base = uart_bases[bus];
 
 	while (!(read32(base + UART_REG_RX_FIFO_LEVEL) &
-		 UART_RX_FIFO_LEVEL_MASK))
+		 UART_RX_FIFO_LEVEL_MASK)) {
 		dmb();
+	}
 
 	result = read32(base + UART_REG_RX_FIFO);
 	write32(UART_STATUS_CLEAR_ALL, base + UART_REG_STATUS_CLEAR);

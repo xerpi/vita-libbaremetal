@@ -385,8 +385,9 @@ int hdmi_read_edid_block(uint32_t block, uint8_t *buf)
 		if (i2c_transfer_write_read(I2C_BUS_HDMI, HDMI_I2C_EDID_ADDR,
 					    &offset, 1,
 					    buf + i * HDMI_EDID_BLOCK_SIZE / 2,
-					    HDMI_EDID_BLOCK_SIZE / 2))
+					    HDMI_EDID_BLOCK_SIZE / 2)) {
 			return -1;
+		}
 	}
 
 	return 0;
@@ -435,8 +436,9 @@ int hdmi_hdcp_start(void)
 		    hdmi_read(ADV7533_REG_INT(1)) &
 			    (ADV7533_INT1_BKSV | ADV7533_INT1_HDCP_ERROR),
 		    HDMI_BKSV_TIMEOUT_US) ||
-	    hdmi_hdcp_failed())
+	    hdmi_hdcp_failed()) {
 		return -1;
+	}
 
 	/* Acknowledge it, the interrupt flags are write 1 to clear */
 	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
@@ -445,8 +447,9 @@ int hdmi_hdcp_start(void)
 			    ADV7533_INT0_HDCP_AUTHENTICATED) ||
 				   hdmi_hdcp_failed(),
 			   HDMI_HDCP_AUTH_TIMEOUT_US) ||
-	    hdmi_hdcp_failed())
+	    hdmi_hdcp_failed()) {
 		return -1;
+	}
 
 	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
 
@@ -549,13 +552,15 @@ int hdmi_connect(uint32_t vic)
 	hdmi_update_bits(ADV7533_REG_POWER2, ADV7533_REG_POWER2_HPD_SRC_MASK,
 			 ADV7533_REG_POWER2_HPD_SRC_HPD);
 
-	for (i = 0; i < ARRAY_SIZE(adv7533_fixed_registers); i++)
+	for (i = 0; i < ARRAY_SIZE(adv7533_fixed_registers); i++) {
 		hdmi_write(adv7533_fixed_registers[i].reg,
 			   adv7533_fixed_registers[i].val);
+	}
 
-	for (i = 0; i < ARRAY_SIZE(adv7533_cec_fixed_registers); i++)
+	for (i = 0; i < ARRAY_SIZE(adv7533_cec_fixed_registers); i++) {
 		hdmi_cec_write(adv7533_cec_fixed_registers[i].reg,
 			       adv7533_cec_fixed_registers[i].val);
+	}
 
 	/* Set number of dsi lanes */
 	hdmi_cec_write(ADV7533_REG_CEC_DSI_LANES,
@@ -631,13 +636,15 @@ int hdmi_connect(uint32_t vic)
 	/* Let the TV lock onto the link before the HDCP handshake */
 	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_STATUS) &
 				   ADV7533_STATUS_RX_SENSE,
-			   HDMI_LINK_TIMEOUT_US))
+			   HDMI_LINK_TIMEOUT_US)) {
 		return -1;
+	}
 
 	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_PLL_STATUS) &
 				   ADV7533_PLL_STATUS_LOCKED,
-			   HDMI_LINK_TIMEOUT_US))
+			   HDMI_LINK_TIMEOUT_US)) {
 		return -1;
+	}
 
 	mdelay(HDMI_LINK_SETTLE_MS);
 
@@ -648,10 +655,9 @@ int hdmi_connect(uint32_t vic)
 	 * pattern of the chip included. So try the handshake again before
 	 * giving up on it.
 	 */
-	for (i = 0; i < HDMI_HDCP_ATTEMPTS; i++) {
+	for (i = 0; i < HDMI_HDCP_ATTEMPTS; i++)
 		if (hdmi_hdcp_start() == 0)
 			return 0;
-	}
 
 	/* Plain frames, for a part without that bit */
 	hdmi_hdcp_stop();
