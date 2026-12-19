@@ -97,14 +97,14 @@ static const struct reg_sequence adv7533_cec_fixed_registers[] = {
 /* For 2, 3 and 4 lanes */
 static const uint8_t adv7533_clock_div_by_lanes[] = { 6, 4, 3 };
 
-static void hdmi_write(uint8_t addr, uint8_t reg, uint8_t data)
+static void hdmi_i2c_write(uint8_t addr, uint8_t reg, uint8_t data)
 {
 	uint8_t buffer[2] = { reg, data };
 
 	i2c_transfer_write(I2C_BUS_HDMI, addr, buffer, sizeof(buffer));
 }
 
-static uint8_t hdmi_read(uint8_t addr, uint8_t reg)
+static uint8_t hdmi_i2c_read(uint8_t addr, uint8_t reg)
 {
 	uint8_t read_buffer;
 	uint8_t write_buffer = reg;
@@ -116,29 +116,51 @@ static uint8_t hdmi_read(uint8_t addr, uint8_t reg)
 	return read_buffer;
 }
 
-static void hdmi_set_bit(uint8_t addr, uint8_t reg, uint8_t bit)
+static void hdmi_write(uint8_t reg, uint8_t data)
+{
+	hdmi_i2c_write(HDMI_I2C_ADDR, reg, data);
+}
+
+static uint8_t hdmi_read(uint8_t reg)
+{
+	return hdmi_i2c_read(HDMI_I2C_ADDR, reg);
+}
+
+static void hdmi_set_bit(uint8_t reg, uint8_t bit)
 {
 	uint8_t val;
-	val = hdmi_read(addr, reg);
+	val = hdmi_read(reg);
 	val |= bit;
-	hdmi_write(addr, reg, val);
+	hdmi_write(reg, val);
 }
 
-static void hdmi_clr_bit(uint8_t addr, uint8_t reg, uint8_t bit)
+static void hdmi_clr_bit(uint8_t reg, uint8_t bit)
 {
 	uint8_t val;
-	val = hdmi_read(addr, reg);
+	val = hdmi_read(reg);
 	val &= ~bit;
-	hdmi_write(addr, reg, val);
+	hdmi_write(reg, val);
 }
 
-static void hdmi_update_bits(uint8_t addr, uint8_t reg, uint8_t mask,
-			     uint8_t val)
+static void hdmi_update_bits(uint8_t reg, uint8_t mask, uint8_t val)
 {
-	uint8_t data = hdmi_read(addr, reg);
+	uint8_t data = hdmi_read(reg);
 	data &= ~mask;
 	data |= val & mask;
-	hdmi_write(addr, reg, data);
+	hdmi_write(reg, data);
+}
+
+static void hdmi_cec_write(uint8_t reg, uint8_t data)
+{
+	hdmi_i2c_write(HDMI_I2C_CEC_ADDR, reg, data);
+}
+
+static void hdmi_cec_clr_bit(uint8_t reg, uint8_t bit)
+{
+	uint8_t val;
+	val = hdmi_i2c_read(HDMI_I2C_CEC_ADDR, reg);
+	val &= ~bit;
+	hdmi_cec_write(reg, val);
 }
 
 int hdmi_init(void)
@@ -151,15 +173,14 @@ int hdmi_init(void)
 			   GPIO_PORT_MODE_OUTPUT);
 	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_HDMI_BRIDGE);
 
-	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_CEC_I2C_ADDR, HDMI_I2C_CEC_ADDR);
+	hdmi_write(ADV7533_REG_CEC_I2C_ADDR, HDMI_I2C_CEC_ADDR);
 
 	return 0;
 }
 
 int hdmi_get_hpd_state(void)
 {
-	return !!(hdmi_read(HDMI_I2C_ADDR, ADV7533_REG_STATUS) &
-		  ADV7533_STATUS_HPD);
+	return !!(hdmi_read(ADV7533_REG_STATUS) & ADV7533_STATUS_HPD);
 }
 
 int hdmi_connect(void)
@@ -169,86 +190,76 @@ int hdmi_connect(void)
 	uint32_t start;
 	int i;
 
-	hdmi_update_bits(HDMI_I2C_ADDR, ADV7533_REG_POWER,
-			 ADV7533_POWER_POWER_DOWN, 0);
+	hdmi_update_bits(ADV7533_REG_POWER, ADV7533_POWER_POWER_DOWN, 0);
 
-	hdmi_update_bits(HDMI_I2C_ADDR, ADV7533_REG_POWER2,
-			 ADV7533_REG_POWER2_HPD_SRC_MASK,
+	hdmi_update_bits(ADV7533_REG_POWER2, ADV7533_REG_POWER2_HPD_SRC_MASK,
 			 ADV7533_REG_POWER2_HPD_SRC_HPD);
 
 	for (i = 0; i < ARRAY_SIZE(adv7533_fixed_registers); i++)
-		hdmi_write(HDMI_I2C_ADDR, adv7533_fixed_registers[i].reg,
+		hdmi_write(adv7533_fixed_registers[i].reg,
 			   adv7533_fixed_registers[i].val);
 
 	for (i = 0; i < ARRAY_SIZE(adv7533_cec_fixed_registers); i++)
-		hdmi_write(HDMI_I2C_CEC_ADDR,
-			   adv7533_cec_fixed_registers[i].reg,
-			   adv7533_cec_fixed_registers[i].val);
+		hdmi_cec_write(adv7533_cec_fixed_registers[i].reg,
+			       adv7533_cec_fixed_registers[i].val);
 
 	/* Set number of dsi lanes */
-	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_LANES,
-		   lanes << ADV7533_CEC_DSI_LANES_SHIFT);
+	hdmi_cec_write(ADV7533_REG_CEC_DSI_LANES,
+		       lanes << ADV7533_CEC_DSI_LANES_SHIFT);
 
 	/* Set pixel clock divider mode */
-	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_CLOCK_DIV,
-		   adv7533_clock_div_by_lanes[lanes - 2]
-			   << ADV7533_CEC_DSI_CLOCK_DIV_SHIFT);
+	hdmi_cec_write(ADV7533_REG_CEC_DSI_CLOCK_DIV,
+		       adv7533_clock_div_by_lanes[lanes - 2]
+			       << ADV7533_CEC_DSI_CLOCK_DIV_SHIFT);
 
 	/* Disable internal timing generator */
-	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
-		   ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE);
+	hdmi_cec_write(ADV7533_REG_CEC_DSI_INTERNAL_TIMING,
+		       ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE);
 
 	/* GC Packet Enable */
-	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_PACKET_ENABLE0,
-		   ADV7533_PACKET_ENABLE_GC);
+	hdmi_write(ADV7533_REG_PACKET_ENABLE0, ADV7533_PACKET_ENABLE_GC);
 
 	/* Down Dither Output Colour Depth - 8 Bit (default) */
-	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_DOWN_DITHER,
-		   ADV7533_DOWN_DITHER_8BIT);
+	hdmi_write(ADV7533_REG_DOWN_DITHER, ADV7533_DOWN_DITHER_8BIT);
 
 	/*
 	 * HDMI Output Settings
 	 */
 	/* Set HDMI/DVI Mode Select = HDMI Mode Enabled */
-	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG,
-		     ADV7533_HDMI_CFG_MODE_HDMI);
+	hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG, ADV7533_HDMI_CFG_MODE_HDMI);
 
 	/* Set Color Depth to 24 Bits/Pixel */
-	hdmi_clr_bit(HDMI_I2C_ADDR, ADV7533_REG_GC(1),
-		     ADV7533_GC_COLOR_DEPTH_MASK);
-	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_GC(1),
-		     ADV7533_GC_COLOR_DEPTH_24BPP);
+	hdmi_clr_bit(ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_MASK);
+	hdmi_set_bit(ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_24BPP);
 
 	/* Set Active Format Aspect Ratio = 16:9 (Center) */
-	hdmi_clr_bit(HDMI_I2C_ADDR, ADV7533_REG_AVI_INFOFRAME(1),
+	hdmi_clr_bit(ADV7533_REG_AVI_INFOFRAME(1),
 		     ADV7533_AVI_INFOFRAME1_AR_MASK);
-	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_AVI_INFOFRAME(1),
+	hdmi_set_bit(ADV7533_REG_AVI_INFOFRAME(1),
 		     ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER);
 
 	/* Set V1P2 Enable = +1.2V */
-	hdmi_set_bit(HDMI_I2C_ADDR, ADV7533_REG_V1P2, ADV7533_V1P2_ENABLE);
+	hdmi_set_bit(ADV7533_REG_V1P2, ADV7533_V1P2_ENABLE);
 
 	/* Disable test mode */
-	hdmi_clr_bit(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_TEST_MODE,
-		     ADV7533_CEC_TEST_MODE_ENABLE);
+	hdmi_cec_clr_bit(ADV7533_REG_CEC_TEST_MODE,
+			 ADV7533_CEC_TEST_MODE_ENABLE);
 
 	/* Enable hdmi */
-	hdmi_write(HDMI_I2C_CEC_ADDR, ADV7533_REG_CEC_HDMI_ENABLE,
-		   ADV7533_CEC_HDMI_ENABLE);
+	hdmi_cec_write(ADV7533_REG_CEC_HDMI_ENABLE, ADV7533_CEC_HDMI_ENABLE);
 
 	/* Set HDCP */
-	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_HDCP_HDMI_CFG, 0x96);
+	hdmi_write(ADV7533_REG_HDCP_HDMI_CFG, 0x96);
 
 	/* Wait for the BKSV flag, a TV in standby never sends it */
 	start = timer_get_us();
-	while (!(hdmi_read(HDMI_I2C_ADDR, ADV7533_REG_INT(1)) &
-		 ADV7533_INT1_BKSV)) {
+	while (!(hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_BKSV)) {
 		if (timer_get_us() - start > HDMI_BKSV_TIMEOUT_US)
 			return -1;
 	}
 
 	/* Acknowledge it, the interrupt flags are write 1 to clear */
-	hdmi_write(HDMI_I2C_ADDR, ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
+	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
 
 	return 0;
 }
