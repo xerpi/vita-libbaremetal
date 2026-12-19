@@ -18,8 +18,11 @@
 #define MMC_CMD_SEND_EXT_CSD		8
 #define MMC_CMD_SEND_CSD		9
 #define MMC_CMD_STOP_TRANSMISSION	12
+#define MMC_CMD_READ_SINGLE_BLOCK	17
+#define MMC_CMD_READ_MULTIPLE_BLOCK	18
 #define MMC_CMD_SEND_TUNING_BLOCK	19
 #define MMC_CMD_SEND_TUNING_BLOCK_HS200 21
+#define MMC_CMD_SET_BLOCK_COUNT		23
 
 /* OCR: power up done, and sector instead of byte addressing */
 #define MMC_OCR_BUSY	      BIT(31)

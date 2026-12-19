@@ -30,6 +30,9 @@
 /* Longest wait for the FIFO or the end of a transfer */
 #define SDIF_DATA_TIMEOUT_MS 1000
 
+/* The block count register is 16 bit */
+#define SDIF_MAX_BLOCKS 65535
+
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
@@ -646,4 +649,75 @@ bool sdif_is_card_inserted(enum sdif_host host)
 		return false;
 
 	return !!(sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT);
+}
+
+/* The command argument for a sector, in bytes on a byte addressed eMMC */
+static uint32_t sdif_sector_arg(const struct sdif_device *dev, uint32_t sector)
+{
+	if (dev->ocr & MMC_OCR_ACCESS_SECTOR)
+		return sector;
+	return sector * SDIF_SECTOR_SIZE;
+}
+
+/* Up to SDIF_MAX_BLOCKS sectors, CMD23 first when there are several */
+static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
+				 uint32_t count, const struct mmc_data *data,
+				 uint16_t single, uint16_t multiple)
+{
+	struct mmc_cmd cmd;
+	int ret;
+
+	if (count > 1) {
+		cmd.cmdidx = MMC_CMD_SET_BLOCK_COUNT;
+		cmd.cmdarg = count;
+		cmd.resp_type = MMC_RSP_R1;
+		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+		if (ret)
+			return ret;
+	}
+
+	cmd.cmdidx = count > 1 ? multiple : single;
+	cmd.cmdarg = sdif_sector_arg(dev, sector);
+	cmd.resp_type = MMC_RSP_R1;
+	return sdif_send_cmd(dev->host, &cmd, data);
+}
+
+static bool sdif_range_ok(const struct sdif_device *dev, uint32_t sector,
+			  uint32_t count)
+{
+	return dev->host == SDIF_HOST_EMMC && sector < dev->sectors &&
+	       count <= dev->sectors - sector;
+}
+
+int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
+		      uint32_t count, void *buf)
+{
+	uint8_t *dest = buf;
+
+	if (!count)
+		return SDIF_ERROR_OK;
+	if (!sdif_range_ok(dev, sector, count))
+		return SDIF_ERROR_ARGUMENT;
+
+	while (count) {
+		const uint32_t n =
+			count < SDIF_MAX_BLOCKS ? count : SDIF_MAX_BLOCKS;
+		const struct mmc_data data = {
+			.dest = dest,
+			.flags = MMC_DATA_READ,
+			.blocks = n,
+			.blocksize = SDIF_SECTOR_SIZE,
+		};
+		const int ret = sdif_transfer_sectors(
+			dev, sector, n, &data, MMC_CMD_READ_SINGLE_BLOCK,
+			MMC_CMD_READ_MULTIPLE_BLOCK);
+
+		if (ret)
+			return ret;
+		sector += n;
+		count -= n;
+		dest += n * SDIF_SECTOR_SIZE;
+	}
+
+	return SDIF_ERROR_OK;
 }

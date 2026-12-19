@@ -11,8 +11,11 @@ enum sdif_error {
 	SDIF_ERROR_COMM = -1,
 	SDIF_ERROR_TIMEOUT = -2,
 	SDIF_ERROR_NOTSUPP = -3,
-	SDIF_ERROR_INVALID_HOST = -4
+	SDIF_ERROR_INVALID_HOST = -4,
+	SDIF_ERROR_ARGUMENT = -5
 };
+
+#define SDIF_SECTOR_SIZE 512
 
 enum sdif_host {
 	SDIF_HOST_EMMC = 0,
@@ -37,5 +40,12 @@ struct sdif_device {
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
 bool sdif_is_card_inserted(enum sdif_host host);
+/*
+ * Read count sectors of the eMMC user area into buf, after sdif_init(). buf
+ * may have any alignment. A count of 0 returns SDIF_ERROR_OK, a range past
+ * the end SDIF_ERROR_ARGUMENT.
+ */
+int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
+		      uint32_t count, void *buf);
 
 #endif
