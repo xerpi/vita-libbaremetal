@@ -24,6 +24,9 @@
 /* How long the HDCP authentication may take once the TV answered */
 #define HDMI_HDCP_AUTH_TIMEOUT_US 5000000
 
+/* HDCP handshakes before hdmi_connect() falls back to plain frames */
+#define HDMI_HDCP_ATTEMPTS 3
+
 /* How long to wait for the TV to load the TMDS lines and the PLL to lock */
 #define HDMI_LINK_TIMEOUT_US 2000000
 
@@ -401,13 +404,21 @@ int hdmi_connect(void)
 
 	mdelay(HDMI_LINK_SETTLE_MS);
 
-	/* A TV without HDCP, or one that fails it, still gets plain video */
-	if (hdmi_hdcp_start() < 0) {
-		hdmi_hdcp_stop();
-		return -1;
+	/*
+	 * The ADV7533 of retail units has a bit set in its one-time
+	 * programmable memory that keeps HDCP from being disabled: the TV
+	 * only gets a black image unless the frames are encrypted, the test
+	 * pattern of the chip included. So try the handshake again before
+	 * giving up on it.
+	 */
+	for (i = 0; i < HDMI_HDCP_ATTEMPTS; i++) {
+		if (hdmi_hdcp_start() == 0)
+			return 0;
 	}
 
-	return 0;
+	/* Plain frames, for a part without that bit */
+	hdmi_hdcp_stop();
+	return -1;
 }
 
 void hdmi_set_spd(const char *vendor, const char *product,

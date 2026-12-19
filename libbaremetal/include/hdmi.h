@@ -30,14 +30,17 @@ enum hdmi_quantization_range {
 
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
-/* Start the link and HDCP, -1 when the video goes out without HDCP */
+/*
+ * Start the link and HDCP, -1 when the video goes out without HDCP. Retail
+ * units only show encrypted frames, the TV then gets a black image.
+ */
 int hdmi_connect(void);
 /*
  * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
  * the TV did not answer or failed, the TV is then left muted.
  */
 int hdmi_hdcp_start(void);
-/* Send plain frames and unmute the TV */
+/* Send plain frames and unmute the TV, a retail unit then shows black */
 void hdmi_hdcp_stop(void);
 
 /*
