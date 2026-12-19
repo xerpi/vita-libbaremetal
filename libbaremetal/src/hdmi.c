@@ -90,9 +90,6 @@
 #define ADV7533_GC_COLOR_DEPTH_MASK  0x0F
 #define ADV7533_GC_COLOR_DEPTH_24BPP 0x04
 
-#define ADV7533_AVI_INFOFRAME1_AR_MASK	      0x1F
-#define ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER 0x2A
-
 /* Picture aspect M1:M0 and active format R3:R0, as in CEA-861 */
 #define ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_MASK   0x30
 #define ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_SHIFT  4
@@ -482,6 +479,7 @@ int hdmi_connect(uint32_t vic)
 	constexpr uint32_t lanes = 3;
 
 	struct dsi_timing timing;
+	uint32_t width, height;
 	bool known;
 	int i;
 
@@ -540,11 +538,11 @@ int hdmi_connect(uint32_t vic)
 	 */
 	hdmi_clr_bit(ADV7533_REG_GC(1), ADV7533_GC_COLOR_DEPTH_MASK);
 
-	/* Set Active Format Aspect Ratio = 16:9 (Center) */
-	hdmi_clr_bit(ADV7533_REG_AVI_INFOFRAME(1),
-		     ADV7533_AVI_INFOFRAME1_AR_MASK);
-	hdmi_set_bit(ADV7533_REG_AVI_INFOFRAME(1),
-		     ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER);
+	/* The SD modes are 4:3, as the Linux adv7511 driver sends them */
+	if (dsi_get_vic_resolution(vic, &width, &height) == 0 && width < 1280)
+		hdmi_set_aspect_ratio(HDMI_ASPECT_RATIO_4_3);
+	else
+		hdmi_set_aspect_ratio(HDMI_ASPECT_RATIO_16_9);
 
 	/*
 	 * The IFTU sends limited range RGB, the default of the CE formats.
