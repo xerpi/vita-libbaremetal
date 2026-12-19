@@ -239,6 +239,42 @@ int hdmi_get_hpd_state(void)
 	return !!(hdmi_read(ADV7533_REG_STATUS) & ADV7533_STATUS_HPD);
 }
 
+/* Authenticate the TV, then encrypt the frames */
+static int hdmi_hdcp_start(void)
+{
+	/* Mute the TV while the link is not encrypted yet */
+	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
+			 ADV7533_GC_AVMUTE_SET);
+
+	/* Authenticate first, the frames get encrypted once that passed */
+	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
+			 ADV7533_HDMI_CFG_HDCP_ENABLE |
+				 ADV7533_HDMI_CFG_FRAME_ENCRYPTION,
+			 ADV7533_HDMI_CFG_HDCP_ENABLE);
+
+	/* Wait for the BKSV flag, a TV in standby never sends it */
+	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_BKSV,
+			   HDMI_BKSV_TIMEOUT_US))
+		return -1;
+
+	/* Acknowledge it, the interrupt flags are write 1 to clear */
+	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
+
+	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(0)) &
+				   ADV7533_INT0_HDCP_AUTHENTICATED,
+			   HDMI_HDCP_AUTH_TIMEOUT_US))
+		return -1;
+
+	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
+
+	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
+			 ADV7533_GC_AVMUTE_CLEAR);
+	hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG,
+		     ADV7533_HDMI_CFG_FRAME_ENCRYPTION);
+
+	return 0;
+}
+
 int hdmi_connect(void)
 {
 	constexpr uint32_t lanes = 3;
@@ -328,37 +364,7 @@ int hdmi_connect(void)
 
 	mdelay(HDMI_LINK_SETTLE_MS);
 
-	/* Mute the TV while the link is not encrypted yet */
-	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
-			 ADV7533_GC_AVMUTE_SET);
-
-	/* Authenticate first, the frames get encrypted once that passed */
-	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
-			 ADV7533_HDMI_CFG_HDCP_ENABLE |
-				 ADV7533_HDMI_CFG_FRAME_ENCRYPTION,
-			 ADV7533_HDMI_CFG_HDCP_ENABLE);
-
-	/* Wait for the BKSV flag, a TV in standby never sends it */
-	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_BKSV,
-			   HDMI_BKSV_TIMEOUT_US))
-		return -1;
-
-	/* Acknowledge it, the interrupt flags are write 1 to clear */
-	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
-
-	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_INT(0)) &
-				   ADV7533_INT0_HDCP_AUTHENTICATED,
-			   HDMI_HDCP_AUTH_TIMEOUT_US))
-		return -1;
-
-	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
-
-	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
-			 ADV7533_GC_AVMUTE_CLEAR);
-	hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG,
-		     ADV7533_HDMI_CFG_FRAME_ENCRYPTION);
-
-	return 0;
+	return hdmi_hdcp_start();
 }
 
 void hdmi_set_spd(const char *vendor, const char *product,
