@@ -14,6 +14,10 @@
 #define HDMI_I2C_CEC_ADDR    0x7C
 #define HDMI_I2C_PACKET_ADDR 0x70
 
+/* What the TV is told the source is */
+#define HDMI_SPD_DEFAULT_VENDOR	 "SCEI"
+#define HDMI_SPD_DEFAULT_PRODUCT "PS TV BM"
+
 /* How long to wait for the TV to answer the HDCP handshake */
 #define HDMI_BKSV_TIMEOUT_US 1000000
 
@@ -260,6 +264,10 @@ int hdmi_connect(void)
 		     ADV7533_AVI_INFOFRAME1_AR_MASK);
 	hdmi_set_bit(ADV7533_REG_AVI_INFOFRAME(1),
 		     ADV7533_AVI_INFOFRAME1_AR_16_9_CENTER);
+
+	/* Name the source, TVs show the product and use the game picture mode */
+	hdmi_set_spd(HDMI_SPD_DEFAULT_VENDOR, HDMI_SPD_DEFAULT_PRODUCT,
+		     HDMI_SPD_SOURCE_GAME);
 
 	/* Set V1P2 Enable = +1.2V */
 	hdmi_set_bit(ADV7533_REG_V1P2, ADV7533_V1P2_ENABLE);
