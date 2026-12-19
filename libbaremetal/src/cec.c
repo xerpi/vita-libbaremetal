@@ -176,17 +176,23 @@ static uint16_t cec_edid_phys_addr(void)
 
 static void cec_report_phys_addr(const struct cec_device *cec)
 {
-	const uint8_t msg[] = { CEC_MSG_REPORT_PHYSICAL_ADDR,
-				cec->phys_addr >> 8, cec->phys_addr & 0xFF,
-				CEC_OP_PRIM_DEVTYPE_PLAYBACK };
+	const uint8_t msg[] = {
+		CEC_MSG_REPORT_PHYSICAL_ADDR,
+		cec->phys_addr >> 8,
+		cec->phys_addr & 0xFF,
+		CEC_OP_PRIM_DEVTYPE_PLAYBACK,
+	};
 
 	cec_send(cec, HDMI_CEC_ADDR_BROADCAST, msg, sizeof(msg));
 }
 
 static void cec_active_source(const struct cec_device *cec)
 {
-	const uint8_t msg[] = { CEC_MSG_ACTIVE_SOURCE, cec->phys_addr >> 8,
-				cec->phys_addr & 0xFF };
+	const uint8_t msg[] = {
+		CEC_MSG_ACTIVE_SOURCE,
+		cec->phys_addr >> 8,
+		cec->phys_addr & 0xFF,
+	};
 
 	cec_send(cec, HDMI_CEC_ADDR_BROADCAST, msg, sizeof(msg));
 }

@@ -319,8 +319,9 @@ static int icm20608_stop(void)
 
 static int icm20608_read_fifo(struct motion_sample *samples, int max)
 {
-	uint8_t tx[SPI_TRANSFER_MAX_SIZE] = { ICM20608_REG_FIFO_COUNTH |
-					      ICM20608_READ };
+	uint8_t tx[SPI_TRANSFER_MAX_SIZE] = {
+		ICM20608_REG_FIFO_COUNTH | ICM20608_READ,
+	};
 	uint8_t rx[SPI_TRANSFER_MAX_SIZE];
 	int count, i, j;
 
@@ -442,9 +443,11 @@ static const uint8_t *motion_mcu_find(const uint8_t *reply, int length,
 
 static int motion_mcu_send_record(uint8_t type, uint8_t value)
 {
-	uint8_t record[MOTION_MCU_RECORD_HEADER_SIZE + 1] = { type,
-							      sizeof(record),
-							      value };
+	uint8_t record[MOTION_MCU_RECORD_HEADER_SIZE + 1] = {
+		type,
+		sizeof(record),
+		value,
+	};
 	uint8_t reply[MOTION_MCU_FRAME_SIZE];
 
 	return motion_mcu_transfer(record, sizeof(record), reply) < 0 ? -1 : 0;
@@ -453,7 +456,8 @@ static int motion_mcu_send_record(uint8_t type, uint8_t value)
 static int motion_mcu_read_device_info(void)
 {
 	uint8_t request[MOTION_MCU_RECORD_HEADER_SIZE] = {
-		MOTION_MCU_RECORD_GET_DEVICE_INFO, sizeof(request)
+		MOTION_MCU_RECORD_GET_DEVICE_INFO,
+		sizeof(request),
 	};
 	uint8_t reply[MOTION_MCU_FRAME_SIZE];
 	const uint8_t *info;
@@ -636,11 +640,11 @@ static int motion_mcu_decode(const uint8_t *record,
 
 static int motion_mcu_read(struct motion_sample *samples, int max)
 {
-	uint8_t request[] = { MOTION_MCU_RECORD_SAMPLES,
-			      MOTION_MCU_RECORD_HEADER_SIZE,
-			      MOTION_MCU_RECORD_MODE,
-			      MOTION_MCU_RECORD_HEADER_SIZE + 1,
-			      MOTION_MCU_MODE_RUN };
+	uint8_t request[] = {
+		MOTION_MCU_RECORD_SAMPLES, MOTION_MCU_RECORD_HEADER_SIZE,
+		MOTION_MCU_RECORD_MODE,	   MOTION_MCU_RECORD_HEADER_SIZE + 1,
+		MOTION_MCU_MODE_RUN,
+	};
 	uint8_t reply[MOTION_MCU_FRAME_SIZE];
 	const uint8_t *record;
 	size_t skip;

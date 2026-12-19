@@ -43,7 +43,7 @@ static const uint8_t oled_init_cmdlist[] = {
 	0xF6, 1, 2,
 	0xC6, 0xA, 0xB, 0, 0, 0x3C, 0, 0x22, 0, 0, 0, 0,
 	OLED_MCS_GTCON_SET, 1, 0x20,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 /* Panels that report revision 4 */
@@ -51,7 +51,7 @@ static const uint8_t oled_init_rev4_cmdlist[] = {
 	OLED_MCS_TEMP_SWIRE, 4, 0xB, 0xB, 0xB, 0xB,
 	OLED_MCS_ELVSS_ON, 3, 7, 0, 0x16,
 	OLED_MCS_GATELESS_SIGNAL_SET, 0x13, 0x7F, 0x7A, 0x89, 0x67, 0x26, 0x38, 0, 0, 9, 0x67, 0x70, 0x88, 0x7A, 0x76, 5, 9, 0x23, 0x23, 0x23,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 /* Every other revision */
@@ -60,14 +60,14 @@ static const uint8_t oled_init_default_cmdlist[] = {
 	OLED_MCS_TEMP_SWIRE, 4, 6, 6, 6, 6,
 	OLED_MCS_ELVSS_ON, 3, 7, 0, 0x10,
 	OLED_MCS_GATELESS_SIGNAL_SET, 0x13, 0x7F, 0x7A, 0x89, 0x67, 0x26, 0x38, 0, 0, 9, 0x67, 0x70, 0x88, 0x7A, 0x76, 5, 9, 0x23, 0x23, 0x23,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 /* Sent after the init lists, before the color space mode and gamma */
 static const uint8_t oled_init_late_cmdlist[] = {
 	0xB5, 0x15, 0xFF, 0xEF, 0x35, 0x42, 0x0D, 0xD7, 0xFF, 0x07, 0xFF, 0xFF, 0xFD, 0, 1, 0xFF, 5, 0x12, 0x0F, 0xFF, 0xFF, 0xFF, 0xFF,
 	0xB4, 1, 0x15,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t oled_disp_on_cmdlist[] = {
@@ -76,7 +76,7 @@ static const uint8_t oled_disp_on_cmdlist[] = {
 	SPI_DBI_CMD_DELAY, 0x0D,
 	MIPI_DCS_SET_DISPLAY_ON, 0,
 	SPI_DBI_CMD_DELAY, 1,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t oled_disp_off_cmdlist[] = {
@@ -84,17 +84,17 @@ static const uint8_t oled_disp_off_cmdlist[] = {
 	SPI_DBI_CMD_DELAY, 1,
 	MIPI_DCS_ENTER_SLEEP_MODE, 0,
 	SPI_DBI_CMD_DELAY, 6,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t oled_color_space_mode_0_cmdlist[] = {
 	OLED_MCS_COLOR_SPACE_MODE, 1, 0,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t oled_color_space_mode_1_cmdlist[] = {
 	OLED_MCS_COLOR_SPACE_MODE, 1, 1,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 /*
@@ -121,7 +121,7 @@ static const uint8_t oled_gamma[OLED_BRIGHTNESS_LEVELS][OLED_GAMMA_SIZE] = {
 };
 
 static const uint8_t oled_elvss[OLED_BRIGHTNESS_LEVELS] = {
-	0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x14, 0x14, 0x13, 0x12
+	0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x14, 0x14, 0x13, 0x12,
 };
 /* clang-format on */
 

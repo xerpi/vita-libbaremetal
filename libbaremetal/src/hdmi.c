@@ -242,10 +242,14 @@ static const struct reg_sequence adv7533_cec_fixed_registers[] = {
 
 /* The frame and length registers of the CEC receive buffers */
 static const uint8_t adv7533_cec_rx_frame[ADV7533_CEC_RX_BUFFER_COUNT] = {
-	0x85, 0x97, 0xA8
+	0x85,
+	0x97,
+	0xA8,
 };
 static const uint8_t adv7533_cec_rx_frame_len[ADV7533_CEC_RX_BUFFER_COUNT] = {
-	0x95, 0xA7, 0xB8
+	0x95,
+	0xA7,
+	0xB8,
 };
 
 /* For 2, 3 and 4 lanes */

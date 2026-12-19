@@ -92,7 +92,7 @@ static const uint8_t lcd_cmd_init_1[] = {
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
 	0xC0, 0x07, 0x03, 0x1F, 0x02, 0x23, 0x02, 0x07, 0x07,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_init_2[] = {
@@ -102,7 +102,7 @@ static const uint8_t lcd_cmd_init_2[] = {
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
 	0xC0, 0x07, 0x03, 0x21, 0x02, 0x23, 0x02, 0x07, 0x07,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_init_3[] = {
@@ -113,13 +113,13 @@ static const uint8_t lcd_cmd_init_3[] = {
 	0xBB, 0x03, 0x08, 0xFF, 0x01,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
 	SPI_DBI_CMD_DELAY, 0x04,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_disp_on[] = {
 	MIPI_DCS_SET_DISPLAY_ON, 0x00,
 	SPI_DBI_CMD_DELAY, 0x01,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_disp_off[] = {
@@ -127,21 +127,21 @@ static const uint8_t lcd_cmd_disp_off[] = {
 	SPI_DBI_CMD_DELAY, 0x08,
 	MIPI_DCS_ENTER_SLEEP_MODE, 0x00,
 	SPI_DBI_CMD_DELAY, 0x06,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_colormode_0[] = {
 	LCD_MCS_ACCESS, 0x01, 0x04,
 	0xC9, 0x01, 0x00,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_colormode_1[] = {
 	LCD_MCS_ACCESS, 0x01, 0x04,
 	0xC9, 0x01, 0x01,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 /* Panel mode, written through command 0xB8 */
@@ -149,14 +149,14 @@ static const uint8_t lcd_cmd_mode_0[] = {
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
 	0xB8, 0x05, 0x00, 0x1A, 0x18, 0x02, 0x40,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_cmd_mode_1[] = {
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_UNLOCK,
 	0xB8, 0x05, 0x01, 0x1A, 0x18, 0x02, 0x40,
 	LCD_MCS_ACCESS, 0x01, LCD_MCS_ACCESS_LOCK,
-	SPI_DBI_CMD_END
+	SPI_DBI_CMD_END,
 };
 
 static const uint8_t lcd_brightness_lut[] = {
@@ -164,7 +164,7 @@ static const uint8_t lcd_brightness_lut[] = {
 	0x3A, 0x43, 0x4D, 0x58,
 	0x64, 0x72, 0x81, 0x93,
 	0xA6, 0xB6, 0xCB, 0xE3,
-	0xFF
+	0xFF,
 };
 /* clang-format on */
 
