@@ -4,9 +4,13 @@
 #include "pervasive.h"
 #include "libc.h"
 #include "utils.h"
+#include "timer.h"
 
 #define DSI0_BASE ((void *)0xE5050000)
 #define DSI1_BASE ((void *)0xE5060000)
+
+/* Two frames of the slowest mode, 1080p at 24 Hz */
+#define DSI_STOP_TIMEOUT_US 100000
 
 /* Timing generator */
 #define DSI_REG_CONTROL		    0x000 /* Start mode, 0 stops the output */
@@ -838,8 +842,13 @@ void dsi_stop_master(enum dsi_head head)
 	void *base = dsi_bases[head];
 	int lanes = dsi_lanes_for_head[head];
 
-	POLL_UNTIL((read32(base + DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
-		   POLL_TRIES);
+	/*
+	 * The queue only drains once the output stops, within a frame. A head
+	 * reset with words still queued takes all of its registers off the bus.
+	 */
+	write32(0, base + DSI_REG_CONTROL);
+	POLL_UNTIL_US((read32(base + DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
+		      DSI_STOP_TIMEOUT_US);
 
 	write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
 	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(0));
