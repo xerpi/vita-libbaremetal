@@ -46,6 +46,7 @@
 #define ADV7533_REG_PACKET_I2C_ADDR  0x45
 #define ADV7533_REG_HDCP_HDMI_CFG    0xAF
 #define ADV7533_REG_CEC_I2C_ADDR     0xE1
+#define ADV7533_REG_BLACK_IMAGE	     0xD5
 #define ADV7533_REG_POWER2	     0xD6
 #define ADV7533_REG_V1P2	     0xE4
 
@@ -74,6 +75,8 @@
 #define ADV7533_HDMI_CFG_MODE_HDMI	  BIT(1)
 
 #define ADV7533_V1P2_ENABLE 0xC0
+
+#define ADV7533_BLACK_IMAGE_ENABLE BIT(0)
 
 #define ADV7533_INT0_HDCP_AUTHENTICATED BIT(1)
 
@@ -374,6 +377,9 @@ int hdmi_connect(void)
 
 	/* Set V1P2 Enable = +1.2V */
 	hdmi_set_bit(ADV7533_REG_V1P2, ADV7533_V1P2_ENABLE);
+
+	/* Send the video, the black image may be left on from before */
+	hdmi_clr_bit(ADV7533_REG_BLACK_IMAGE, ADV7533_BLACK_IMAGE_ENABLE);
 
 	/* Disable test mode */
 	hdmi_cec_clr_bit(ADV7533_REG_CEC_TEST_MODE,
