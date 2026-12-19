@@ -15,7 +15,8 @@ AS	= $(CROSS_COMPILE)as
 OBJCOPY	= $(CROSS_COMPILE)objcopy
 CFLAGS	= -std=c23 -I$(INCDIR) -mcpu=cortex-a9 -mthumb -mfloat-abi=hard -mfpu=neon \
 	  -mthumb-interwork -mno-unaligned-access \
-	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding
+	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding \
+	  -ffunction-sections -fdata-sections
 LDFLAGS	= -T linker.ld -nostartfiles -nostdlib -lbaremetal -lm -lgcc
 ASFLAGS	=
 DEPS	= $(OBJS:.o=.d)

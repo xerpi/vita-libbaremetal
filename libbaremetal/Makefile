@@ -21,7 +21,8 @@ PREFIX	?= $(abspath $(dir $(shell command -v $(CC)))../$(shell $(CC) -dumpmachin
 CFLAGS	= -std=c23 -I$(INCDIR) \
 	  -mcpu=cortex-a9 -mthumb -mfloat-abi=hard -mfpu=neon -mthumb-interwork \
 	  -mno-unaligned-access \
-	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding
+	  -O2 -g3 -Wall -Wno-unused-const-variable -ffreestanding \
+	  -ffunction-sections -fdata-sections
 ASFLAGS	=
 DEPS	= $(OBJS:.o=.d)
 
