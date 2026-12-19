@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define BIT(x)	      (1 << (x))
+#define BIT(x)	      (1U << (x))
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 #define ALIGN(x, a)   (((x) + (a) - 1) & ~((a) - 1))
 
