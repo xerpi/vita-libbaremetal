@@ -379,6 +379,7 @@ int hdmi_connect(uint32_t vic)
 	constexpr uint32_t lanes = 3;
 
 	struct dsi_timing timing;
+	bool known;
 	int i;
 
 	hdmi_update_bits(ADV7533_REG_POWER, ADV7533_POWER_POWER_DOWN, 0);
@@ -403,11 +404,15 @@ int hdmi_connect(uint32_t vic)
 		       adv7533_clock_div_by_lanes[lanes - 2]
 			       << ADV7533_CEC_DSI_CLOCK_DIV_SHIFT);
 
+	known = dsi_get_vic_timing(vic, &timing) == 0;
+
+	hdmi_set_interlaced_input(known && timing.interlaced);
+
 	/*
 	 * Regenerate the sync from the timing of the mode, the default of the
 	 * Linux adv7533 driver. Interlaced modes keep the sync of the stream.
 	 */
-	if (dsi_get_vic_timing(vic, &timing) == 0 && !timing.interlaced)
+	if (known && !timing.interlaced)
 		hdmi_set_timing_generator(&timing);
 	else
 		hdmi_set_timing_generator(nullptr);
