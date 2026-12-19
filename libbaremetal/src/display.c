@@ -256,6 +256,15 @@ bool display_wait_flip(void)
 		DISPLAY_FLIP_TIMEOUT_US);
 }
 
+void display_set_hdmi_rgb_range(enum hdmi_quantization_range range)
+{
+	iftu_plane_set_csc1(IFTU_BUS_HDMI, IFTU_PLANE_A,
+			    display_hdmi_csc(range));
+	iftu_plane_set_csc1(IFTU_BUS_HDMI, IFTU_PLANE_B,
+			    display_hdmi_csc(range));
+	hdmi_set_rgb_quantization_range(range);
+}
+
 const struct display_config *display_get_current_config(void)
 {
 	return &current_config;

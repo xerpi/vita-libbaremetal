@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include "iftu.h"
+#include "hdmi.h"
 
 enum display_type {
 	DISPLAY_TYPE_OLED,
@@ -33,6 +34,12 @@ void display_set_framebuffer(uint32_t paddr, uint32_t pitch);
 void display_flip(uint32_t paddr);
 /* Wait until the last flip is on screen, false if that takes over 100 ms */
 bool display_wait_flip(void);
+/*
+ * The RGB range sent over HDMI, limited (the default) or full. Full range
+ * sends the framebuffer unscaled and tells the TV so. CEA-861 allows it only
+ * for a TV whose EDID lets the range be selected.
+ */
+void display_set_hdmi_rgb_range(enum hdmi_quantization_range range);
 const struct display_config *display_get_current_config(void);
 
 #endif
