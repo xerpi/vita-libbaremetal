@@ -97,16 +97,26 @@ static void display_load_bank(enum iftu_plane plane, enum iftu_bank bank)
 			     current_config.width, current_config.height);
 }
 
+/* The colour conversion of the HDMI planes for an RGB range */
+static const struct iftu_csc_params *display_hdmi_csc(
+	enum hdmi_quantization_range range)
+{
+	return range == HDMI_QUANTIZATION_RANGE_FULL
+		       ? &display_csc_identity
+		       : &display_csc_rgb_full_to_limited;
+}
+
 /* Alpha and colour conversion of a plane, then both banks off */
 static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
 {
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
 	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
 	/* HDMI sinks expect limited range RGB, the panels take the full range */
-	iftu_plane_set_csc1(bus, plane,
-			    bus == IFTU_BUS_HDMI
-				    ? &display_csc_rgb_full_to_limited
-				    : &display_csc_identity);
+	iftu_plane_set_csc1(
+		bus, plane,
+		bus == IFTU_BUS_HDMI
+			? display_hdmi_csc(HDMI_QUANTIZATION_RANGE_DEFAULT)
+			: &display_csc_identity);
 	iftu_plane_set_csc_enabled(bus, plane, true);
 
 	/* HDMI stays black while a plane has no size, even with its banks off */
