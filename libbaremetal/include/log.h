@@ -4,6 +4,7 @@
 
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /*
  * A log that sends each message to every backend added to it. The caller
@@ -37,5 +38,14 @@ void log_write(struct log *log, const char *buf, size_t len);
 /* Run the backends that need it, call it often */
 void log_poll(struct log *log);
 void log_flush(struct log *log);
+
+/* A UART, a carriage return follows each newline */
+struct log_uart {
+	struct log_backend backend;
+	int bus;
+};
+
+/* After uart_init() on the bus */
+void log_uart_init(struct log_uart *uart, int bus);
 
 #endif
