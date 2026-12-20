@@ -569,29 +569,67 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
 	draw_text(st, LINE_REMOTE_LAST, "%s", history);
 }
 
+/* Become the input the TV shows, it then sends its remote keys */
+static int sample_start_cec(struct cec_device *cec, struct sample_state *st)
+{
+	const int ret = cec_init(cec, "PS TV");
+
+	if (ret == 0)
+		cec_set_active_source(cec);
+	st->cec_on = ret == 0;
+	LOG("CEC init: %d, address %u\n", ret, cec->log_addr);
+	return ret;
+}
+
+/* The CEC line of the fixed info, and the labels of the remote keys */
+static void draw_cec_info(const struct cec_device *cec,
+			  const struct sample_state *st, int cec_ret)
+{
+	/* Clear what an earlier state left */
+	draw_rectangle(VALUE_X, LINE(LINE_SENSOR), 944 - (VALUE_X - TEXT_X),
+		       LINE(1) - LINE(0), BLACK);
+
+	if (st->cec_on) {
+		draw_info(LINE_SENSOR, "CEC",
+			  "address %u, physical %u.%u.%u.%u", cec->log_addr,
+			  cec->phys_addr >> 12, (cec->phys_addr >> 8) & 0xF,
+			  (cec->phys_addr >> 4) & 0xF, cec->phys_addr & 0xF);
+		draw_label(LINE_REMOTE, "Remote");
+		draw_label(LINE_REMOTE_LAST, "Last");
+	} else {
+		draw_info(LINE_SENSOR, "CEC", "off, %s",
+			  cec_ret == -1 && hdmi_get_hpd_state()
+				  ? "no free address"
+				  : "no TV plugged in");
+	}
+}
+
 /*
  * Start HDMI again when a TV comes back. It then shows another input, so
- * become the one it shows again.
+ * become the one it shows again. CEC starts with the first TV.
  */
 static void sample_follow_hotplug(struct hdmi_hotplug *hotplug,
 				  struct cec_device *cec,
-				  const struct sample_state *st)
+				  struct sample_state *st)
 {
 	switch (hdmi_hotplug_poll(hotplug)) {
 	case HDMI_HOTPLUG_UNPLUGGED:
 		LOG("HDMI unplugged\n");
-		break;
+		return;
 	case HDMI_HOTPLUG_CONNECTED:
 		LOG("HDMI connected\n");
-		if (st->cec_on)
-			cec_set_active_source(cec);
 		break;
 	case HDMI_HOTPLUG_CONNECT_FAILED:
 		LOG("HDMI connected without HDCP\n");
 		break;
 	case HDMI_HOTPLUG_NONE:
-		break;
+		return;
 	}
+
+	if (st->cec_on)
+		cec_set_active_source(cec);
+	else
+		draw_cec_info(cec, st, sample_start_cec(cec, st));
 }
 
 int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
@@ -685,12 +723,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		motion_get_info(&motion_info);
 		LOG("Motion init: %d\n", motion_ret);
 	} else if (hdmi_get_hpd_state()) {
-		/* Become the input the TV shows, it then sends its remote keys */
-		cec_ret = cec_init(&cec, "PS TV");
-		if (cec_ret == 0)
-			cec_set_active_source(&cec);
-		st.cec_on = cec_ret == 0;
-		LOG("CEC init: %d, address %u\n", cec_ret, cec.log_addr);
+		cec_ret = sample_start_cec(&cec, &st);
 	}
 
 	LOG("Init done!\n");
@@ -761,16 +794,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_info(LINE_SENSOR, "Motion", "%s, init %d, firmware 0x%04X",
 			  motion_info.direct ? "ICM-20608" : "MCU", motion_ret,
 			  motion_info.firmware_version);
-	} else if (st.cec_on) {
-		draw_info(LINE_SENSOR, "CEC",
-			  "address %u, physical %u.%u.%u.%u", cec.log_addr,
-			  cec.phys_addr >> 12, (cec.phys_addr >> 8) & 0xF,
-			  (cec.phys_addr >> 4) & 0xF, cec.phys_addr & 0xF);
 	} else {
-		draw_info(LINE_SENSOR, "CEC", "off, %s",
-			  cec_ret == -1 && hdmi_get_hpd_state()
-				  ? "no free address"
-				  : "no TV plugged in");
+		draw_cec_info(&cec, &st, cec_ret);
 	}
 
 	draw_rectangle(TEXT_X, LINE(LINE_RULE) + 8, 944, 2, GREY);
@@ -782,9 +807,6 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_label(LINE_TOUCH, "Touch");
 		draw_label(LINE_USB, "USB");
 		draw_label(LINE_USB_INPUT, "Input");
-	} else if (st.cec_on) {
-		draw_label(LINE_REMOTE, "Remote");
-		draw_label(LINE_REMOTE_LAST, "Last");
 	}
 
 	if (handheld) {
