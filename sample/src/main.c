@@ -733,7 +733,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	sample_log_init_usb();
 
 	if (sysroot_model_is_dolce()) {
-		display_init(DISPLAY_TYPE_HDMI);
+		if (display_init(DISPLAY_TYPE_HDMI) < 0)
+			LOG("HDMI started without a TV or HDCP\n");
 		hdmi_hotplug_init(&hotplug, DSI_VIC_720P60);
 	} else if (sysroot_panel_is_lcd()) {
 		display_init(DISPLAY_TYPE_LCD);
