@@ -964,9 +964,10 @@ static void udc_fifo_write_packet(struct udc *udc, uint32_t n)
 
 	ep->done += size;
 	if (size < ep->max_packet) {
+		/* Also sends the zero length packet after whole packets */
 		udc_command(udc, n, UDC_CMD_EP_EOP);
 		ep->last = true;
-	} else if (ep->done == ep->length) {
+	} else if (ep->done == ep->length && !ep->zlp) {
 		ep->last = true;
 	}
 }
@@ -1147,6 +1148,7 @@ int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
 	ep->type = type;
 	ep->transfer = transfer;
 	ep->max_packet = max_packet;
+	ep->zlp = false;
 	ep->result = 0;
 
 	return 0;
@@ -1162,6 +1164,14 @@ void udc_ep_disable(struct udc *udc, uint8_t address)
 	udc_ep_abort(udc, address);
 	udc_command(udc, n, UDC_CMD_EP_INVALID);
 	udc->ep[n].enabled = false;
+}
+
+void udc_ep_set_zlp(struct udc *udc, uint8_t address, bool zlp)
+{
+	const uint32_t n = address & USB_ENDPOINT_NUMBER_MASK;
+
+	if (n > 0 && n < UDC_MAX_ENDPOINTS)
+		udc->ep[n].zlp = zlp;
 }
 
 static struct udc_ep *udc_ep_check(struct udc *udc, uint8_t address)
@@ -1220,11 +1230,19 @@ int udc_ep_start(struct udc *udc, uint8_t address, void *buf, uint32_t size)
 		return 0;
 	}
 
-	desc = &udc->dma[n];
-	desc->control = udc_dma_descriptor_control(ep);
-	desc->buffer = size > 0 ? (uintptr_t)buf : 0;
-	desc->size = size;
-	desc->next = UDC_DMA_DESCRIPTOR_LAST;
+	desc = udc->dma[n];
+	desc[0].control = udc_dma_descriptor_control(ep);
+	desc[0].buffer = size > 0 ? (uintptr_t)buf : 0;
+	desc[0].size = size;
+	desc[0].next = UDC_DMA_DESCRIPTOR_LAST;
+	if (ep->in && ep->zlp && size > 0 && size % ep->max_packet == 0) {
+		/* The data, then a zero length packet ends the transfer */
+		desc[1] = desc[0];
+		desc[1].buffer = 0;
+		desc[1].size = 0;
+		desc[0].control &= ~UDC_DMA_DESC_END;
+		desc[0].next = (uintptr_t)&desc[1];
+	}
 	dsb();
 	udc_write(udc, (uintptr_t)desc, UDC_REG_DMA_DESCRIPTOR(n));
 	udc_write(udc, UDC_DMA_CONTROL_START, UDC_REG_DMA_CONTROL(n));

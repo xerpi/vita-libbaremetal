@@ -169,6 +169,8 @@ struct udc_ep {
 	uint8_t type;
 	enum udc_transfer transfer;
 	uint16_t max_packet;
+	/* IN transfers that fill their last packet end with a zero length one */
+	bool zlp;
 	/* The transfer in flight */
 	uint8_t *buf;
 	uint32_t length;
@@ -223,7 +225,8 @@ struct udc {
 	uint32_t ep0_remaining;
 	alignas(4) uint8_t ep0_buf[UDC_EP0_BUFFER_SIZE];
 	struct udc_ep ep[UDC_MAX_ENDPOINTS];
-	alignas(16) struct udc_dma_descriptor dma[UDC_MAX_ENDPOINTS];
+	/* Two for each endpoint, the second sends a zero length packet */
+	alignas(16) struct udc_dma_descriptor dma[UDC_MAX_ENDPOINTS][2];
 	struct udc_stats stats;
 };
 
@@ -248,6 +251,12 @@ bool udc_vbus_present(const struct udc *udc);
 int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
 		  uint16_t max_packet, enum udc_transfer transfer);
 void udc_ep_disable(struct udc *udc, uint8_t address);
+/*
+ * End the IN transfers of an endpoint that fill their last packet with a
+ * zero length packet, so that the host sees where they end. Off after
+ * udc_ep_enable().
+ */
+void udc_ep_set_zlp(struct udc *udc, uint8_t address, bool zlp);
 
 /*
  * Start a transfer and return at once. udc_poll() moves the data, then
