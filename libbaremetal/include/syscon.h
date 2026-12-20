@@ -24,12 +24,14 @@
 #define SYSCON_CMD_SET_HDMI_CDC_HPD	      0x886
 #define SYSCON_CMD_MOTION_SET_POWER	      0x887
 #define SYSCON_CMD_GC_SET_POWER		      0x888
+#define SYSCON_CMD_WLAN_BT_SET_POWER	      0x88A
 #define SYSCON_CMD_CTRL_DEVICE_RESET	      0x88F
 #define SYSCON_CMD_MSIF_SET_POWER	      0x89B
 
 /* Devices for syscon_ctrl_device_reset() */
-#define SYSCON_DEVICE_MOTION 0x02
-#define SYSCON_DEVICE_TOUCH  0x0C
+#define SYSCON_DEVICE_MOTION  0x02
+#define SYSCON_DEVICE_TOUCH   0x0C
+#define SYSCON_DEVICE_WLAN_BT 0x10
 
 /* Model field of the hardware info, also in the boot loader parameters */
 #define SYSCON_HARDWARE_INFO_MODEL_MASK	       0xFF0000
@@ -63,6 +65,7 @@ void syscon_reset_device(int type, int mode);
 void syscon_set_hdmi_cdc_hpd(bool enable);
 void syscon_msif_set_power(bool enable);
 void syscon_gc_set_power(bool enable);
+void syscon_wlan_bt_set_power(bool enable);
 int syscon_motion_set_power(bool enable);
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 
