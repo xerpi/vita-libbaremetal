@@ -12,6 +12,9 @@
 #define SDIF_WLAN_BT_BASE  ((void *)0xE0C10000)
 #define SDIF_MICRO_SD_BASE ((void *)0xE0C20000)
 
+/* No pervasive setting for this host */
+#define SDIF_NO_SETTING (-1)
+
 /* Check pattern echoed back by SD_CMD_SEND_IF_COND */
 #define SDIF_IF_COND_CHECK 0xAA
 
@@ -21,8 +24,8 @@
 #define SDIF_CLOCK_DIV_IDENTIFY 64
 #define SDIF_BASE_CLOCK_HZ	48000000
 
-/* Longest wait for the eMMC card detect after the host reset */
-#define SDIF_EMMC_DETECT_TIMEOUT_MS  100
+/* Longest wait for the card detect of a soldered on card after the reset */
+#define SDIF_DETECT_TIMEOUT_MS	     100
 /* JESD84 gives the eMMC 1 s to finish powering up */
 #define SDIF_EMMC_OP_COND_TIMEOUT_MS 1000
 /* The address the host gives the eMMC */
@@ -37,20 +40,71 @@
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
+/* The kinds of card a slot takes */
+#define SDIF_SLOT_MMC  BIT(0)
+#define SDIF_SLOT_SD   BIT(1)
+#define SDIF_SLOT_SDIO BIT(2)
+
+/*
+ * What each host is wired to on the board. The controllers are all the same
+ * and report the same capabilities, so this is the only place that tells
+ * them apart.
+ */
+struct sdif_host_info {
+	void *base;
+	uint32_t voltages;     /* MMC_VDD_* the slot supplies */
+	uint8_t cards;	       /* SDIF_SLOT_* */
+	bool non_removable;    /* Soldered on, the card is always there */
+	bool secure_reset;     /* The secure world finishes the reset */
+	uint32_t stable_tries; /* Polls for a stable card detect */
+	/* Pervasive config on SoC revision 0, handheld and PSTV */
+	int16_t config[2];
+	/* Pervasive mode on SoC revision 1, before the Vita 2000 and from it */
+	int8_t mode[2];
+};
+
+static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
+	[SDIF_HOST_EMMC] = {
+		.base = SDIF_EMMC_BASE,
+		.voltages = MMC_VDD_165_195,
+		.cards = SDIF_SLOT_MMC,
+		.non_removable = true,
+		.secure_reset = true,
+		.stable_tries = POLL_TRIES,
+		.config = { 0x200, 0x200 },
+		.mode = { 4, 5 },
+	},
+	[SDIF_HOST_GC] = {
+		.base = SDIF_GC_BASE,
+		.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
+		.cards = SDIF_SLOT_SD,
+		/* The game card slot gives up early */
+		.stable_tries = 102,
+		.config = { 0x200, 0 },
+		/* TODO: mode 6 when the slot holds an SD card */
+		.mode = { 2, 3 },
+	},
+	[SDIF_HOST_WLAN_BT] = {
+		.base = SDIF_WLAN_BT_BASE,
+		.voltages = MMC_VDD_165_195,
+		.cards = SDIF_SLOT_SDIO,
+		.stable_tries = POLL_TRIES,
+		.config = { SDIF_NO_SETTING, 0 },
+		.mode = { 2, 3 },
+	},
+	[SDIF_HOST_MICRO_SD] = {
+		.base = SDIF_MICRO_SD_BASE,
+		.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
+		.cards = SDIF_SLOT_SD,
+		.stable_tries = POLL_TRIES,
+		.config = { SDIF_NO_SETTING, 0 },
+		.mode = { SDIF_NO_SETTING, SDIF_NO_SETTING },
+	},
+};
+
 static inline void *sdif_registers(enum sdif_host host)
 {
-	switch (host) {
-	case SDIF_HOST_EMMC:
-		return SDIF_EMMC_BASE;
-	case SDIF_HOST_GC:
-		return SDIF_GC_BASE;
-	case SDIF_HOST_WLAN_BT:
-		return SDIF_WLAN_BT_BASE;
-	case SDIF_HOST_MICRO_SD:
-		return SDIF_MICRO_SD_BASE;
-	default:
-		return NULL;
-	}
+	return sdif_hosts[host].base;
 }
 
 static inline uint8_t sdhci_readb(enum sdif_host host, uint32_t reg)
@@ -83,58 +137,42 @@ static inline void sdhci_writel(enum sdif_host host, uint32_t val, uint32_t reg)
 	write32(val, sdif_registers(host) + reg);
 }
 
-/* The game card slot gives up early, the other hosts after POLL_TRIES */
 static void sdif_wait_card_stable(enum sdif_host host)
 {
 	POLL_UNTIL(sdhci_readl(host, SDHCI_PRESENT_STATE) &
 			   SDHCI_CARD_STATE_STABLE,
-		   host == SDIF_HOST_GC ? 102 : POLL_TRIES);
+		   sdif_hosts[host].stable_tries);
 }
 
 /* Per SoC revision and model setup before the host is put into reset */
 static void sdif_misc_setup(enum sdif_host host)
 {
+	const struct sdif_host_info *info = &sdif_hosts[host];
 	const uint32_t soc =
 		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
+	int setting;
 
 	if (soc == PERVASIVE_SOC_REVISION_0) {
-		if (!sysroot_model_is_dolce()) {
-			if (host < SDIF_HOST_WLAN_BT)
-				pervasive_sdif_set_config(host, 0x200);
-		} else {
-			if (host != SDIF_HOST_EMMC)
-				pervasive_sdif_set_config(host, 0);
-			else
-				pervasive_sdif_set_config(0, 0x200);
-		}
+		setting = info->config[sysroot_model_is_dolce()];
+		if (setting != SDIF_NO_SETTING)
+			pervasive_sdif_set_config(host, setting);
 	} else if (soc == PERVASIVE_SOC_REVISION_1) {
-		if ((syscon_get_hardware_info() &
-		     SYSCON_HARDWARE_INFO_MODEL_MASK) <
-		    SYSCON_HARDWARE_INFO_MODEL_VITA2K) {
-			if (host == SDIF_HOST_EMMC)
-				pervasive_sdif_set_mode(0, 4);
-			else if (host < SDIF_HOST_MICRO_SD)
-				pervasive_sdif_set_mode(host, 2);
-		} else if (host == SDIF_HOST_EMMC) {
-			pervasive_sdif_set_mode(0, 5);
-		} else if (host == SDIF_HOST_GC) {
-			/* TODO: mode 6 when the slot holds an SD card */
-			pervasive_sdif_set_mode(1, 3);
-		} else if (host == SDIF_HOST_WLAN_BT) {
-			pervasive_sdif_set_mode(2, 3);
-		}
+		const bool vita2k = (syscon_get_hardware_info() &
+				     SYSCON_HARDWARE_INFO_MODEL_MASK) >=
+				    SYSCON_HARDWARE_INFO_MODEL_VITA2K;
+
+		setting = info->mode[vita2k];
+		if (setting != SDIF_NO_SETTING)
+			pervasive_sdif_set_mode(host, setting);
 	}
 }
 
 static void sdif_reset_enter(enum sdif_host host)
 {
-	if (host != SDIF_HOST_EMMC) {
-		pervasive_sdif_reset_enable(host);
-	} else {
-		/* TODO: allow skipping this when the eMMC is already set up */
-		pervasive_sdif_reset_enable(0);
+	pervasive_sdif_reset_enable(host);
+	/* TODO: allow skipping this when the eMMC is already set up */
+	if (sdif_hosts[host].secure_reset)
 		smc(SMC_SECURE_CMD, 3, 0, 0, 0);
-	}
 }
 
 static int sdif_reset(struct sdif_device *dev, int flags)
@@ -149,24 +187,9 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 		pervasive_sdif_reset_disable(host);
 		pervasive_sdif_clock_enable(host);
 
-		switch (host) {
-		case SDIF_HOST_EMMC:
-			dev->voltages = MMC_VDD_165_195;
-			pervasive_sdif_set_1v8(0, 1);
-			break;
-		case SDIF_HOST_GC:
-		case SDIF_HOST_MICRO_SD:
-			dev->voltages = MMC_VDD_32_33 | MMC_VDD_33_34;
-			pervasive_sdif_set_1v8(host, 0);
-			break;
-		case SDIF_HOST_WLAN_BT:
-			dev->voltages = MMC_VDD_165_195;
-			pervasive_sdif_set_1v8(2, 1);
-			break;
-		default:
-			dev->voltages = 0;
-			break;
-		}
+		dev->voltages = sdif_hosts[host].voltages;
+		pervasive_sdif_set_1v8(host,
+				       !!(dev->voltages & MMC_VDD_165_195));
 	}
 
 	if (flags & SDIF_RESET_SW) {
@@ -191,7 +214,7 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 			 SDHCI_INT_DMA_END | SDHCI_INT_SPACE_AVAIL |
 			 SDHCI_INT_DATA_AVAIL | SDHCI_INT_CARD_INSERT |
 			 SDHCI_INT_CARD_REMOVE;
-		if (host == SDIF_HOST_WLAN_BT)
+		if (sdif_hosts[host].cards & SDIF_SLOT_SDIO)
 			enable |= SDHCI_INT_CARD_INT;
 
 		enable |= SDHCI_INT_TIMEOUT | SDHCI_INT_CRC |
@@ -752,12 +775,12 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 		return ret;
 
 	/*
-	 * The eMMC is soldered on, but the host only reports it a while
-	 * after the reset, and hosts without a card are left unpowered
+	 * A soldered on card is always there, but the host only reports it a
+	 * while after the reset, and hosts without a card are left unpowered
 	 */
-	if (host == SDIF_HOST_EMMC &&
+	if (sdif_hosts[host].non_removable &&
 	    !POLL_UNTIL_MS(sdif_is_card_inserted(host),
-			   SDIF_EMMC_DETECT_TIMEOUT_MS)) {
+			   SDIF_DETECT_TIMEOUT_MS)) {
 		return SDIF_ERROR_TIMEOUT;
 	}
 
@@ -777,7 +800,7 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 		if (ret)
 			return ret;
 
-		if (host == SDIF_HOST_EMMC)
+		if (sdif_hosts[host].cards & SDIF_SLOT_MMC)
 			ret = sdif_mmc_identify(dev);
 		else
 			ret = sdif_init_cmd_sequence(dev);
