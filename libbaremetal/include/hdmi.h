@@ -67,20 +67,26 @@ void hdmi_set_timing_generator(const struct dsi_timing *timing);
  * line is low, as the Linux adv7511 driver notes, so the link and HDCP have
  * to be started again once it is back. That also puts back the defaults of
  * hdmi_connect(), set again any infoframe setting changed after it.
+ *
+ * It also checks every second that the frames are still encrypted, and when
+ * the handshake failed or the TV failed a link check later, connects again,
+ * up to three times in a row until HDCP works again.
  */
 struct hdmi_hotplug {
 	uint32_t vic;
 	bool connected;
 	bool low; /* The line has been low since low_us */
 	uint32_t low_us;
+	uint32_t check_us; /* When HDCP was last checked */
+	int retries;	   /* Connects since HDCP last worked */
 };
 
 enum hdmi_hotplug_event {
 	HDMI_HOTPLUG_NONE,
 	HDMI_HOTPLUG_UNPLUGGED,
-	/* Back, link and HDCP up */
+	/* Back, or connected again after HDCP failed, link and HDCP up */
 	HDMI_HOTPLUG_CONNECTED,
-	/* Back, but hdmi_connect() returned -1 */
+	/* Back or connected again, but hdmi_connect() returned -1 */
 	HDMI_HOTPLUG_CONNECT_FAILED,
 };
 
@@ -89,7 +95,7 @@ enum hdmi_hotplug_event {
  * hdmi_connect() or instead of it when no TV was plugged in.
  */
 void hdmi_hotplug_init(struct hdmi_hotplug *hotplug, uint32_t vic);
-/* Call it often, it runs hdmi_connect() when a TV is back */
+/* Call it often, it runs hdmi_connect() when a TV is back or HDCP failed */
 enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug);
 
 /* Tell the ADV7533 whether the DSI stream is interlaced, hdmi_connect() does it */

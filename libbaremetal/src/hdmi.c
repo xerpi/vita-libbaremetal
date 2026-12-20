@@ -28,6 +28,12 @@
 /* HDCP handshakes before hdmi_connect() falls back to plain frames */
 #define HDMI_HDCP_ATTEMPTS 3
 
+/* How often hdmi_hotplug_poll() checks that the frames are still encrypted */
+#define HDMI_HDCP_CHECK_US 1000000
+
+/* Connects in a row hdmi_hotplug_poll() tries while HDCP keeps failing */
+#define HDMI_HDCP_RETRIES 3
+
 /* How long to wait for the TV to load the TMDS lines and the PLL to lock */
 #define HDMI_LINK_TIMEOUT_US 2000000
 
@@ -407,6 +413,14 @@ int hdmi_read_edid_block(uint32_t block, uint8_t *buf)
 static bool hdmi_hdcp_failed(void)
 {
 	return hdmi_read(ADV7533_REG_INT(1)) & ADV7533_INT1_HDCP_ERROR;
+}
+
+/* The handshake passed and the frames are encrypted */
+static bool hdmi_hdcp_running(void)
+{
+	return (hdmi_read(ADV7533_REG_HDCP_HDMI_CFG) &
+		ADV7533_HDMI_CFG_FRAME_ENCRYPTION) &&
+	       !hdmi_hdcp_failed();
 }
 
 /* Plain frames, and the TV unmuted */
@@ -848,7 +862,17 @@ void hdmi_hotplug_init(struct hdmi_hotplug *hotplug, uint32_t vic)
 	*hotplug = (struct hdmi_hotplug){
 		.vic = vic,
 		.connected = hdmi_get_hpd_state(),
+		.check_us = timer_get_us(),
 	};
+}
+
+static enum hdmi_hotplug_event hdmi_hotplug_connect(
+	struct hdmi_hotplug *hotplug)
+{
+	const int ret = hdmi_connect(hotplug->vic);
+
+	hotplug->check_us = timer_get_us();
+	return ret == 0 ? HDMI_HOTPLUG_CONNECTED : HDMI_HOTPLUG_CONNECT_FAILED;
 }
 
 enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug)
@@ -870,10 +894,27 @@ enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug)
 	}
 
 	hotplug->low = false;
-	if (hotplug->connected)
+	if (!hotplug->connected) {
+		hotplug->connected = true;
+		hotplug->retries = 0;
+		return hdmi_hotplug_connect(hotplug);
+	}
+
+	/*
+	 * A failed handshake, or a link check the TV failed later, leaves the
+	 * retail ADV7533 sending black, so connect again a few times
+	 */
+	if (timer_get_us() - hotplug->check_us < HDMI_HDCP_CHECK_US)
+		return HDMI_HOTPLUG_NONE;
+	hotplug->check_us = timer_get_us();
+
+	if (hdmi_hdcp_running()) {
+		hotplug->retries = 0;
+		return HDMI_HOTPLUG_NONE;
+	}
+	if (hotplug->retries >= HDMI_HDCP_RETRIES)
 		return HDMI_HOTPLUG_NONE;
 
-	hotplug->connected = true;
-	return hdmi_connect(hotplug->vic) == 0 ? HDMI_HOTPLUG_CONNECTED
-					       : HDMI_HOTPLUG_CONNECT_FAILED;
+	hotplug->retries++;
+	return hdmi_hotplug_connect(hotplug);
 }
