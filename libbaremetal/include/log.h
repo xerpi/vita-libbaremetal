@@ -48,4 +48,21 @@ struct log_uart {
 /* After uart_init() on the bus */
 void log_uart_init(struct log_uart *uart, int bus);
 
+/*
+ * A USB serial port, a carriage return comes before each newline. The bytes
+ * wait in its ring until a host opens the port, the newest are dropped when
+ * it is full. log_poll() runs the port, plugging and unplugging included.
+ */
+struct cdc_acm;
+
+struct log_cdc_acm {
+	struct log_backend backend;
+	struct cdc_acm *acm;
+	uint32_t flush_us; /* How long log_flush() waits for an open port */
+};
+
+/* After cdc_acm_init(), the caller stops the port */
+void log_cdc_acm_init(struct log_cdc_acm *usb, struct cdc_acm *acm,
+		      uint32_t flush_us);
+
 #endif
