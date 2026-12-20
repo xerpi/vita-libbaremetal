@@ -24,6 +24,7 @@
 #define USB_CDC_REQ_SET_CONTROL_LINE_STATE 0x22
 #define USB_CDC_REQ_SEND_BREAK		   0x23
 #define USB_CDC_LINE_CODING_SIZE	   7
+#define USB_CDC_NOTIFY_SERIAL_STATE	   0x20
 
 #define CDC_ACM_INTERFACE_COMM 0
 #define CDC_ACM_INTERFACE_DATA 1
@@ -205,6 +206,8 @@ static void cdc_acm_drop_transfers(struct cdc_acm *acm)
 	/* The bytes in flight stay in the ring and go again */
 	acm->tx_pending = 0;
 	acm->rx_busy = false;
+	acm->notify_busy = false;
+	acm->serial_state = 0;
 	acm->line_state = 0;
 }
 
@@ -323,12 +326,46 @@ static void cdc_acm_rx(struct cdc_acm *acm)
 	}
 }
 
+/* Tell the host about the carrier when the port opens or closes */
+static void cdc_acm_notify(struct cdc_acm *acm)
+{
+	struct udc *udc = &acm->udc;
+	const uint16_t state =
+		acm->line_state & CDC_ACM_LINE_DTR
+			? CDC_ACM_SERIAL_STATE_DCD | CDC_ACM_SERIAL_STATE_DSR
+			: 0;
+
+	if (acm->notify_busy) {
+		if (udc_ep_done(udc, CDC_ACM_EP_NOTIFY_IN) == UDC_ERROR_BUSY)
+			return;
+		acm->notify_busy = false;
+	}
+	if (state == acm->serial_state)
+		return;
+
+	acm->notify.header = (struct usb_setup){
+		.request_type =
+			USB_DIR_IN | USB_TYPE_CLASS | USB_RECIP_INTERFACE,
+		.request = USB_CDC_NOTIFY_SERIAL_STATE,
+		.value = 0,
+		.index = CDC_ACM_INTERFACE_COMM,
+		.length = sizeof(acm->notify.state),
+	};
+	acm->notify.state = state;
+	if (udc_ep_start(udc, CDC_ACM_EP_NOTIFY_IN, &acm->notify,
+			 sizeof(acm->notify)) == 0) {
+		acm->notify_busy = true;
+		acm->serial_state = state;
+	}
+}
+
 void cdc_acm_poll(struct cdc_acm *acm)
 {
 	udc_poll(&acm->udc);
 	if (!cdc_acm_configured(acm))
 		return;
 
+	cdc_acm_notify(acm);
 	cdc_acm_tx(acm);
 	cdc_acm_rx(acm);
 }

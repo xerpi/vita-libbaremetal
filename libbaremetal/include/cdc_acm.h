@@ -31,6 +31,20 @@
 #define CDC_ACM_LINE_DTR 0x01 /* The host has the port open */
 #define CDC_ACM_LINE_RTS 0x02
 
+/* SERIAL_STATE bits */
+#define CDC_ACM_SERIAL_STATE_DCD 0x01
+#define CDC_ACM_SERIAL_STATE_DSR 0x02
+
+/*
+ * SERIAL_STATE notification: a header laid out like a setup packet, then the
+ * state bits. Little endian on the wire, like the CPU.
+ */
+struct cdc_acm_serial_state {
+	struct usb_setup header;
+	uint16_t state;
+};
+static_assert(sizeof(struct cdc_acm_serial_state) == 10);
+
 /* The line coding the host sets, it does not change how bytes move */
 struct cdc_acm_line_coding {
 	uint32_t rate;
@@ -55,11 +69,15 @@ struct cdc_acm {
 	/* Received bytes not read yet */
 	uint32_t rx_length;
 	uint32_t rx_pos;
+	/* The SERIAL_STATE the host was told, carrier once the port is open */
+	uint16_t serial_state;
+	bool notify_busy;
 	bool rx_busy;  /* An OUT transfer is waiting for the host */
 	bool rx_ready; /* The last OUT transfer has data in rx */
 	uint8_t tx_ring[CDC_ACM_TX_RING_SIZE];
 	alignas(64) uint8_t tx_chunk[CDC_ACM_TX_CHUNK];
 	alignas(64) uint8_t rx[CDC_ACM_RX_SIZE];
+	alignas(16) struct cdc_acm_serial_state notify;
 };
 
 /*
