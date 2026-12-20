@@ -223,9 +223,12 @@ enum sample_line {
 	LINE_USB_STATS,
 	LINE_USB_INPUT,
 	TEXT_LINES,
-	/* The PSTV has no motion sensor and no touch, but remote keys */
-	LINE_REMOTE = LINE_ACCEL,
-	LINE_REMOTE_LAST = LINE_TOUCH,
+	/*
+	 * The PSTV has no sticks, motion sensor or touch, but remote keys.
+	 * Its syscon still answers the stick read with centered values.
+	 */
+	LINE_REMOTE = LINE_STICKS,
+	LINE_REMOTE_LAST = LINE_ACCEL,
 };
 
 /* Screen layout, in pixels, sized for the 960x544 panel */
@@ -873,8 +876,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	draw_label(LINE_CLOCK, "Clock");
 	draw_label(LINE_BUTTONS, "Buttons");
-	draw_label(LINE_STICKS, "Sticks");
 	if (handheld) {
+		draw_label(LINE_STICKS, "Sticks");
 		draw_label(LINE_ACCEL, "Accel");
 		draw_label(LINE_TOUCH, "Touch");
 		draw_label(LINE_USB, "USB");
@@ -893,10 +896,11 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_frame(TILT_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
 		draw_frame(TURN_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
 		draw_frame(TURN_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
+
+		draw_label_at(STICK_L_X, BOX_Y - 22, "Sticks");
+		draw_frame(STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
+		draw_frame(STICK_R_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
 	}
-	draw_label_at(STICK_L_X, BOX_Y - 22, "Sticks");
-	draw_frame(STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
-	draw_frame(STICK_R_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
 
 	while (1) {
 		struct ctrl_data ctrl;
@@ -906,9 +910,9 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		if (frame % 10 == 0)
 			draw_clock(&st);
 		draw_buttons(&st, ctrl.buttons);
-		draw_sticks(&st, &ctrl);
 
 		if (handheld) {
+			draw_sticks(&st, &ctrl);
 			draw_motion(&st);
 			draw_touch(&st);
 		}
