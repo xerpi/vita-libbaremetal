@@ -1,0 +1,397 @@
+/* SPDX-License-Identifier: MIT */
+#include <stdarg.h>
+#include <stdio.h>
+#include "cdc_acm.h"
+#include "libc.h"
+#include "timer.h"
+#include "utils.h"
+
+/* USB Communications Class 1.2 and its PSTN subclass 1.2 */
+#define USB_CLASS_COMM	     0x02
+#define USB_CLASS_CDC_DATA   0x0A
+#define USB_CDC_SUBCLASS_ACM 0x02
+#define USB_CDC_PROTO_NONE   0x00
+
+#define USB_DT_CS_INTERFACE	     0x24
+#define USB_CDC_HEADER_TYPE	     0x00
+#define USB_CDC_CALL_MANAGEMENT_TYPE 0x01
+#define USB_CDC_ACM_TYPE	     0x02
+#define USB_CDC_UNION_TYPE	     0x06
+#define USB_CDC_CAP_LINE 0x02 /* Line coding and control line state */
+
+#define USB_CDC_REQ_SET_LINE_CODING	   0x20
+#define USB_CDC_REQ_GET_LINE_CODING	   0x21
+#define USB_CDC_REQ_SET_CONTROL_LINE_STATE 0x22
+#define USB_CDC_REQ_SEND_BREAK		   0x23
+#define USB_CDC_LINE_CODING_SIZE	   7
+
+#define CDC_ACM_INTERFACE_COMM 0
+#define CDC_ACM_INTERFACE_DATA 1
+#define CDC_ACM_CONFIG_LENGTH  67
+#define CDC_ACM_NOTIFY_SIZE    16
+#define CDC_ACM_MAX_PACKET_FS  64
+#define CDC_ACM_MAX_PACKET_HS  512
+
+#define LE16(x) ((x) & 0xFF), (((x) >> 8) & 0xFF)
+
+static const uint8_t cdc_acm_device[USB_DT_DEVICE_SIZE] = {
+	USB_DT_DEVICE_SIZE,
+	USB_DT_DEVICE,
+	LE16(0x0200), /* USB 2.0 */
+	USB_CLASS_COMM,
+	0,
+	0,
+	UDC_EP0_MAX_PACKET,
+	LE16(CDC_ACM_VENDOR_ID),
+	LE16(CDC_ACM_PRODUCT_ID),
+	LE16(0x0100), /* Release 1.0 */
+	1,	      /* Manufacturer */
+	2,	      /* Product */
+	3,	      /* Serial number */
+	1,	      /* Configurations */
+};
+
+static const uint8_t cdc_acm_qualifier[USB_DT_QUALIFIER_SIZE] = {
+	USB_DT_QUALIFIER_SIZE,
+	USB_DT_DEVICE_QUALIFIER,
+	LE16(0x0200),
+	USB_CLASS_COMM,
+	0,
+	0,
+	UDC_EP0_MAX_PACKET,
+	1,
+	0,
+};
+
+/* The configuration, with interval and max packet size for each speed */
+#define CDC_ACM_CONFIG(notify_interval, max_packet)            \
+	{                                                      \
+		USB_DT_CONFIG_SIZE,                            \
+		USB_DT_CONFIG,                                 \
+		LE16(CDC_ACM_CONFIG_LENGTH),                   \
+		2, /* Interfaces */                            \
+		1, /* Configuration value */                   \
+		0,                                             \
+		USB_CONFIG_ATT_ONE | USB_CONFIG_ATT_SELFPOWER, \
+		50, /* 100 mA */                               \
+                                                               \
+		USB_DT_INTERFACE_SIZE,                         \
+		USB_DT_INTERFACE,                              \
+		CDC_ACM_INTERFACE_COMM,                        \
+		0,                                             \
+		1,                                             \
+		USB_CLASS_COMM,                                \
+		USB_CDC_SUBCLASS_ACM,                          \
+		USB_CDC_PROTO_NONE,                            \
+		0,                                             \
+                                                               \
+		5,                                             \
+		USB_DT_CS_INTERFACE,                           \
+		USB_CDC_HEADER_TYPE,                           \
+		LE16(0x0120), /* CDC 1.2 */                    \
+                                                               \
+		5,                                             \
+		USB_DT_CS_INTERFACE,                           \
+		USB_CDC_CALL_MANAGEMENT_TYPE,                  \
+		0,                                             \
+		CDC_ACM_INTERFACE_DATA,                        \
+                                                               \
+		4,                                             \
+		USB_DT_CS_INTERFACE,                           \
+		USB_CDC_ACM_TYPE,                              \
+		USB_CDC_CAP_LINE,                              \
+                                                               \
+		5,                                             \
+		USB_DT_CS_INTERFACE,                           \
+		USB_CDC_UNION_TYPE,                            \
+		CDC_ACM_INTERFACE_COMM,                        \
+		CDC_ACM_INTERFACE_DATA,                        \
+                                                               \
+		USB_DT_ENDPOINT_SIZE,                          \
+		USB_DT_ENDPOINT,                               \
+		CDC_ACM_EP_NOTIFY_IN,                          \
+		USB_ENDPOINT_XFER_INT,                         \
+		LE16(CDC_ACM_NOTIFY_SIZE),                     \
+		(notify_interval),                             \
+                                                               \
+		USB_DT_INTERFACE_SIZE,                         \
+		USB_DT_INTERFACE,                              \
+		CDC_ACM_INTERFACE_DATA,                        \
+		0,                                             \
+		2,                                             \
+		USB_CLASS_CDC_DATA,                            \
+		0,                                             \
+		0,                                             \
+		0,                                             \
+                                                               \
+		USB_DT_ENDPOINT_SIZE,                          \
+		USB_DT_ENDPOINT,                               \
+		CDC_ACM_EP_DATA_IN,                            \
+		USB_ENDPOINT_XFER_BULK,                        \
+		LE16(max_packet),                              \
+		0,                                             \
+                                                               \
+		USB_DT_ENDPOINT_SIZE,                          \
+		USB_DT_ENDPOINT,                               \
+		CDC_ACM_EP_DATA_OUT,                           \
+		USB_ENDPOINT_XFER_BULK,                        \
+		LE16(max_packet),                              \
+		0,                                             \
+	}
+
+/* 32 ms notification interval: frames at full speed, 2^(n-1) microframes at high */
+static const uint8_t cdc_acm_config_fs[CDC_ACM_CONFIG_LENGTH] =
+	CDC_ACM_CONFIG(32, CDC_ACM_MAX_PACKET_FS);
+static const uint8_t cdc_acm_config_hs[CDC_ACM_CONFIG_LENGTH] =
+	CDC_ACM_CONFIG(9, CDC_ACM_MAX_PACKET_HS);
+
+static const char *const cdc_acm_strings[] = {
+	"vita-libbaremetal",
+	"Serial port",
+	"0",
+};
+
+static struct cdc_acm *cdc_acm_from_udc(const struct udc *udc)
+{
+	return udc->driver->priv;
+}
+
+/* The callback type lets a gadget act on the controller */
+/* cppcheck-suppress constParameterCallback */
+static int cdc_acm_setup(struct udc *udc, const struct usb_setup *setup,
+			 uint8_t *buf, size_t size)
+{
+	struct cdc_acm *acm = cdc_acm_from_udc(udc);
+	struct cdc_acm_line_coding *coding = &acm->line_coding;
+
+	if ((setup->request_type & USB_TYPE_MASK) != USB_TYPE_CLASS ||
+	    (setup->request_type & USB_RECIP_MASK) != USB_RECIP_INTERFACE ||
+	    setup->index != CDC_ACM_INTERFACE_COMM) {
+		return -1;
+	}
+
+	switch (setup->request) {
+	case USB_CDC_REQ_SET_LINE_CODING:
+		if (setup->length != USB_CDC_LINE_CODING_SIZE)
+			return -1;
+		coding->rate = le_u32_load(buf);
+		coding->stop_bits = buf[4];
+		coding->parity = buf[5];
+		coding->data_bits = buf[6];
+		return 0;
+	case USB_CDC_REQ_GET_LINE_CODING:
+		if (size < USB_CDC_LINE_CODING_SIZE)
+			return -1;
+		buf[0] = coding->rate & 0xFF;
+		buf[1] = (coding->rate >> 8) & 0xFF;
+		buf[2] = (coding->rate >> 16) & 0xFF;
+		buf[3] = coding->rate >> 24;
+		buf[4] = coding->stop_bits;
+		buf[5] = coding->parity;
+		buf[6] = coding->data_bits;
+		return USB_CDC_LINE_CODING_SIZE;
+	case USB_CDC_REQ_SET_CONTROL_LINE_STATE:
+		acm->line_state = setup->value;
+		return 0;
+	case USB_CDC_REQ_SEND_BREAK:
+		return 0;
+	default:
+		return -1;
+	}
+}
+
+static void cdc_acm_drop_transfers(struct cdc_acm *acm)
+{
+	/* The bytes in flight stay in the ring and go again */
+	acm->tx_pending = 0;
+	acm->rx_busy = false;
+	acm->line_state = 0;
+}
+
+static void cdc_acm_set_config(struct udc *udc, uint8_t value)
+{
+	struct cdc_acm *acm = cdc_acm_from_udc(udc);
+	const uint16_t max_packet = udc->speed == UDC_SPEED_HIGH
+					    ? CDC_ACM_MAX_PACKET_HS
+					    : CDC_ACM_MAX_PACKET_FS;
+
+	cdc_acm_drop_transfers(acm);
+	if (value == 0)
+		return;
+
+	udc_ep_enable(udc, CDC_ACM_EP_DATA_IN, USB_ENDPOINT_XFER_BULK,
+		      max_packet, acm->transfer);
+	udc_ep_enable(udc, CDC_ACM_EP_DATA_OUT, USB_ENDPOINT_XFER_BULK,
+		      max_packet, acm->transfer);
+	udc_ep_enable(udc, CDC_ACM_EP_NOTIFY_IN, USB_ENDPOINT_XFER_INT,
+		      CDC_ACM_NOTIFY_SIZE, acm->transfer);
+}
+
+/* cppcheck-suppress constParameterCallback */
+static void cdc_acm_reset(struct udc *udc)
+{
+	cdc_acm_drop_transfers(cdc_acm_from_udc(udc));
+}
+
+int cdc_acm_init(struct cdc_acm *acm, enum udc_bus bus,
+		 enum udc_transfer transfer)
+{
+	memset(acm, 0, sizeof(*acm));
+	acm->transfer = transfer;
+	acm->line_coding.rate = 115200;
+	acm->line_coding.data_bits = 8;
+
+	acm->driver.device = cdc_acm_device;
+	acm->driver.qualifier = cdc_acm_qualifier;
+	acm->driver.config[0] = cdc_acm_config_fs;
+	acm->driver.config[1] = cdc_acm_config_hs;
+	acm->driver.strings = cdc_acm_strings;
+	acm->driver.string_count = ARRAY_SIZE(cdc_acm_strings);
+	acm->driver.setup = cdc_acm_setup;
+	acm->driver.set_config = cdc_acm_set_config;
+	acm->driver.reset = cdc_acm_reset;
+	acm->driver.priv = acm;
+
+	return udc_init(&acm->udc, bus, &acm->driver);
+}
+
+void cdc_acm_stop(struct cdc_acm *acm)
+{
+	udc_stop(&acm->udc);
+}
+
+bool cdc_acm_configured(const struct cdc_acm *acm)
+{
+	return acm->udc.state == UDC_STATE_CONFIGURED;
+}
+
+bool cdc_acm_open(const struct cdc_acm *acm)
+{
+	return cdc_acm_configured(acm) && (acm->line_state & CDC_ACM_LINE_DTR);
+}
+
+static void cdc_acm_tx(struct cdc_acm *acm)
+{
+	struct udc *udc = &acm->udc;
+	uint32_t n;
+
+	if (acm->tx_pending) {
+		const int ret = udc_ep_done(udc, CDC_ACM_EP_DATA_IN);
+		if (ret == UDC_ERROR_BUSY)
+			return;
+		if (ret >= 0) {
+			acm->tx_tail += acm->tx_pending;
+			acm->tx_sent += acm->tx_pending;
+		}
+		acm->tx_pending = 0;
+	}
+
+	n = acm->tx_head - acm->tx_tail;
+	if (n == 0)
+		return;
+	if (n > CDC_ACM_TX_CHUNK)
+		n = CDC_ACM_TX_CHUNK;
+
+	for (uint32_t i = 0; i < n; i++) {
+		acm->tx_chunk[i] = acm->tx_ring[(acm->tx_tail + i) &
+						(CDC_ACM_TX_RING_SIZE - 1)];
+	}
+	if (udc_ep_start(udc, CDC_ACM_EP_DATA_IN, acm->tx_chunk, n) == 0)
+		acm->tx_pending = n;
+}
+
+static void cdc_acm_rx(struct cdc_acm *acm)
+{
+	struct udc *udc = &acm->udc;
+
+	if (acm->rx_busy) {
+		const int ret = udc_ep_done(udc, CDC_ACM_EP_DATA_OUT);
+		if (ret == UDC_ERROR_BUSY)
+			return;
+		acm->rx_busy = false;
+		if (ret > 0) {
+			acm->rx_length = ret;
+			acm->rx_pos = 0;
+			acm->rx_ready = true;
+			acm->rx_received += ret;
+		}
+	}
+
+	if (!acm->rx_ready && udc_ep_start(udc, CDC_ACM_EP_DATA_OUT, acm->rx,
+					   sizeof(acm->rx)) == 0) {
+		acm->rx_busy = true;
+	}
+}
+
+void cdc_acm_poll(struct cdc_acm *acm)
+{
+	udc_poll(&acm->udc);
+	if (!cdc_acm_configured(acm))
+		return;
+
+	cdc_acm_tx(acm);
+	cdc_acm_rx(acm);
+}
+
+size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size)
+{
+	const uint8_t *bytes = data;
+	const uint32_t room =
+		CDC_ACM_TX_RING_SIZE - (acm->tx_head - acm->tx_tail);
+	const size_t n = size < room ? size : room;
+
+	for (size_t i = 0; i < n; i++) {
+		acm->tx_ring[(acm->tx_head + i) & (CDC_ACM_TX_RING_SIZE - 1)] =
+			bytes[i];
+	}
+	acm->tx_head += n;
+	acm->tx_dropped += size - n;
+
+	return n;
+}
+
+bool cdc_acm_flush(struct cdc_acm *acm, uint32_t timeout_us)
+{
+	const uint32_t start = timer_get_us();
+
+	while (acm->tx_head != acm->tx_tail) {
+		if (timer_get_us() - start > timeout_us)
+			return false;
+		cdc_acm_poll(acm);
+	}
+
+	return true;
+}
+
+size_t cdc_acm_read(struct cdc_acm *acm, void *buf, size_t size)
+{
+	uint8_t *bytes = buf;
+	size_t n = 0;
+
+	if (!acm->rx_ready)
+		return 0;
+
+	while (n < size && acm->rx_pos < acm->rx_length)
+		bytes[n++] = acm->rx[acm->rx_pos++];
+	if (acm->rx_pos == acm->rx_length)
+		acm->rx_ready = false;
+
+	return n;
+}
+
+int cdc_acm_printf(struct cdc_acm *acm, const char *fmt, ...)
+{
+	char buf[256];
+	va_list ap;
+	int len;
+
+	va_start(ap, fmt);
+	len = vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+
+	if (len < 0)
+		return len;
+	if ((size_t)len >= sizeof(buf))
+		len = sizeof(buf) - 1;
+	return cdc_acm_write(acm, buf, len);
+}
