@@ -715,7 +715,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	if (msif_powered)
 		syscon_msif_set_power(false);
 
-	syscon_reset_device(SYSCON_RESET_TYPE_COLD_RESET, 0);
+	syscon_cold_reset();
 
 	return 0;
 }
