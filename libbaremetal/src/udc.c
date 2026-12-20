@@ -495,18 +495,14 @@ static bool udc_setup_fin_early(const struct usb_setup *setup)
 	}
 }
 
-static const uint8_t *udc_config_descriptor(const struct udc *udc, bool other)
+static const struct usb_config_descriptor *udc_config_descriptor(
+	const struct udc *udc, bool other)
 {
 	const bool high = (udc->speed == UDC_SPEED_HIGH) != other;
 
 	if (high && udc->driver->config[1])
 		return udc->driver->config[1];
 	return udc->driver->config[0];
-}
-
-static uint32_t udc_config_length(const uint8_t *config)
-{
-	return le_u16_load(&config[2]);
 }
 
 static int udc_get_string(struct udc *udc, uint8_t index)
@@ -543,29 +539,29 @@ static int udc_get_descriptor(struct udc *udc)
 {
 	const uint8_t type = udc->setup.value >> 8;
 	const uint8_t index = udc->setup.value & 0xFF;
-	const uint8_t *config;
+	const struct usb_config_descriptor *config;
 	uint32_t len;
 
 	switch (type) {
 	case USB_DT_DEVICE:
-		udc->ep0_data = udc->driver->device;
+		udc->ep0_data = (const uint8_t *)udc->driver->device;
 		return USB_DT_DEVICE_SIZE;
 	case USB_DT_CONFIG:
 		if (index != 0)
 			return -1;
 		config = udc_config_descriptor(udc, false);
-		udc->ep0_data = config;
-		return udc_config_length(config);
+		udc->ep0_data = (const uint8_t *)config;
+		return config->total_length;
 	case USB_DT_DEVICE_QUALIFIER:
 		if (!udc->driver->qualifier)
 			return -1;
-		udc->ep0_data = udc->driver->qualifier;
+		udc->ep0_data = (const uint8_t *)udc->driver->qualifier;
 		return USB_DT_QUALIFIER_SIZE;
 	case USB_DT_OTHER_SPEED_CONFIG:
 		if (index != 0 || !udc->driver->qualifier)
 			return -1;
 		config = udc_config_descriptor(udc, true);
-		len = udc_config_length(config);
+		len = config->total_length;
 		if (len > sizeof(udc->ep0_buf))
 			return -1;
 		memcpy(udc->ep0_buf, config, len);
@@ -609,7 +605,7 @@ static void udc_ep_halt(struct udc *udc, uint8_t address, bool halt)
 static int udc_feature(struct udc *udc, bool set)
 {
 	const struct usb_setup *setup = &udc->setup;
-	const uint8_t attributes = udc->driver->config[0][7];
+	const uint8_t attributes = udc->driver->config[0]->attributes;
 
 	switch (setup->request_type & USB_RECIP_MASK) {
 	case USB_RECIP_DEVICE:
@@ -648,8 +644,10 @@ static int udc_get_status(struct udc *udc)
 
 	switch (setup->request_type & USB_RECIP_MASK) {
 	case USB_RECIP_DEVICE:
-		if (udc->driver->config[0][7] & USB_CONFIG_ATT_SELFPOWER)
+		if (udc->driver->config[0]->attributes &
+		    USB_CONFIG_ATT_SELFPOWER) {
 			status |= USB_STATUS_SELF_POWERED;
+		}
 		if (udc->remote_wakeup)
 			status |= USB_STATUS_REMOTE_WAKEUP;
 		break;
@@ -698,7 +696,8 @@ static int udc_set_address(struct udc *udc)
 static int udc_set_configuration(struct udc *udc)
 {
 	const uint16_t value = udc->setup.value;
-	const uint8_t config_value = udc->driver->config[0][5];
+	const uint8_t config_value =
+		udc->driver->config[0]->configuration_value;
 
 	if (udc->state < UDC_STATE_ADDRESS)
 		return -1;
@@ -736,8 +735,10 @@ static int udc_set_configuration(struct udc *udc)
 static int udc_set_interface(struct udc *udc)
 {
 	const struct usb_setup *setup = &udc->setup;
-	const uint8_t *config = udc_config_descriptor(udc, false);
-	const uint32_t total = le_u16_load(&config[2]);
+	const struct usb_config_descriptor *head =
+		udc_config_descriptor(udc, false);
+	const uint8_t *config = (const uint8_t *)head;
+	const uint32_t total = head->total_length;
 	bool found = false;
 	bool inside = false;
 

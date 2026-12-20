@@ -244,10 +244,10 @@ int cdc_acm_init(struct cdc_acm *acm, enum udc_bus bus,
 	acm->line_coding.rate = 115200;
 	acm->line_coding.data_bits = 8;
 
-	acm->driver.device = cdc_acm_device;
-	acm->driver.qualifier = cdc_acm_qualifier;
-	acm->driver.config[0] = cdc_acm_config_fs;
-	acm->driver.config[1] = cdc_acm_config_hs;
+	acm->driver.device = (const void *)cdc_acm_device;
+	acm->driver.qualifier = (const void *)cdc_acm_qualifier;
+	acm->driver.config[0] = (const void *)cdc_acm_config_fs;
+	acm->driver.config[1] = (const void *)cdc_acm_config_hs;
 	acm->driver.strings = cdc_acm_strings;
 	acm->driver.string_count = ARRAY_SIZE(cdc_acm_strings);
 	acm->driver.setup = cdc_acm_setup;

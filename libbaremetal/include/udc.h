@@ -89,6 +89,74 @@ enum udc_bus {
 #define USB_STATUS_REMOTE_WAKEUP 0x0002
 #define USB_STATUS_HALTED	 0x0001
 
+/* Standard descriptors, little endian like the CPU */
+struct [[gnu::packed]] usb_device_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint16_t bcd_usb;
+	uint8_t device_class;
+	uint8_t device_subclass;
+	uint8_t device_protocol;
+	uint8_t max_packet_size0;
+	uint16_t vendor_id;
+	uint16_t product_id;
+	uint16_t bcd_device;
+	uint8_t manufacturer_string;
+	uint8_t product_string;
+	uint8_t serial_string;
+	uint8_t num_configurations;
+};
+static_assert(sizeof(struct usb_device_descriptor) == USB_DT_DEVICE_SIZE);
+
+struct [[gnu::packed]] usb_qualifier_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint16_t bcd_usb;
+	uint8_t device_class;
+	uint8_t device_subclass;
+	uint8_t device_protocol;
+	uint8_t max_packet_size0;
+	uint8_t num_configurations;
+	uint8_t reserved;
+};
+static_assert(sizeof(struct usb_qualifier_descriptor) == USB_DT_QUALIFIER_SIZE);
+
+/* The head of a configuration, its interfaces and endpoints follow */
+struct [[gnu::packed]] usb_config_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint16_t total_length;
+	uint8_t num_interfaces;
+	uint8_t configuration_value;
+	uint8_t configuration_string;
+	uint8_t attributes;
+	uint8_t max_power; /* In 2 mA units */
+};
+static_assert(sizeof(struct usb_config_descriptor) == USB_DT_CONFIG_SIZE);
+
+struct [[gnu::packed]] usb_interface_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint8_t interface_number;
+	uint8_t alternate_setting;
+	uint8_t num_endpoints;
+	uint8_t interface_class;
+	uint8_t interface_subclass;
+	uint8_t interface_protocol;
+	uint8_t interface_string;
+};
+static_assert(sizeof(struct usb_interface_descriptor) == USB_DT_INTERFACE_SIZE);
+
+struct [[gnu::packed]] usb_endpoint_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint8_t endpoint_address;
+	uint8_t attributes;
+	uint16_t max_packet_size;
+	uint8_t interval;
+};
+static_assert(sizeof(struct usb_endpoint_descriptor) == USB_DT_ENDPOINT_SIZE);
+
 /* The 8 byte SETUP packet of a control transfer */
 struct usb_setup {
 	uint8_t request_type;
@@ -127,11 +195,14 @@ struct udc;
  * class and vendor requests to setup.
  */
 struct udc_driver {
-	const uint8_t *device; /* Device descriptor */
-	const uint8_t
-		*qualifier; /* Device qualifier, nullptr for full speed only */
-	/* The whole configuration at full and at high speed, value 1 */
-	const uint8_t *config[2];
+	const struct usb_device_descriptor *device;
+	/* Device qualifier, nullptr for full speed only */
+	const struct usb_qualifier_descriptor *qualifier;
+	/*
+	 * The whole configuration at full and at high speed, value 1. Its
+	 * interfaces and endpoints follow the head, total_length bytes in all.
+	 */
+	const struct usb_config_descriptor *config[2];
 	/* ASCII strings for string descriptors 1 and up, sent in UTF-16LE */
 	const char *const *strings;
 	uint8_t string_count;
