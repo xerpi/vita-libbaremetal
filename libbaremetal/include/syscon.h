@@ -23,6 +23,7 @@
 #define SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION  0x3B7
 #define SYSCON_CMD_SET_HDMI_CDC_HPD	      0x886
 #define SYSCON_CMD_MOTION_SET_POWER	      0x887
+#define SYSCON_CMD_GC_SET_POWER		      0x888
 #define SYSCON_CMD_CTRL_DEVICE_RESET	      0x88F
 #define SYSCON_CMD_MSIF_SET_POWER	      0x89B
 
@@ -61,6 +62,7 @@ const uint8_t *syscon_get_hardware_flags(void);
 void syscon_reset_device(int type, int mode);
 void syscon_set_hdmi_cdc_hpd(bool enable);
 void syscon_msif_set_power(bool enable);
+void syscon_gc_set_power(bool enable);
 int syscon_motion_set_power(bool enable);
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 

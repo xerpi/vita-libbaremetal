@@ -24,6 +24,9 @@
 #define SDIF_CLOCK_DIV_IDENTIFY 64
 #define SDIF_BASE_CLOCK_HZ	48000000
 
+/* Time for the slot supply to settle, as Linux waits in mmc_power_up() */
+#define SDIF_SLOT_POWER_ON_MS 10
+
 /* Longest wait for the card detect of a soldered on card after the reset */
 #define SDIF_DETECT_TIMEOUT_MS	     100
 /* JESD84 gives the eMMC 1 s to finish powering up */
@@ -57,6 +60,8 @@ struct sdif_host_info {
 	bool non_removable;    /* Soldered on, the card is always there */
 	bool secure_reset;     /* The secure world finishes the reset */
 	uint32_t stable_tries; /* Polls for a stable card detect */
+	/* Switches the slot supply, when it does not come with the board */
+	void (*set_power)(bool enable);
 	/* Pervasive config on SoC revision 0, handheld and PSTV */
 	int16_t config[2];
 	/* Pervasive mode on SoC revision 1, before the Vita 2000 and from it */
@@ -80,6 +85,7 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.cards = SDIF_SLOT_SD,
 		/* The game card slot gives up early */
 		.stable_tries = 102,
+		.set_power = syscon_gc_set_power,
 		.config = { 0x200, 0 },
 		/* TODO: mode 6 when the slot holds an SD card */
 		.mode = { 2, 3 },
@@ -264,6 +270,11 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 	sdif_wait_card_stable(host);
 
 	if (sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT) {
+		if (sdif_hosts[host].set_power) {
+			sdif_hosts[host].set_power(true);
+			mdelay(SDIF_SLOT_POWER_ON_MS);
+		}
+
 		tmp8 = sdhci_readb(host, SDHCI_POWER_CONTROL);
 		tmp8 &= ~SDHCI_POWER_ON;
 		sdhci_writeb(host, tmp8, SDHCI_POWER_CONTROL);

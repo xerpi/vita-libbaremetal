@@ -291,6 +291,13 @@ void syscon_msif_set_power(bool enable)
 		   0);
 }
 
+void syscon_gc_set_power(bool enable)
+{
+	const uint8_t param = enable;
+
+	syscon_cmd(SYSCON_CMD_GC_SET_POWER, &param, sizeof(param), nullptr, 0);
+}
+
 int syscon_motion_set_power(bool enable)
 {
 	const uint8_t param = enable;
