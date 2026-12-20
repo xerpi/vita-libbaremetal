@@ -27,7 +27,7 @@
 /* Time for the slot supply to settle, as Linux waits in mmc_power_up() */
 #define SDIF_SLOT_POWER_ON_MS 10
 
-/* Longest wait for the card detect of a soldered on card after the reset */
+/* Longest wait for the card detect to settle and see a card after a reset */
 #define SDIF_DETECT_TIMEOUT_MS	     100
 /* JESD84 gives the eMMC 1 s to finish powering up */
 #define SDIF_EMMC_OP_COND_TIMEOUT_MS 1000
@@ -55,11 +55,10 @@
  */
 struct sdif_host_info {
 	void *base;
-	uint32_t voltages;     /* MMC_VDD_* the slot supplies */
-	uint8_t cards;	       /* SDIF_SLOT_* */
-	bool non_removable;    /* Soldered on, the card is always there */
-	bool secure_reset;     /* The secure world finishes the reset */
-	uint32_t stable_tries; /* Polls for a stable card detect */
+	uint32_t voltages;  /* MMC_VDD_* the slot supplies */
+	uint8_t cards;	    /* SDIF_SLOT_* */
+	bool non_removable; /* Soldered on, the card is always there */
+	bool secure_reset;  /* The secure world finishes the reset */
 	/* Switches the slot supply, when it does not come with the board */
 	void (*set_power)(bool enable);
 	/* Pervasive config on SoC revision 0, handheld and PSTV */
@@ -75,7 +74,6 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.cards = SDIF_SLOT_MMC,
 		.non_removable = true,
 		.secure_reset = true,
-		.stable_tries = POLL_TRIES,
 		.config = { 0x200, 0x200 },
 		.mode = { 4, 5 },
 	},
@@ -83,8 +81,6 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.base = SDIF_GC_BASE,
 		.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
 		.cards = SDIF_SLOT_SD,
-		/* The game card slot gives up early */
-		.stable_tries = 102,
 		.set_power = syscon_gc_set_power,
 		.config = { 0x200, 0 },
 		/* TODO: mode 6 when the slot holds an SD card */
@@ -94,7 +90,6 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.base = SDIF_WLAN_BT_BASE,
 		.voltages = MMC_VDD_165_195,
 		.cards = SDIF_SLOT_SDIO,
-		.stable_tries = POLL_TRIES,
 		.config = { SDIF_NO_SETTING, 0 },
 		.mode = { 2, 3 },
 	},
@@ -102,7 +97,6 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.base = SDIF_MICRO_SD_BASE,
 		.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
 		.cards = SDIF_SLOT_SD,
-		.stable_tries = POLL_TRIES,
 		.config = { SDIF_NO_SETTING, 0 },
 		.mode = { SDIF_NO_SETTING, SDIF_NO_SETTING },
 	},
@@ -143,11 +137,22 @@ static inline void sdhci_writel(enum sdif_host host, uint32_t val, uint32_t reg)
 	write32(val, sdif_registers(host) + reg);
 }
 
+/*
+ * The card detect has settled once it is stable and the card present bit has
+ * caught up with the pin, which it trails by up to tens of microseconds
+ */
+static bool sdif_card_detect_settled(enum sdif_host host)
+{
+	const uint32_t state = sdhci_readl(host, SDHCI_PRESENT_STATE);
+
+	return (state & SDHCI_CARD_STATE_STABLE) &&
+	       !(state & SDHCI_CARD_PRESENT) ==
+		       !(state & SDHCI_CARD_DETECT_PIN_LEVEL);
+}
+
 static void sdif_wait_card_stable(enum sdif_host host)
 {
-	POLL_UNTIL(sdhci_readl(host, SDHCI_PRESENT_STATE) &
-			   SDHCI_CARD_STATE_STABLE,
-		   sdif_hosts[host].stable_tries);
+	POLL_UNTIL_MS(sdif_card_detect_settled(host), SDIF_DETECT_TIMEOUT_MS);
 }
 
 /* Per SoC revision and model setup before the host is put into reset */
