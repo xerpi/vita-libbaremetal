@@ -22,7 +22,8 @@
 #include <baremetal/utils.h>
 #include <baremetal/hdmi.h>
 #include <baremetal/cec.h>
-#include "log.h"
+#include <baremetal/uart.h>
+#include "sample_log.h"
 
 static const uint8_t msif_key[32] = {
 	0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5, 0x2F, 0x4F, 0xA2, 0x8B,
@@ -478,6 +479,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	pervasive_i2c_reset_disable(1);
 
 	uart_init(0, 115200);
+	sample_log_init();
 
 	LOG("Baremetal payload started!\n");
 
