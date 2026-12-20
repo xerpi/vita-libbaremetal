@@ -35,7 +35,11 @@ enum dsi_panel {
 #define DSI_VIC_1080P30	   0x8710
 #define DSI_VIC_1080P24	   0x8730
 #define DSI_VIC_1080P25	   0x8790
-#define DSI_VIC_720P60_ALT 0x8900 /* 1280x720, alternate timing */
+/*
+ * A 1280x720 panel timing for the head 1 program with fixed blanking
+ * packets, not a CEA mode. HDMI sinks do not show it, through either program.
+ */
+#define DSI_VIC_720P60_ALT 0x8900
 
 /* The timing of a VIC, in pixels and lines */
 struct dsi_timing {
