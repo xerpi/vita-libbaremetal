@@ -965,8 +965,10 @@ static void udc_handle_suspend_resume(struct udc *udc)
 	} else if (!udc->suspended) {
 		udc->suspended = true;
 		udc->stats.suspends++;
-		udc_write(udc, UDC_POWER_SUSPEND, UDC_REG_POWER_CONTROL);
-		/* The transfers in flight are lost */
+		/*
+		 * The transfers in flight are lost. Abort them while the
+		 * controller still runs its commands, then suspend the PHY.
+		 */
 		for (int n = 1; n < UDC_MAX_ENDPOINTS; n++) {
 			if (udc->ep[n].busy) {
 				udc_ep_abort(
@@ -974,6 +976,7 @@ static void udc_handle_suspend_resume(struct udc *udc)
 					n | (udc->ep[n].in ? USB_DIR_IN : 0));
 			}
 		}
+		udc_write(udc, UDC_POWER_SUSPEND, UDC_REG_POWER_CONTROL);
 	}
 }
 
