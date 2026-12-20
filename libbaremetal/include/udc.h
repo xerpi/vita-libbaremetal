@@ -232,9 +232,9 @@ struct udc {
 };
 
 /*
- * Set the bus up for the gadget driver, after syscon_init() and the GPIO
- * clock. The controller starts detached, udc_poll() attaches it when a host
- * shows up.
+ * Set the bus up for the gadget driver, after sysroot_init(), syscon_init()
+ * and the GPIO clock. The controller starts detached, udc_poll() attaches it
+ * when a host shows up. The PSTV has no bus 2.
  */
 int udc_init(struct udc *udc, enum udc_bus bus,
 	     const struct udc_driver *driver);

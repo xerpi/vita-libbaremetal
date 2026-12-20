@@ -4,6 +4,7 @@
 #include "libc.h"
 #include "pervasive.h"
 #include "syscon.h"
+#include "sysroot.h"
 #include "timer.h"
 #include "utils.h"
 
@@ -388,6 +389,9 @@ int udc_init(struct udc *udc, enum udc_bus bus, const struct udc_driver *driver)
 	    !driver->device || !driver->config[0]) {
 		return UDC_ERROR_ARGUMENT;
 	}
+	/* Bus 2 drives the multi connector, the PSTV has none */
+	if (bus == UDC_BUS_2 && sysroot_model_is_dolce())
+		return UDC_ERROR_ARGUMENT;
 
 	memset(udc, 0, sizeof(*udc));
 	udc->bus = bus;
