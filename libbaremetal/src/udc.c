@@ -1084,7 +1084,7 @@ void udc_poll(struct udc *udc)
 			udc_attach(udc);
 		return;
 	case UDC_STATE_CHARGER:
-		if (!udc_power_pin())
+		if (!pervasive_usb_vbus(udc->bus))
 			udc->state = UDC_STATE_DETACHED;
 		return;
 	default:
@@ -1096,11 +1096,14 @@ void udc_poll(struct udc *udc)
 		return;
 	}
 
-	/* Power on the multi connector but no host on the data lines */
+	/*
+	 * VBUS but no host on the data lines, or the power pin already gone:
+	 * a charger. It stays one until VBUS goes away.
+	 */
 	if (udc->board != 0 && udc->charger_check && !udc->host_checked &&
 	    timer_get_us() - udc->attach_us >= UDC_HOST_CHECK_MS * 1000) {
 		udc->host_checked = true;
-		if (udc_power_pin() &&
+		if (!udc_power_pin() ||
 		    gpio_port_read(GPIO_BUS_0, UDC_GPIO_HOST) == 0) {
 			udc_detach(udc, UDC_STATE_CHARGER);
 			return;
