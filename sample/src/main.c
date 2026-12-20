@@ -217,6 +217,7 @@ enum sample_line {
 	LINE_TOUCH,
 	LINE_USB,
 	LINE_USB_STATS,
+	LINE_USB_INPUT,
 	TEXT_LINES,
 	/* The PSTV has no motion sensor and no touch, but remote keys */
 	LINE_REMOTE = LINE_ACCEL,
@@ -752,6 +753,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_label(LINE_ACCEL, "Accel");
 		draw_label(LINE_TOUCH, "Touch");
 		draw_label(LINE_USB, "USB");
+		draw_label(LINE_USB_INPUT, "Input");
 	} else if (st.cec_on) {
 		draw_label(LINE_REMOTE, "Remote");
 		draw_label(LINE_REMOTE_LAST, "Last");
@@ -794,6 +796,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			draw_text(&st, LINE_USB, "serial port %s",
 				  sample_log_usb_state());
 			draw_text(&st, LINE_USB_STATS, "%s", usb_stats);
+			draw_text(&st, LINE_USB_INPUT, "%s",
+				  sample_log_usb_input());
 		}
 
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))

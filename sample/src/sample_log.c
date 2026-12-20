@@ -9,6 +9,8 @@
 #define SAMPLE_LOG_UART_BUS 0
 /* How long sample_log_stop() waits for an open port to take the log */
 #define SAMPLE_LOG_FLUSH_US 500000
+/* As much of the last input line as fits on the screen */
+#define SAMPLE_INPUT_COLS   48
 
 struct log sample_log;
 
@@ -16,6 +18,10 @@ static struct log_uart sample_log_uart;
 static struct cdc_acm sample_usb;
 static struct log_cdc_acm sample_log_usb;
 static bool sample_usb_on;
+static char sample_input[SAMPLE_INPUT_COLS + 1];
+static size_t sample_input_len;
+/* The last line has ended, the next character starts a new one */
+static bool sample_input_done;
 
 void sample_log_init(void)
 {
@@ -36,9 +42,33 @@ void sample_log_init_usb(void)
 	sample_usb_on = true;
 }
 
+/* Add a character to the input line, the oldest go when it is full */
+static void sample_input_add(char c)
+{
+	if (c == '\r' || c == '\n') {
+		sample_input_done = true;
+		return;
+	}
+	if (c < ' ' || c > '~')
+		return;
+
+	if (sample_input_done) {
+		sample_input_len = 0;
+		sample_input_done = false;
+	}
+	if (sample_input_len == SAMPLE_INPUT_COLS) {
+		for (size_t i = 1; i < SAMPLE_INPUT_COLS; i++)
+			sample_input[i - 1] = sample_input[i];
+		sample_input_len--;
+	}
+	sample_input[sample_input_len++] = c;
+	sample_input[sample_input_len] = 0;
+}
+
 void sample_log_poll(void)
 {
-	uint8_t buf[64];
+	char buf[64];
+	size_t n;
 
 	log_poll(&sample_log);
 	if (!sample_usb_on)
@@ -46,13 +76,19 @@ void sample_log_poll(void)
 
 	/*
 	 * The port takes no more data from the host until the last data is
-	 * read. Nothing here reads it, so drop it, or the host's writes wait
-	 * forever. A terminal that waits for its output to go out, as picocom
-	 * and stty do when they set up the port, then hangs. The tty echoing
-	 * the log back before the terminal turns echo off is enough for that.
+	 * read, so read it all, or the host's writes wait forever. A terminal
+	 * that waits for its output to go out, as picocom and stty do when
+	 * they set up the port, then hangs. The tty echoing the log back
+	 * before the terminal turns echo off is enough for that.
 	 */
-	while (cdc_acm_read(&sample_usb, buf, sizeof(buf)))
-		;
+	while ((n = cdc_acm_read(&sample_usb, buf, sizeof(buf))))
+		for (size_t i = 0; i < n; i++)
+			sample_input_add(buf[i]);
+}
+
+const char *sample_log_usb_input(void)
+{
+	return sample_input;
 }
 
 void sample_log_stop(void)
