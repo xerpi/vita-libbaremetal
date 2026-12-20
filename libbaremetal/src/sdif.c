@@ -882,8 +882,7 @@ static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 static bool sdif_range_ok(const struct sdif_device *dev, uint32_t sector,
 			  uint32_t count)
 {
-	return dev->host == SDIF_HOST_EMMC && sector < dev->sectors &&
-	       count <= dev->sectors - sector;
+	return sector < dev->sectors && count <= dev->sectors - sector;
 }
 
 int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,

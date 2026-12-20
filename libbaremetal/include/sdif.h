@@ -40,7 +40,7 @@ struct sdif_device {
 	uint32_t ocr;	   /* The eMMC OCR, MMC_OCR_ACCESS_SECTOR and more */
 	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
-	uint32_t sectors;  /* Size of the eMMC user area in 512 byte sectors */
+	uint32_t sectors;  /* eMMC user area in 512 byte sectors, else 0 */
 	uint8_t card_type; /* EXT_CSD CARD_TYPE, the eMMC bus speeds */
 	uint32_t clock_hz; /* The eMMC bus clock after sdif_init() */
 	uint8_t bus_width; /* And its width, 1 or 8 bits */
