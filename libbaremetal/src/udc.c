@@ -1055,10 +1055,17 @@ static void udc_fifo_service(struct udc *udc, uint32_t n)
 
 	if (count != 0)
 		return;
-	if (ep->last)
-		udc_ep_finish(ep, ep->done);
-	else
+	if (!ep->last) {
 		udc_fifo_write_packet(udc, n);
+		return;
+	}
+	/*
+	 * The count is that of the buffer the CPU fills, the other one of a
+	 * double buffered endpoint can still hold the last packet
+	 */
+	if (udc_read(udc, UDC_REG_EP_SIZE(n)) & UDC_EP_SIZE_DATA)
+		return;
+	udc_ep_finish(ep, ep->done);
 }
 
 static void udc_dma_service(struct udc *udc, uint32_t n)
