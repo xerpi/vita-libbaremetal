@@ -715,6 +715,36 @@ static int udc_set_configuration(struct udc *udc)
 }
 
 /*
+ * Alternate setting 0 of an interface, the only one there is. The endpoints
+ * of the interface start again from DATA0.
+ */
+static int udc_set_interface(struct udc *udc)
+{
+	const struct usb_setup *setup = &udc->setup;
+	const uint8_t *config = udc_config_descriptor(udc, false);
+	const uint32_t total = le_u16_load(&config[2]);
+	bool found = false;
+	bool inside = false;
+
+	if (udc->state != UDC_STATE_CONFIGURED || setup->value != 0)
+		return -1;
+
+	for (uint32_t i = 0; i + 1 < total && config[i] >= 2; i += config[i]) {
+		const uint8_t type = config[i + 1];
+
+		if (type == USB_DT_INTERFACE) {
+			inside = config[i + 2] == setup->index;
+			found |= inside;
+		} else if (type == USB_DT_ENDPOINT && inside) {
+			if (udc_find_ep(udc, config[i + 2]))
+				udc_ep_halt(udc, config[i + 2], false);
+		}
+	}
+
+	return found ? 0 : -1;
+}
+
+/*
  * A standard request. Returns the length of the IN reply in ep0_data, 0 for
  * none, or a negative value to stall.
  */
@@ -746,9 +776,7 @@ static int udc_standard_request(struct udc *udc)
 		udc->ep0_buf[0] = 0;
 		return 1;
 	case USB_REQ_SET_INTERFACE:
-		if (udc->state != UDC_STATE_CONFIGURED || setup->value != 0)
-			return -1;
-		return 0;
+		return udc_set_interface(udc);
 	default:
 		return -1;
 	}
