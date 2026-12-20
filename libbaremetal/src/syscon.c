@@ -37,6 +37,9 @@
 /* How many resends to accept before giving up, a second of resend delays */
 #define SYSCON_MAX_TRIES 50
 
+/* How long the device can keep running after syscon took a cold reset */
+#define SYSCON_COLD_RESET_WAIT_MS 1000
+
 /* How many times syscon_init() sends each command before giving up */
 #define SYSCON_INIT_TRIES 10
 
@@ -273,6 +276,15 @@ const uint8_t *syscon_get_hardware_flags(void)
 void syscon_reset_device(int type, int mode)
 {
 	smc(SMC_RESET_DEVICE, type, mode, 0, 0);
+}
+
+int syscon_cold_reset(void)
+{
+	if (syscon_cmd(SYSCON_CMD_COLD_RESET, nullptr, 0, nullptr, 0) < 0)
+		return -1;
+
+	mdelay(SYSCON_COLD_RESET_WAIT_MS);
+	return -1;
 }
 
 void syscon_set_hdmi_cdc_hpd(bool enable)
