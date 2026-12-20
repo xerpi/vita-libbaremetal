@@ -19,13 +19,17 @@ struct display_config {
 	uint32_t height;
 };
 
-/* Start the head and its planes, nothing is shown until a framebuffer is set */
-void display_init(enum display_type type);
+/*
+ * Start the head and its planes, nothing is shown until a framebuffer is set.
+ * Returns -1 when HDMI started without a TV, or hdmi_connect() failed. The
+ * head and the planes run anyway, hdmi_hotplug_poll() connects later.
+ */
+int display_init(enum display_type type);
 /*
  * The same for HDMI in a DSI_VIC_* mode, the framebuffer then has the size of
  * the mode. display_init() starts HDMI in DSI_VIC_720P60.
  */
-void display_init_hdmi(uint32_t vic);
+int display_init_hdmi(uint32_t vic);
 /*
  * Show the BGRX8888 framebuffer at paddr right away. pitch is in pixels and
  * at least the width aligned to 16, 0 picks that.

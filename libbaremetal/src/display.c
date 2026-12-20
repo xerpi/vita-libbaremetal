@@ -180,13 +180,15 @@ static void display_start_lcd(uint32_t vic)
 	lcd_init();
 }
 
-static void display_start_hdmi(uint32_t vic)
+static int display_start_hdmi(uint32_t vic)
 {
 	display_start_dsi(DSI_HEAD_HDMI, vic, 0);
 	hdmi_init();
 
-	if (hdmi_get_hpd_state())
-		hdmi_connect(vic);
+	if (!hdmi_get_hpd_state())
+		return -1;
+
+	return hdmi_connect(vic);
 }
 
 /* The framebuffer size of the mode and the planes of its bus */
@@ -209,13 +211,15 @@ static void display_setup(enum iftu_bus bus, uint32_t vic)
 	display_iftu_setup(bus, interlaced);
 }
 
-void display_init_hdmi(uint32_t vic)
+int display_init_hdmi(uint32_t vic)
 {
-	display_start_hdmi(vic);
+	const int ret = display_start_hdmi(vic);
+
 	display_setup(IFTU_BUS_HDMI, vic);
+	return ret;
 }
 
-void display_init(enum display_type type)
+int display_init(enum display_type type)
 {
 	const uint32_t vic = DSI_VIC_PANEL_60HZ;
 
@@ -227,11 +231,11 @@ void display_init(enum display_type type)
 		display_start_lcd(vic);
 		break;
 	case DISPLAY_TYPE_HDMI:
-		display_init_hdmi(DSI_VIC_720P60);
-		return;
+		return display_init_hdmi(DSI_VIC_720P60);
 	}
 
 	display_setup(IFTU_BUS_OLED_LCD, vic);
+	return 0;
 }
 
 void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
