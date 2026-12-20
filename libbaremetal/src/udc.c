@@ -169,6 +169,10 @@
 #define UDC_HW_BOARD2_MASK_B  0xFF0000
 #define UDC_HW_BOARD2_VALUE_B 0x900000
 
+/* PHY settings the first kind of board 2 needs in device mode */
+#define UDC_BOARD2_PHY_CONFIG0 0x80C47064
+#define UDC_BOARD2_PHY_CONFIG1 0x18
+
 static uint32_t udc_read(const struct udc *udc, uint32_t reg)
 {
 	return read32(udc->base + reg);
@@ -406,6 +410,12 @@ int udc_init(struct udc *udc, enum udc_bus bus, const struct udc_driver *driver)
 		gpio_set_port_mode(GPIO_BUS_1, UDC_GPIO1_DATA,
 				   GPIO_PORT_MODE_OUTPUT);
 		gpio_port_clear(GPIO_BUS_1, UDC_GPIO1_DATA);
+	}
+	if (bus == UDC_BUS_2 &&
+	    (syscon_get_hardware_info() & UDC_HW_BOARD2_MASK_A) ==
+		    UDC_HW_BOARD2_VALUE_A) {
+		pervasive_usb_set_phy_config(bus, UDC_BOARD2_PHY_CONFIG0,
+					     UDC_BOARD2_PHY_CONFIG1);
 	}
 
 	/* Off the bus first, so that the host sees whatever ran before go */
