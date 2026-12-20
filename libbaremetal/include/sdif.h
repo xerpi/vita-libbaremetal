@@ -37,14 +37,17 @@ struct sdif_device {
 	enum sdif_host host;
 	uint32_t voltages; /* MMC_VDD_* the host supplies */
 	uint32_t version;  /* SD_VERSION_* of an SD card */
-	uint32_t ocr;	   /* The MMC OCR, MMC_OCR_ACCESS_SECTOR and more */
+	uint32_t ocr;	   /* The MMC or SDIO OCR, MMC_OCR_* and more */
 	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
 	uint32_t sectors;  /* MMC user area in 512 byte sectors, else 0 */
 	uint8_t card_type; /* EXT_CSD CARD_TYPE, the MMC bus speeds */
-	uint32_t clock_hz; /* The MMC bus clock after sdif_init() */
+	uint32_t clock_hz; /* The bus clock after sdif_init() */
 	uint8_t bus_width; /* And its width, 1, 4 or 8 bits */
-	uint16_t rca;	   /* Relative card address of the selected MMC */
+	uint16_t rca;	   /* Relative card address of the selected card */
+	uint8_t functions; /* SDIO functions besides function 0 */
+	uint16_t vendor;   /* SDIO manufacturer id, from the CIS */
+	uint16_t device;   /* SDIO card id, from the CIS */
 	bool dma;	   /* Sector transfers by ADMA2, see sdif_set_dma() */
 	/* The caller's ADMA2 table, see sdif_set_dma_descriptors() */
 	struct sdhci_adma2_desc *dma_desc;

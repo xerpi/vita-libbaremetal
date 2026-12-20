@@ -40,6 +40,11 @@
 /* The address the host gives an MMC */
 #define SDIF_MMC_RCA		    1
 
+/* The SDIO spec gives a card 1 s to finish powering up */
+#define SDIF_SDIO_OP_COND_TIMEOUT_MS 1000
+/* Most CIS tuples looked at for the manufacturer ids */
+#define SDIF_SDIO_CIS_MAX_TUPLES     64
+
 /* Longest wait for the FIFO or the end of a transfer */
 #define SDIF_DATA_TIMEOUT_MS 1000
 
@@ -795,6 +800,222 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	return sdif_mmc_set_bus(dev);
 }
 
+/* CMD52, one byte of an SDIO function, out may be null */
+static int sdif_io_rw_direct(const struct sdif_device *dev, bool write,
+			     uint8_t function, uint32_t addr, uint8_t in,
+			     uint8_t *out)
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = SD_IO_RW_DIRECT,
+		.cmdarg = SDIO_RW_DIRECT_ARG(write, function, addr, in),
+		.resp_type = MMC_RSP_R5,
+	};
+	const int ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+
+	if (ret)
+		return ret;
+	if (cmd.response[0] & SDIO_R5_ERRORS)
+		return SDIF_ERROR_COMM;
+	if (out)
+		*out = SDIO_R5_DATA(cmd.response[0]);
+
+	return 0;
+}
+
+static int sdif_io_read(const struct sdif_device *dev, uint8_t function,
+			uint32_t addr, uint8_t *value)
+{
+	return sdif_io_rw_direct(dev, false, function, addr, 0, value);
+}
+
+static int sdif_io_write(const struct sdif_device *dev, uint8_t function,
+			 uint32_t addr, uint8_t value)
+{
+	return sdif_io_rw_direct(dev, true, function, addr, value, nullptr);
+}
+
+/*
+ * CMD5 until the card is powered up, asking for the voltages it offers. An
+ * SDIO chip has a supply of its own, the host only drives its signals.
+ */
+static int sdif_sdio_send_op_cond(struct sdif_device *dev)
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = SD_IO_SEND_OP_COND,
+		.resp_type = MMC_RSP_R4,
+	};
+	int ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+
+	if (ret)
+		return ret;
+
+	const uint32_t voltages = cmd.response[0] & SDIO_OCR_VOLTAGES;
+	const uint32_t start = timer_get_us();
+
+	do {
+		cmd.cmdidx = SD_IO_SEND_OP_COND;
+		cmd.cmdarg = voltages;
+		cmd.resp_type = MMC_RSP_R4;
+		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+		if (!ret && (cmd.response[0] & SDIO_OCR_READY)) {
+			dev->ocr = cmd.response[0];
+			return 0;
+		}
+		mdelay(1);
+	} while (timer_get_us() - start < SDIF_SDIO_OP_COND_TIMEOUT_MS * 1000);
+
+	return SDIF_ERROR_TIMEOUT;
+}
+
+/* The manufacturer and card ids, from the MANFID tuple of the common CIS */
+static int sdif_sdio_read_ids(struct sdif_device *dev)
+{
+	uint8_t byte, body[4];
+	uint32_t ptr = 0;
+	int ret;
+
+	for (int i = 0; i < 3; i++) {
+		ret = sdif_io_read(dev, 0, SDIO_CCCR_CIS + i, &byte);
+		if (ret)
+			return ret;
+		ptr |= (uint32_t)byte << (8 * i);
+	}
+
+	for (int n = 0; n < SDIF_SDIO_CIS_MAX_TUPLES; n++) {
+		uint8_t code, size;
+
+		if (ptr + 1 > SDIO_MAX_ADDRESS)
+			return SDIF_ERROR_COMM;
+		ret = sdif_io_read(dev, 0, ptr, &code);
+		if (ret)
+			return ret;
+		if (code == SDIO_CISTPL_END)
+			break;
+		if (code == SDIO_CISTPL_NULL) {
+			ptr++;
+			continue;
+		}
+		ret = sdif_io_read(dev, 0, ptr + 1, &size);
+		if (ret)
+			return ret;
+
+		if (code == SDIO_CISTPL_MANFID && size >= sizeof(body)) {
+			for (uint32_t i = 0; i < sizeof(body); i++) {
+				ret = sdif_io_read(dev, 0, ptr + 2 + i,
+						   &body[i]);
+				if (ret)
+					return ret;
+			}
+			dev->vendor = body[0] | body[1] << 8;
+			dev->device = body[2] | body[3] << 8;
+			break;
+		}
+		ptr += 2 + size;
+	}
+
+	return 0;
+}
+
+/* The 4 bit bus when the card has it, and high speed when it supports it */
+static int sdif_sdio_set_bus(struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+	uint8_t caps, value, ctrl;
+	uint16_t divider = 1;
+	int ret;
+
+	ret = sdif_io_read(dev, 0, SDIO_CCCR_CAPS, &caps);
+	if (ret)
+		return ret;
+
+	dev->bus_width = 1;
+	if (!(caps & SDIO_CCCR_CAP_LSC) || (caps & SDIO_CCCR_CAP_4BLS)) {
+		ret = sdif_io_read(dev, 0, SDIO_CCCR_IF, &value);
+		if (!ret) {
+			ret = sdif_io_write(dev, 0, SDIO_CCCR_IF,
+					    (value & ~SDIO_BUS_WIDTH_MASK) |
+						    SDIO_BUS_WIDTH_4BIT);
+		}
+		if (ret)
+			return ret;
+
+		ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+		ctrl &= ~(SDHCI_CTRL_4BITBUS | SDHCI_CTRL_8BITBUS);
+		ctrl |= SDHCI_CTRL_4BITBUS;
+		sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+		dev->bus_width = 4;
+	}
+
+	/* A low speed card stays at the identification clock */
+	if (caps & SDIO_CCCR_CAP_LSC) {
+		dev->clock_hz =
+			SDIF_BASE_CLOCK_HZ / (2 * SDIF_CLOCK_DIV_IDENTIFY);
+		return 0;
+	}
+
+	ret = sdif_io_read(dev, 0, SDIO_CCCR_SPEED, &value);
+	if (ret)
+		return ret;
+	if (value & SDIO_SPEED_SHS) {
+		ret = sdif_io_write(dev, 0, SDIO_CCCR_SPEED,
+				    value | SDIO_SPEED_EHS);
+		if (ret)
+			return ret;
+		divider = 0;
+	}
+
+	/* 48 MHz at high speed, else 24 MHz, under the 25 MHz of default speed */
+	sdif_set_clock(host, divider);
+	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+	if (divider == 0)
+		ctrl |= SDHCI_CTRL_HISPD;
+	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+	dev->clock_hz = divider ? SDIF_BASE_CLOCK_HZ / (2 * divider)
+				: SDIF_BASE_CLOCK_HZ;
+
+	return 0;
+}
+
+/* Identify an SDIO card, take the address it publishes, select it */
+static int sdif_sdio_identify(struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+	struct mmc_cmd cmd;
+	int ret;
+
+	ret = sdif_mmc_go_idle(host);
+	if (ret)
+		return ret;
+
+	sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+
+	ret = sdif_sdio_send_op_cond(dev);
+	if (ret)
+		return ret;
+	dev->functions = SDIO_OCR_FUNCTIONS(dev->ocr);
+
+	cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
+	cmd.cmdarg = 0;
+	cmd.resp_type = MMC_RSP_R6;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+	dev->rca = cmd.response[0] >> 16;
+
+	cmd.cmdidx = MMC_CMD_SELECT_CARD;
+	cmd.cmdarg = dev->rca << 16;
+	cmd.resp_type = MMC_RSP_R1;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+
+	ret = sdif_sdio_read_ids(dev);
+	if (ret)
+		return ret;
+
+	return sdif_sdio_set_bus(dev);
+}
+
 static int sdif_init_cmd_sequence(struct sdif_device *dev)
 {
 	int ret;
@@ -811,22 +1032,27 @@ static int sdif_init_cmd_sequence(struct sdif_device *dev)
 }
 
 /*
- * Bring up the card in the slot. Where an SD card can be, try it first: SD
- * cards answer CMD8, an MMC never does in idle state.
+ * Bring up the card in the slot, trying each kind it takes in the order
+ * Linux does: SDIO cards answer CMD5, SD cards CMD8, an MMC neither.
  */
 static int sdif_card_init(struct sdif_device *dev)
 {
 	const uint8_t cards = sdif_hosts[dev->host].cards;
 	int ret;
 
-	if (cards == SDIF_SLOT_MMC)
-		return sdif_mmc_identify(dev);
+	if (cards & SDIF_SLOT_SDIO) {
+		ret = sdif_sdio_identify(dev);
+		if (ret != SDIF_ERROR_TIMEOUT || !(cards & ~SDIF_SLOT_SDIO))
+			return ret;
+	}
 
-	ret = sdif_init_cmd_sequence(dev);
-	if (ret == SDIF_ERROR_TIMEOUT && (cards & SDIF_SLOT_MMC))
-		ret = sdif_mmc_identify(dev);
+	if (cards & SDIF_SLOT_SD) {
+		ret = sdif_init_cmd_sequence(dev);
+		if (ret != SDIF_ERROR_TIMEOUT || !(cards & SDIF_SLOT_MMC))
+			return ret;
+	}
 
-	return ret;
+	return sdif_mmc_identify(dev);
 }
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host)

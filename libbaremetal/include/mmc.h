@@ -55,6 +55,11 @@
 #define MMC_RSP_R1B	(MMC_RSP_R1 | MMC_RSP_BUSY)
 #define MMC_RSP_R2	(MMC_RSP_PRESENT | MMC_RSP_136 | MMC_RSP_CRC)
 #define MMC_RSP_R3	MMC_RSP_PRESENT
+/* R4, the CMD5 response, with no CRC or index like R3 */
+#define MMC_RSP_R4	MMC_RSP_PRESENT
+/* R5, the CMD52 response, and R6, the SD CMD3 response with the address */
+#define MMC_RSP_R5	(MMC_RSP_PRESENT | MMC_RSP_CRC | MMC_RSP_OPCODE)
+#define MMC_RSP_R6	(MMC_RSP_PRESENT | MMC_RSP_CRC | MMC_RSP_OPCODE)
 /* R7, the CMD8 response */
 #define MMC_RSP_R7	(MMC_RSP_PRESENT | MMC_RSP_CRC | MMC_RSP_OPCODE)
 
@@ -99,6 +104,50 @@ struct mmc_cmd {
 
 #define MMC_DATA_READ  1
 #define MMC_DATA_WRITE 2
+
+/* SDIO commands, registers and CIS, as in the SDIO Simplified Specification */
+#define SD_IO_SEND_OP_COND 5
+#define SD_IO_RW_DIRECT	   52
+
+/* CMD5 response: power up done, function count, voltage window */
+#define SDIO_OCR_READY		BIT(31)
+#define SDIO_OCR_FUNCTIONS(ocr) (((ocr) >> 28) & 7)
+#define SDIO_OCR_VOLTAGES	0x00FFFFFF
+
+/* CMD52 argument, a write when write is set, and its limits */
+#define SDIO_RW_DIRECT_ARG(write, function, addr, data)         \
+	((uint32_t)(write) << 31 | (uint32_t)(function) << 28 | \
+	 (uint32_t)(addr) << 9 | (uint32_t)(data))
+#define SDIO_MAX_FUNCTION 7
+#define SDIO_MAX_ADDRESS  0x1FFFF
+
+/* R5: the error flags and the data byte */
+#define SDIO_R5_COM_CRC_ERROR	BIT(15)
+#define SDIO_R5_ILLEGAL_COMMAND BIT(14)
+#define SDIO_R5_ERROR		BIT(11)
+#define SDIO_R5_FUNCTION_NUMBER BIT(9)
+#define SDIO_R5_OUT_OF_RANGE	BIT(8)
+#define SDIO_R5_ERRORS                                                     \
+	(SDIO_R5_COM_CRC_ERROR | SDIO_R5_ILLEGAL_COMMAND | SDIO_R5_ERROR | \
+	 SDIO_R5_FUNCTION_NUMBER | SDIO_R5_OUT_OF_RANGE)
+#define SDIO_R5_DATA(response) ((response) & 0xFF)
+
+/* CCCR, the card common registers in function 0 */
+#define SDIO_CCCR_IF	    0x07
+#define SDIO_BUS_WIDTH_MASK 0x03
+#define SDIO_BUS_WIDTH_4BIT 0x02
+#define SDIO_CCCR_CAPS	    0x08
+#define SDIO_CCCR_CAP_LSC   BIT(6) /* Low speed card, up to 400 kHz */
+#define SDIO_CCCR_CAP_4BLS  BIT(7) /* And it has the 4 bit bus */
+#define SDIO_CCCR_CIS	    0x09   /* 3 bytes, little endian */
+#define SDIO_CCCR_SPEED	    0x13
+#define SDIO_SPEED_SHS	    BIT(0) /* High speed supported */
+#define SDIO_SPEED_EHS	    BIT(1) /* High speed enabled */
+
+/* CIS tuples: a code, the size of the body, the body */
+#define SDIO_CISTPL_NULL   0x00 /* No size byte */
+#define SDIO_CISTPL_MANFID 0x20 /* Manufacturer and card ids, 2 bytes each */
+#define SDIO_CISTPL_END	   0xFF
 
 struct mmc_data {
 	union {
