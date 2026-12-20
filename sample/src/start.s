@@ -25,9 +25,11 @@ _start:
 	mrc	p15, 0, r1, c0, c0, 5
 	ands	r1, #0xF
 
-	# Setup the SP at the end of the scratchpad
-	mov	sp, #0x00008000
-	sub	sp, r1, lsl #13
+	# The linker script gives each CPU a stack below _stack_end, CPU0 on top
+	ldr	r2, =_stack_end
+	ldr	r3, =_cpu_stack_size
+	mls	r2, r1, r3, r2
+	mov	sp, r2
 
 	# CPU0 clears BSS, others wait
 	cmp	r1, #0
