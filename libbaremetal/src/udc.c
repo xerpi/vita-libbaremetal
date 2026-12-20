@@ -304,6 +304,7 @@ static void udc_reset_ep0(struct udc *udc)
 	udc->ep0_out = false;
 	udc->ep0_data = nullptr;
 	udc->ep0_remaining = 0;
+	udc->ep0_received = 0;
 }
 
 /* The gadget loses its configuration */
@@ -819,6 +820,7 @@ static void udc_handle_setup(struct udc *udc)
 			udc_ep0_stall(udc);
 		else
 			udc->ep0_out = true;
+		udc->ep0_received = 0;
 		return;
 	}
 
@@ -841,17 +843,21 @@ static void udc_handle_setup(struct udc *udc)
 	}
 }
 
-/* Read the OUT data stage, then run the request */
+/*
+ * Read the OUT data stage, then run the request. Packets that have not come
+ * yet are read on a later EP0 event, from where this one stopped.
+ */
 static void udc_ep0_receive(struct udc *udc)
 {
 	const uint32_t length = udc->setup.length;
-	uint32_t received = 0;
+	uint32_t received = udc->ep0_received;
 
 	while (received < length) {
 		if (!POLL_UNTIL_US(udc_read(udc, UDC_REG_EP_COUNT(0)) != 0 ||
 					   udc_bus_break(udc),
 				   UDC_COMMAND_TIMEOUT_US) ||
 		    udc_bus_break(udc)) {
+			udc->ep0_received = received;
 			return;
 		}
 
@@ -860,6 +866,7 @@ static void udc_ep0_receive(struct udc *udc)
 		if (received < length)
 			udc->ep0_buf[received++] = (word >> 8) & 0xFF;
 	}
+	udc->ep0_received = received;
 
 	udc->ep0_out = false;
 	if (udc_dispatch(udc) < 0)

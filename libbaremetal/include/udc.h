@@ -223,6 +223,7 @@ struct udc {
 	bool ep0_out; /* Waiting for the OUT data stage */
 	const uint8_t *ep0_data;
 	uint32_t ep0_remaining;
+	uint32_t ep0_received; /* Bytes of the OUT data stage read so far */
 	alignas(4) uint8_t ep0_buf[UDC_EP0_BUFFER_SIZE];
 	struct udc_ep ep[UDC_MAX_ENDPOINTS];
 	/* Two for each endpoint, the second sends a zero length packet */
