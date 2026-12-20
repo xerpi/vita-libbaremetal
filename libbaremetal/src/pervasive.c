@@ -12,11 +12,15 @@
 
 #define PERVASIVE_DEV_DSI(port)	 (PERVASIVE_DEV_DSI0 + (port))
 #define PERVASIVE_DEV_SDIF(port) (PERVASIVE_DEV_SDIF0 + (port))
+#define PERVASIVE_DEV_USB(port)	 (PERVASIVE_DEV_USB0 + (port))
 #define PERVASIVE_DEV_SPI(port)	 (PERVASIVE_DEV_SPI0 + (port))
 #define PERVASIVE_DEV_I2C(port)	 (PERVASIVE_DEV_I2C0 + (port))
 #define PERVASIVE_DEV_UART(port) (PERVASIVE_DEV_UART0 + (port))
 
-#define PERVASIVE_MISC_REG_SOC_REVISION 0x000
+#define PERVASIVE_MISC_REG_SOC_REVISION	  0x000
+#define PERVASIVE_MISC_REG_USB_MODE(port) (0x084 + 4 * (port)) /* Bit 0 */
+#define PERVASIVE_MISC_REG_USB_PORT_CONTROL \
+	0x17C /* 2 bits per port, at port * 2 */
 #define PERVASIVE_MISC_REG_SDIF_CONFIG(port) \
 	(0x110 + 4 * (port))		      /* Bits 8 to 10 */
 #define PERVASIVE_MISC_REG_SDIF_VOLTAGE 0x124 /* 1 << port: 1.8 V */
@@ -28,6 +32,9 @@
 #define PERVASIVE_SDIF_VOLTAGE_SHIFT(port) (port)
 #define PERVASIVE_SDIF_MODE_SHIFT(port)	   (8 * (port))
 #define PERVASIVE_SDIF_MODE_FIELD	   7
+
+#define PERVASIVE_USB_PORT_CONTROL_SHIFT(port) (2 * (port))
+#define PERVASIVE_USB_PORT_CONTROL_FIELD       3
 
 #define PERVASIVE_BASECLK_REG_MSIF	    0x0B0
 #define PERVASIVE_BASECLK_REG_DSI(port)	    (0x180 - (port) * 0x80)
@@ -42,6 +49,8 @@
 #define PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(n) (0x30 + 4 * (n))
 #define PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(n)	     (0x40 + 4 * (n))
 
+#define PERVASIVE2_REG_USB_PHY_READY	0xF30 /* 1 << port */
+#define PERVASIVE2_REG_USB_VBUS		0xF50 /* 1 << port */
 #define PERVASIVE2_REG_MSIF_CARD_INSERT 0xF40
 #define PERVASIVE2_REG_MSIF_INTERRUPT 0xF44 /* Bit 0 removed, bit 1 inserted */
 
@@ -59,6 +68,9 @@ enum pervasive_dev {
 	PERVASIVE_DEV_DSI0 = 32,
 	PERVASIVE_DEV_DSI1 = 33,
 	PERVASIVE_DEV_IFTU = 34,
+	PERVASIVE_DEV_USB0 = 36,
+	PERVASIVE_DEV_USB1 = 37,
+	PERVASIVE_DEV_USB2 = 38,
 	PERVASIVE_DEV_SDIF0 = 40,
 	PERVASIVE_DEV_SDIF1 = 41,
 	PERVASIVE_DEV_SDIF2 = 42,
@@ -328,6 +340,58 @@ void pervasive_sdif_reset_disable(int port)
 void pervasive_sdif_reset_enable(int port)
 {
 	pervasive_reset_set(PERVASIVE_DEV_SDIF(port), 1);
+}
+
+void pervasive_usb_clock_enable(int port, uint32_t mask)
+{
+	pervasive_gate_set(PERVASIVE_DEV_USB(port), mask);
+}
+
+void pervasive_usb_clock_disable(int port, uint32_t mask)
+{
+	pervasive_gate_clear(PERVASIVE_DEV_USB(port), mask);
+}
+
+void pervasive_usb_reset_enable(int port, uint32_t mask)
+{
+	pervasive_reset_set(PERVASIVE_DEV_USB(port), mask);
+}
+
+void pervasive_usb_reset_disable(int port, uint32_t mask)
+{
+	pervasive_reset_clear(PERVASIVE_DEV_USB(port), mask);
+}
+
+void pervasive_usb_set_mode(int port, uint32_t value)
+{
+	if ((port < 3) && (value < 2)) {
+		write32(value, PERVASIVE_MISC_BASE +
+				       PERVASIVE_MISC_REG_USB_MODE(port));
+		dmb();
+	}
+}
+
+void pervasive_usb_set_port_control(int port, uint32_t value)
+{
+	if ((port < 3) && (value <= PERVASIVE_USB_PORT_CONTROL_FIELD)) {
+		clrsetbits32(PERVASIVE_MISC_BASE +
+				     PERVASIVE_MISC_REG_USB_PORT_CONTROL,
+			     PERVASIVE_USB_PORT_CONTROL_FIELD
+				     << PERVASIVE_USB_PORT_CONTROL_SHIFT(port),
+			     value << PERVASIVE_USB_PORT_CONTROL_SHIFT(port));
+		dmb();
+	}
+}
+
+bool pervasive_usb_phy_ready(int port)
+{
+	return read32(PERVASIVE2_BASE + PERVASIVE2_REG_USB_PHY_READY) &
+	       BIT(port);
+}
+
+bool pervasive_usb_vbus(int port)
+{
+	return read32(PERVASIVE2_BASE + PERVASIVE2_REG_USB_VBUS) & BIT(port);
 }
 
 void pervasive_dsi_set_pixel_clock(int port, int pixelclock)

@@ -45,6 +45,20 @@ void pervasive_sdif_clock_disable(int port);
 void pervasive_sdif_reset_disable(int port);
 void pervasive_sdif_reset_enable(int port);
 
+/* Clock gate and reset bits of the USB device controller of a bus */
+void pervasive_usb_clock_enable(int port, uint32_t mask);
+void pervasive_usb_clock_disable(int port, uint32_t mask);
+void pervasive_usb_reset_enable(int port, uint32_t mask);
+void pervasive_usb_reset_disable(int port, uint32_t mask);
+/* Bit 0 of the USB mode register of a bus */
+void pervasive_usb_set_mode(int port, uint32_t value);
+/* The 2 bit port control field of a bus */
+void pervasive_usb_set_port_control(int port, uint32_t value);
+/* True once the USB PHY of a bus is up */
+bool pervasive_usb_phy_ready(int port);
+/* True while VBUS is on the bus */
+bool pervasive_usb_vbus(int port);
+
 void pervasive_dsi_set_pixel_clock(int port, int pixelclock);
 void pervasive_dsi_control_clear(int port);
 void pervasive_dsi_control_set(int port);
