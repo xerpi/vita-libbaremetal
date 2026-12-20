@@ -32,6 +32,8 @@ static const uint8_t msif_key[32] = {
 };
 
 #define MSIF_TEST_SECTORS 64
+/* One pass of the main loop */
+#define SAMPLE_FRAME_US	  16000
 
 static alignas(MSIF_DMA_ALIGN) uint8_t
 	msif_fifo_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
@@ -486,6 +488,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	cdram_enable();
 	i2c_init_bus(I2C_BUS_1);
 	syscon_init();
+	sample_log_init_usb();
 
 	if (sysroot_model_is_dolce())
 		display_init(DISPLAY_TYPE_HDMI);
@@ -670,6 +673,14 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		}
 		if (st.cec_on)
 			draw_cec(&cec, &st);
+		if (handheld) {
+			char usb_stats[TEXT_COLS];
+
+			sample_log_usb_stats(usb_stats, sizeof(usb_stats));
+			draw_text(&st, 12, "USB     serial port %s",
+				  sample_log_usb_state());
+			draw_text(&st, 13, "%s", usb_stats);
+		}
 
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))
 			break;
@@ -679,9 +690,18 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		else
 			gpio_port_clear(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 
-		/* Add some delay between iterations, otherwise no touch data is reported */
-		mdelay(16);
+		/*
+		 * Add some delay between iterations, otherwise no touch data is
+		 * reported. Run the USB serial port meanwhile, a host plugged in
+		 * gets enumerated and an unplug takes the port off the bus.
+		 */
+		const uint32_t start = timer_get_us();
+		while (timer_get_us() - start < SAMPLE_FRAME_US)
+			log_poll(&sample_log);
 	}
+
+	LOG("Exiting\n");
+	sample_log_stop();
 
 	if (handheld) {
 		motion_stop();

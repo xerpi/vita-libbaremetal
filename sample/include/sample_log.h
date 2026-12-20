@@ -2,15 +2,27 @@
 #ifndef SAMPLE_LOG_H
 #define SAMPLE_LOG_H
 
+#include <stddef.h>
 #include <baremetal/log.h>
 
 /*
- * The sample's log, on UART 0
+ * The sample's log: UART 0, and on the handhelds also a USB serial port on
+ * the multi connector. The PSTV has no USB device port, its log stays on the
+ * UART.
  */
 extern struct log sample_log;
 
 /* After uart_init() on UART 0 */
 void sample_log_init(void);
+/* After syscon_init(), adds the USB serial port where there is one */
+void sample_log_init_usb(void);
+/* Send what is queued to an open port, then take the port off the bus */
+void sample_log_stop(void);
+/* The state of the USB serial port, for the screen */
+const char *sample_log_usb_state(void);
+/* The counters of the USB serial port, for the screen */
+void sample_log_usb_stats(char *buf, size_t size);
+
 #define LOG(...)   log_printf(&sample_log, __VA_ARGS__)
 #define LOG_HEX(x) LOG("0x%08X\n", x)
 
