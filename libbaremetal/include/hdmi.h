@@ -61,6 +61,37 @@ int hdmi_connect(uint32_t vic);
  * the DSI stream, or with nullptr take it from the stream.
  */
 void hdmi_set_timing_generator(const struct dsi_timing *timing);
+/*
+ * Follows the hot plug line, for a TV that is plugged in later, replugged or
+ * switched off and on. The ADV7533 resets most of its registers while the
+ * line is low, as the Linux adv7511 driver notes, so the link and HDCP have
+ * to be started again once it is back. That also puts back the defaults of
+ * hdmi_connect(), set again any infoframe setting changed after it.
+ */
+struct hdmi_hotplug {
+	uint32_t vic;
+	bool connected;
+	bool low; /* The line has been low since low_us */
+	uint32_t low_us;
+};
+
+enum hdmi_hotplug_event {
+	HDMI_HOTPLUG_NONE,
+	HDMI_HOTPLUG_UNPLUGGED,
+	/* Back, link and HDCP up */
+	HDMI_HOTPLUG_CONNECTED,
+	/* Back, but hdmi_connect() returned -1 */
+	HDMI_HOTPLUG_CONNECT_FAILED,
+};
+
+/*
+ * Start following the line for the DSI_VIC_* the head sends, after the first
+ * hdmi_connect() or instead of it when no TV was plugged in.
+ */
+void hdmi_hotplug_init(struct hdmi_hotplug *hotplug, uint32_t vic);
+/* Call it often, it runs hdmi_connect() when a TV is back */
+enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug);
+
 /* Tell the ADV7533 whether the DSI stream is interlaced, hdmi_connect() does it */
 void hdmi_set_interlaced_input(bool interlaced);
 /*

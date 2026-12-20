@@ -38,6 +38,13 @@
  */
 #define HDMI_LINK_SETTLE_MS 700
 
+/*
+ * How long the hot plug line has to stay low to count as an unplug. HDMI 1.4
+ * asks a sink to hold it low at least 100 ms, shorter pulses ask the source
+ * to read the EDID again and leave the link up.
+ */
+#define HDMI_HPD_LOW_US 100000
+
 /* How long an EDID read may take, as in the Linux adv7511 driver */
 #define HDMI_EDID_TIMEOUT_US 200000
 
@@ -834,4 +841,39 @@ int hdmi_cec_receive(uint8_t *frame)
 	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_CEC_RX_READY(buf));
 
 	return len;
+}
+
+void hdmi_hotplug_init(struct hdmi_hotplug *hotplug, uint32_t vic)
+{
+	*hotplug = (struct hdmi_hotplug){
+		.vic = vic,
+		.connected = hdmi_get_hpd_state(),
+	};
+}
+
+enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug)
+{
+	if (!hdmi_get_hpd_state()) {
+		if (!hotplug->connected)
+			return HDMI_HOTPLUG_NONE;
+		if (!hotplug->low) {
+			hotplug->low = true;
+			hotplug->low_us = timer_get_us();
+			return HDMI_HOTPLUG_NONE;
+		}
+		if (timer_get_us() - hotplug->low_us < HDMI_HPD_LOW_US)
+			return HDMI_HOTPLUG_NONE;
+
+		hotplug->connected = false;
+		hotplug->low = false;
+		return HDMI_HOTPLUG_UNPLUGGED;
+	}
+
+	hotplug->low = false;
+	if (hotplug->connected)
+		return HDMI_HOTPLUG_NONE;
+
+	hotplug->connected = true;
+	return hdmi_connect(hotplug->vic) == 0 ? HDMI_HOTPLUG_CONNECTED
+					       : HDMI_HOTPLUG_CONNECT_FAILED;
 }
