@@ -15,6 +15,7 @@
 #include <baremetal/touch.h>
 #include <baremetal/motion.h>
 #include <baremetal/msif.h>
+#include <baremetal/sdif.h>
 #include <baremetal/draw.h>
 #include <baremetal/font.h>
 #include <baremetal/timer.h>
@@ -63,6 +64,81 @@ static void msif_test_dma(void)
 	LOG("MS DMA read of %d sectors %s\n", MSIF_TEST_SECTORS,
 	    same ? "matches the FIFO read" : "differs from the FIFO read");
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
+}
+
+#define EMMC_TEST_SECTORS 64
+
+/* ADMA2 descriptors for the eMMC, 32 move up to 4096 sectors per command */
+static alignas(SDHCI_ADMA2_ALIGN) struct sdhci_adma2_desc emmc_dma_desc[32];
+
+static alignas(SDHCI_ADMA2_ALIGN) uint8_t
+	emmc_fifo_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
+static alignas(SDHCI_ADMA2_ALIGN) uint8_t
+	emmc_dma_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
+
+/* What emmc_test() found, for the screen */
+struct emmc_result {
+	int ret;
+	uint32_t sectors;
+	uint32_t clock_hz;
+	uint8_t bus_width;
+	bool same;
+};
+
+/*
+ * Set up the eMMC, give it the ADMA2 descriptors and read its first sector.
+ * Then read the first sectors through the FIFO and by DMA, and compare.
+ */
+static struct emmc_result emmc_test(void)
+{
+	struct emmc_result res = {};
+	struct sdif_device emmc;
+	uint8_t sector[SDIF_SECTOR_SIZE];
+
+	res.ret = sdif_init(&emmc, SDIF_HOST_EMMC);
+	if (!res.ret) {
+		res.ret = sdif_set_dma_descriptors(&emmc, emmc_dma_desc,
+						   ARRAY_SIZE(emmc_dma_desc));
+	}
+	if (!res.ret)
+		res.ret = sdif_read_sectors(&emmc, 0, 1, sector);
+	if (res.ret) {
+		LOG("eMMC setup or first read failed: %d\n", res.ret);
+		return res;
+	}
+
+	res.sectors = emmc.sectors;
+	res.clock_hz = emmc.clock_hz;
+	res.bus_width = emmc.bus_width;
+	LOG("eMMC: %" PRIu32 " sectors, %" PRIu32 " Hz %u bit bus\n",
+	    emmc.sectors, emmc.clock_hz, emmc.bus_width);
+	LOG_BUFFER("eMMC sector 0:", sector, SDIF_SECTOR_SIZE);
+
+	sdif_set_dma(&emmc, false);
+	uint32_t start = timer_get_us();
+	const int fifo_ret =
+		sdif_read_sectors(&emmc, 0, EMMC_TEST_SECTORS, emmc_fifo_buf);
+	const uint32_t fifo_us = timer_get_us() - start;
+
+	sdif_set_dma(&emmc, true);
+	start = timer_get_us();
+	const int dma_ret =
+		sdif_read_sectors(&emmc, 0, EMMC_TEST_SECTORS, emmc_dma_buf);
+	const uint32_t dma_us = timer_get_us() - start;
+
+	res.ret = fifo_ret ? fifo_ret : dma_ret;
+	if (res.ret) {
+		LOG("eMMC read of %d sectors failed: %d\n", EMMC_TEST_SECTORS,
+		    res.ret);
+		return res;
+	}
+
+	res.same = !memcmp(emmc_fifo_buf, emmc_dma_buf, sizeof(emmc_dma_buf));
+	LOG("eMMC DMA read of %d sectors %s\n", EMMC_TEST_SECTORS,
+	    res.same ? "matches the FIFO read" : "differs from the FIFO read");
+	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
+
+	return res;
 }
 
 #define GREY RGBA8(80, 80, 80, 255)
@@ -389,6 +465,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		}
 	}
 
+	const struct emmc_result emmc = emmc_test();
+
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED,
 			   GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
@@ -475,6 +553,18 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	}
 
 	draw_rectangle(TEXT_X, LINE(4) + 6, 944, 2, GREY);
+
+	if (emmc.ret) {
+		font_draw_stringf(TEXT_X, LINE(11), WHITE, "eMMC    failed: %d",
+				  emmc.ret);
+	} else {
+		font_draw_stringf(TEXT_X, LINE(11), WHITE,
+				  "eMMC    %" PRIu32 " MiB, %" PRIu32
+				  " MHz %u bit, DMA %s FIFO",
+				  emmc.sectors / 2048, emmc.clock_hz / 1000000,
+				  emmc.bus_width,
+				  emmc.same ? "matches" : "differs from");
+	}
 
 	if (handheld) {
 		font_draw_string(TOUCH_F_X, BOX_Y - 22, WHITE, "Front");
