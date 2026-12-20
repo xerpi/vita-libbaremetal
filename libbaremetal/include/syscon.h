@@ -8,6 +8,7 @@
 #define SYSCON_CMD_GET_BARYON_VERSION	      0x001
 #define SYSCON_CMD_GET_HARDWARE_INFO	      0x005
 #define SYSCON_CMD_GET_HARDWARE_FLAGS	      0x006
+#define SYSCON_CMD_RTC_GET_COUNT	      0x011
 #define SYSCON_CMD_SET_UNK_080		      0x080
 #define SYSCON_CMD_SCRATCHPAD_READ	      0x090
 #define SYSCON_CMD_SCRATCHPAD_WRITE	      0x091
@@ -45,6 +46,18 @@
 #define SYSCON_SCRATCHPAD_SIZE	       256
 #define SYSCON_SCRATCHPAD_MAX_TRANSFER 24
 
+/*
+ * The real time clock: syscon counts half seconds, and the scratchpad keeps
+ * the time the counter started from, in microseconds since 0001-01-01 00:00
+ * UTC shifted right by 19 bits.
+ */
+#define SYSCON_RTC_COUNT_US		500000
+#define SYSCON_SCRATCHPAD_RTC_BASE	0x10
+#define SYSCON_SCRATCHPAD_RTC_BASE_SIZE 5
+#define SYSCON_RTC_BASE_SHIFT		19
+/* Microseconds from 0001-01-01 to 1970-01-01 */
+#define SYSCON_RTC_UNIX_EPOCH_US	62135596800000000ULL
+
 #define SYSCON_RESET_TYPE_POWEROFF   0
 #define SYSCON_RESET_TYPE_SUSPEND    1
 #define SYSCON_RESET_TYPE_COLD_RESET 2
@@ -62,6 +75,12 @@ int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size);
 uint32_t syscon_get_baryon_version(void);
 uint32_t syscon_get_hardware_info(void);
 const uint8_t *syscon_get_hardware_flags(void);
+int syscon_rtc_get_count(uint32_t *count);
+/*
+ * Read the clock in microseconds since 0001-01-01 00:00 UTC. Returns -1 when
+ * syscon does not answer or the base was never set.
+ */
+int syscon_rtc_get_time(uint64_t *time_us);
 void syscon_reset_device(int type, int mode);
 /*
  * Reset the whole device with the syscon command. Does not return when syscon

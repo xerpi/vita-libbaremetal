@@ -273,6 +273,34 @@ const uint8_t *syscon_get_hardware_flags(void)
 	return g_hardware_flags;
 }
 
+int syscon_rtc_get_count(uint32_t *count)
+{
+	return syscon_cmd(SYSCON_CMD_RTC_GET_COUNT, nullptr, 0, count,
+			  sizeof(*count));
+}
+
+int syscon_rtc_get_time(uint64_t *time_us)
+{
+	uint8_t base[SYSCON_SCRATCHPAD_RTC_BASE_SIZE];
+	uint64_t base_raw = 0;
+	uint32_t count;
+
+	if (syscon_scratchpad_read(SYSCON_SCRATCHPAD_RTC_BASE, base,
+				   sizeof(base)) < 0 ||
+	    syscon_rtc_get_count(&count) < 0) {
+		return -1;
+	}
+
+	for (size_t i = sizeof(base); i > 0; i--)
+		base_raw = (base_raw << 8) | base[i - 1];
+	if (!base_raw)
+		return -1;
+
+	*time_us = (base_raw << SYSCON_RTC_BASE_SHIFT) +
+		   (uint64_t)count * SYSCON_RTC_COUNT_US;
+	return 0;
+}
+
 void syscon_reset_device(int type, int mode)
 {
 	smc(SMC_RESET_DEVICE, type, mode, 0, 0);
