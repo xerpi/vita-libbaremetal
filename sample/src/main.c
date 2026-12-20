@@ -213,6 +213,7 @@ enum sample_line {
 	LINE_WLAN,
 	LINE_SENSOR, /* The motion sensor, or CEC on the PSTV */
 	LINE_RULE,
+	LINE_CLOCK,
 	LINE_BUTTONS,
 	LINE_BUTTONS_MORE,
 	LINE_STICKS,
@@ -580,6 +581,40 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
  * console nobody is at. A whole line, so that noise on an unconnected RX pin
  * does not exit.
  */
+/* The date and time from the syscon clock, in UTC */
+static void draw_clock(struct sample_state *st)
+{
+	uint64_t time_us;
+	uint32_t count;
+
+	if (syscon_rtc_get_time(&time_us) < 0 ||
+	    time_us < SYSCON_RTC_UNIX_EPOCH_US ||
+	    syscon_rtc_get_count(&count) < 0) {
+		draw_text(st, LINE_CLOCK, "not set");
+		return;
+	}
+
+	/* Days to the civil date, after Howard Hinnant's chrono algorithms */
+	const uint64_t secs = (time_us - SYSCON_RTC_UNIX_EPOCH_US) / 1000000;
+	const uint32_t day_secs = secs % 86400;
+	const uint32_t days = secs / 86400 + 719468;
+	const uint32_t era = days / 146097;
+	const uint32_t doe = days - era * 146097;
+	const uint32_t yoe =
+		(doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	const uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+	const uint32_t mp = (5 * doy + 2) / 153;
+	const uint32_t day = doy - (153 * mp + 2) / 5 + 1;
+	const uint32_t month = mp < 10 ? mp + 3 : mp - 9;
+	const uint32_t year = yoe + era * 400 + (month <= 2);
+
+	draw_text(st, LINE_CLOCK,
+		  "%04" PRIu32 "-%02" PRIu32 "-%02" PRIu32 " %02" PRIu32
+		  ":%02" PRIu32 ":%02" PRIu32 " UTC  counter %" PRIu32,
+		  year, month, day, day_secs / 3600, day_secs / 60 % 60,
+		  day_secs % 60, count);
+}
+
 static bool sample_uart_exit(struct sample_state *st)
 {
 	while (uart_read_fifo_data_available(SAMPLE_LOG_UART_BUS)) {
@@ -835,6 +870,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	draw_rectangle(TEXT_X, LINE(LINE_RULE) + 8, 944, 2, GREY);
 
+	draw_label(LINE_CLOCK, "Clock");
 	draw_label(LINE_BUTTONS, "Buttons");
 	draw_label(LINE_STICKS, "Sticks");
 	if (handheld) {
@@ -865,6 +901,9 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		struct ctrl_data ctrl;
 		ctrl_read(&ctrl);
 
+		/* The clock counts half seconds */
+		if (frame % 10 == 0)
+			draw_clock(&st);
 		draw_buttons(&st, ctrl.buttons);
 		draw_sticks(&st, &ctrl);
 
