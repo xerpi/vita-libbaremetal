@@ -282,14 +282,15 @@ static void udc_ep_reset_state(struct udc_ep *ep)
 	ep->last = false;
 }
 
-/* Forget the endpoints, the controller has dropped them */
+/* Forget the endpoints, stopping the transfers still running */
 static void udc_reset_endpoints(struct udc *udc)
 {
 	for (int n = 1; n < UDC_MAX_ENDPOINTS; n++) {
 		struct udc_ep *ep = &udc->ep[n];
 		if (ep->busy)
-			ep->result = UDC_ERROR_STATE;
-		udc_ep_reset_state(ep);
+			udc_ep_abort(udc, n | (ep->in ? USB_DIR_IN : 0));
+		else
+			udc_ep_reset_state(ep);
 		ep->enabled = false;
 		ep->halted = false;
 	}
@@ -1138,8 +1139,12 @@ int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
 		udc_write(udc, max_packet, UDC_REG_DMA_MAX_PACKET(n));
 	udc_command(udc, n, UDC_CMD_EP_DISABLE);
 	udc_command(udc, n, UDC_CMD_EP_RESET);
-	if (transfer == UDC_TRANSFER_DMA)
+	if (transfer == UDC_TRANSFER_DMA) {
+		/* Events a bus reset left on the channel would end the next transfer */
+		udc_write(udc, udc_read(udc, UDC_REG_DMA_EVENTS(n)),
+			  UDC_REG_DMA_EVENTS(n));
 		udc_write(udc, UDC_DMA_CONFIG_ON, UDC_REG_DMA_CONFIG(n));
+	}
 
 	udc_ep_reset_state(ep);
 	ep->enabled = true;
