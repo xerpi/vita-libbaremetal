@@ -7,8 +7,8 @@
 
 #define GPIO_REG_DIRECTION	  0x00
 #define GPIO_REG_READ		  0x04
-#define GPIO_REG_SET		  0x08
-#define GPIO_REG_CLEAR		  0x0C
+#define GPIO_REG_SET		  0x08 /* A 1 drives the port high */
+#define GPIO_REG_CLEAR		  0x0C /* A 1 drives the port low */
 #define GPIO_REG_INT_MODE(port)	  (0x14 + 4 * ((port) / 16))
 #define GPIO_REG_INT_MASK(gate)	  (0x1C + 4 * (gate))
 #define GPIO_REG_READ_LATCH	  0x34
@@ -58,7 +58,7 @@ void gpio_port_set(enum gpio_bus bus, int port)
 {
 	void *base = gpio_bases[bus];
 
-	setbits32(base + GPIO_REG_SET, 1 << port);
+	write32(1 << port, base + GPIO_REG_SET);
 
 	read32(base + GPIO_REG_READ_LATCH);
 
@@ -69,7 +69,7 @@ void gpio_port_clear(enum gpio_bus bus, int port)
 {
 	void *base = gpio_bases[bus];
 
-	setbits32(base + GPIO_REG_CLEAR, 1 << port);
+	write32(1 << port, base + GPIO_REG_CLEAR);
 
 	read32(base + GPIO_REG_READ_LATCH);
 
