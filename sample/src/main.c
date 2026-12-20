@@ -194,12 +194,42 @@ static struct card_result wlan_test(void)
 	return res;
 }
 
-#define GREY RGBA8(80, 80, 80, 255)
+#define GREY	    RGBA8(80, 80, 80, 255)
+#define LABEL_COLOR RGBA8(150, 150, 150, 255)
+
+/*
+ * The text lines: what the console is and found at the top, the live
+ * readings under a rule
+ */
+enum sample_line {
+	LINE_TITLE,
+	LINE_MODEL,
+	LINE_BOARD,
+	LINE_EMMC,
+	LINE_CARDS,
+	LINE_WLAN,
+	LINE_SENSOR, /* The motion sensor, or CEC on the PSTV */
+	LINE_RULE,
+	LINE_BUTTONS,
+	LINE_BUTTONS_MORE,
+	LINE_STICKS,
+	LINE_ACCEL,
+	LINE_TOUCH,
+	LINE_USB,
+	LINE_USB_STATS,
+	TEXT_LINES,
+	/* The PSTV has no motion sensor and no touch, but remote keys */
+	LINE_REMOTE = LINE_ACCEL,
+	LINE_REMOTE_LAST = LINE_TOUCH,
+};
 
 /* Screen layout, in pixels, sized for the 960x544 panel */
 #define LINE(n)	    (8 + (n) * 20)
 #define TEXT_X	    8
-#define BOX_Y	    LINE(17)
+/* A grey label, then the value from this column */
+#define LABEL_COLS  8
+#define VALUE_X	    (TEXT_X + LABEL_COLS * 16)
+#define BOX_Y	    LINE(TEXT_LINES + 1)
 #define STICK_BOX   68
 #define STICK_L_X   TEXT_X
 #define STICK_R_X   (STICK_L_X + STICK_BOX + 16)
@@ -209,7 +239,6 @@ static struct card_result wlan_test(void)
 #define TOUCH_B_X   (TOUCH_F_X + TOUCH_BOX_W + 16)
 
 #define CEC_HISTORY 4
-#define TEXT_LINES  16
 #define TEXT_COLS   64
 #define DOT	    4
 
@@ -276,7 +305,35 @@ static void draw_frame(int x, int y, int w, int h, uint32_t color)
 	draw_rectangle(x + w, y, 1, h, color);
 }
 
-/* Print a line of the live panel, drawing only the characters that changed */
+static void draw_label_at(int x, int y, const char *label)
+{
+	font_draw_string(x, y, LABEL_COLOR, label);
+}
+
+static void draw_label(int line, const char *label)
+{
+	draw_label_at(TEXT_X, LINE(line), label);
+}
+
+/* A line of the fixed info at the top, its label and its value */
+[[gnu::format(printf, 3, 4)]] static void draw_info(int line, const char *label,
+						    const char *fmt, ...)
+{
+	char buf[TEXT_COLS];
+	va_list args;
+
+	va_start(args, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, args);
+	va_end(args);
+
+	draw_label(line, label);
+	font_draw_string(VALUE_X, LINE(line), WHITE, buf);
+}
+
+/*
+ * Print the value of a live line, after its label. Only the characters that
+ * changed get drawn.
+ */
 [[gnu::format(printf, 3, 4)]] static void draw_text(struct sample_state *st,
 						    int line, const char *fmt,
 						    ...)
@@ -296,7 +353,7 @@ static void draw_frame(int x, int y, int w, int h, uint32_t color)
 		const char c = i < len ? buf[i] : ' ';
 
 		if (c != (i < old_len ? old[i] : ' '))
-			font_draw_char(TEXT_X + i * 16, LINE(line), WHITE, c);
+			font_draw_char(VALUE_X + i * 16, LINE(line), WHITE, c);
 	}
 	memcpy(old, buf, len + 1);
 }
@@ -335,14 +392,14 @@ static void draw_buttons(struct sample_state *st, uint32_t buttons)
 	}
 	st->old_buttons = buttons;
 
-	draw_text(st, 6, "Buttons %s", line[0]);
-	draw_text(st, 7, "        %s", line[1]);
+	draw_text(st, LINE_BUTTONS, "%s", line[0]);
+	draw_text(st, LINE_BUTTONS_MORE, "%s", line[1]);
 }
 
 /* Stick values and a dot in a box for each stick */
 static void draw_sticks(struct sample_state *st, const struct ctrl_data *ctrl)
 {
-	draw_text(st, 8, "Sticks  left %3u %3u   right %3u %3u", ctrl->lx,
+	draw_text(st, LINE_STICKS, "left %3u %3u   right %3u %3u", ctrl->lx,
 		  ctrl->ly, ctrl->rx, ctrl->ry);
 
 	draw_dot(&st->sticks[0], STICK_L_X + ctrl->lx / 4, BOX_Y + ctrl->ly / 4,
@@ -386,14 +443,14 @@ static void draw_touch(struct sample_state *st)
 			  touch.num_back, touch.num_front);
 
 	if (touch.num_front) {
-		draw_text(st, 10,
-			  "Touch   front %" PRIu32
+		draw_text(st, LINE_TOUCH,
+			  "front %" PRIu32
 			  "  id %02d force %03d at %4d %4d   back %" PRIu32,
 			  touch.num_front, touch.front[0].id,
 			  touch.front[0].force, touch.front[0].x,
 			  touch.front[0].y, touch.num_back);
 	} else {
-		draw_text(st, 10, "Touch   front 0%32s back %" PRIu32, "",
+		draw_text(st, LINE_TOUCH, "front 0%32s back %" PRIu32, "",
 			  touch.num_back);
 	}
 }
@@ -414,7 +471,7 @@ static void draw_motion(struct sample_state *st)
 			memcpy(last->gyro, motion[i].gyro, sizeof(last->gyro));
 	}
 
-	draw_text(st, 9, "Accel   %6d %6d %6d  gyro %6d %6d %6d",
+	draw_text(st, LINE_ACCEL, "%6d %6d %6d  gyro %6d %6d %6d",
 		  last->accel[0], last->accel[1], last->accel[2], last->gyro[0],
 		  last->gyro[1], last->gyro[2]);
 }
@@ -456,9 +513,9 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
 				name);
 	}
 
-	draw_text(st, 12, "Remote  %s",
+	draw_text(st, LINE_REMOTE, "%s",
 		  st->cec_held ? cec_ui_cmd_name(st->cec_key) : "");
-	draw_text(st, 13, "Last    %s", history);
+	draw_text(st, LINE_REMOTE_LAST, "%s", history);
 }
 
 int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
@@ -572,91 +629,91 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			4 * (HDMI_MARGIN_Y * config->pitch + HDMI_MARGIN_X));
 	}
 
-	font_draw_string(TEXT_X, LINE(0), WHITE,
+	font_draw_string(TEXT_X, LINE(LINE_TITLE), WHITE,
 			 "Hello world from baremetal!  Hold Power to exit");
-	font_draw_stringf(TEXT_X, LINE(1), WHITE,
-			  "Company 0x%04X product 0x%04X sub 0x%04X factory "
-			  "0x%04X",
-			  kbl_param->pscode.company_code,
-			  kbl_param->pscode.product_code,
-			  kbl_param->pscode.product_sub_code,
-			  kbl_param->pscode.factory_code);
-	font_draw_stringf(TEXT_X, LINE(2), WHITE,
-			  "HW info 0x%08" PRIX32 "  syscon 0x%08" PRIX32
-			  "  memory card %s",
-			  kbl_param->hardware_info, syscon_get_hardware_info(),
-			  pervasive_removable_memory_get_card_insert_state()
-				  ? "in"
-				  : "out");
-
-	if (handheld) {
-		font_draw_stringf(TEXT_X, LINE(3), WHITE,
-				  "Motion  %s, init %d, firmware 0x%04X",
-				  motion_info.direct ? "ICM-20608"
-						     : "microcontroller",
-				  motion_ret, motion_info.firmware_version);
-	} else if (st.cec_on) {
-		font_draw_stringf(TEXT_X, LINE(3), WHITE,
-				  "CEC     address %u, physical %u.%u.%u.%u",
-				  cec.log_addr, cec.phys_addr >> 12,
-				  (cec.phys_addr >> 8) & 0xF,
-				  (cec.phys_addr >> 4) & 0xF,
-				  cec.phys_addr & 0xF);
-	} else {
-		font_draw_stringf(TEXT_X, LINE(3), WHITE, "CEC     off, %s",
-				  cec_ret == -1 && hdmi_get_hpd_state()
-					  ? "no free address"
-					  : "no TV plugged in");
-	}
-
-	draw_rectangle(TEXT_X, LINE(4) + 6, 944, 2, GREY);
+	draw_info(
+		LINE_MODEL, "Model", "company 0x%04X product 0x%04X sub 0x%04X",
+		kbl_param->pscode.company_code, kbl_param->pscode.product_code,
+		kbl_param->pscode.product_sub_code);
+	draw_info(LINE_BOARD, "Board",
+		  "hw 0x%08" PRIX32 "  syscon 0x%08" PRIX32 "  factory 0x%04X",
+		  kbl_param->hardware_info, syscon_get_hardware_info(),
+		  kbl_param->pscode.factory_code);
 
 	if (emmc.ret) {
-		font_draw_stringf(TEXT_X, LINE(11), WHITE, "eMMC    failed: %d",
-				  emmc.ret);
+		draw_info(LINE_EMMC, "eMMC", "failed: %d", emmc.ret);
 	} else {
-		font_draw_stringf(TEXT_X, LINE(11), WHITE,
-				  "eMMC    %" PRIu32 " MiB, %" PRIu32
-				  " MHz %u bit, DMA %s FIFO",
-				  emmc.sectors / 2048, emmc.clock_hz / 1000000,
-				  emmc.bus_width,
-				  emmc.same ? "matches" : "differs from");
+		draw_info(
+			LINE_EMMC, "eMMC",
+			"%" PRIu32 " MiB, %" PRIu32 " MHz %u bit, DMA %s FIFO",
+			emmc.sectors / 2048, emmc.clock_hz / 1000000,
+			emmc.bus_width, emmc.same ? "matches" : "differs from");
 	}
+
+	char game_card[TEXT_COLS];
 
 	if (!gc.inserted) {
-		font_draw_string(TEXT_X, LINE(14), WHITE, "Gamecard none");
+		snprintf(game_card, sizeof(game_card), "none");
 	} else if (gc.ret) {
-		font_draw_stringf(TEXT_X, LINE(14), WHITE,
-				  "Gamecard failed: %d", gc.ret);
+		snprintf(game_card, sizeof(game_card), "failed: %d", gc.ret);
 	} else if (gc.dev.sectors) {
-		font_draw_stringf(TEXT_X, LINE(14), WHITE,
-				  "Gamecard MMC %" PRIu32 " MiB, %" PRIu32
-				  " MHz %u bit",
-				  gc.dev.sectors / 2048,
-				  gc.dev.clock_hz / 1000000, gc.dev.bus_width);
+		snprintf(game_card, sizeof(game_card),
+			 "MMC %" PRIu32 " MiB, %" PRIu32 " MHz %u bit",
+			 gc.dev.sectors / 2048, gc.dev.clock_hz / 1000000,
+			 gc.dev.bus_width);
 	} else {
-		font_draw_string(TEXT_X, LINE(14), WHITE, "Gamecard SD card");
+		snprintf(game_card, sizeof(game_card), "SD card");
 	}
+	draw_info(LINE_CARDS, "Cards", "memory %s, game %s",
+		  pervasive_removable_memory_get_card_insert_state() ? "in"
+								     : "out",
+		  game_card);
 
 	if (wlan.ret) {
-		font_draw_stringf(TEXT_X, LINE(15), WHITE, "WLAN/BT failed: %d",
-				  wlan.ret);
+		draw_info(LINE_WLAN, "WLAN/BT", "failed: %d", wlan.ret);
 	} else {
-		font_draw_stringf(
-			TEXT_X, LINE(15), WHITE,
-			"WLAN/BT %04X:%04X, %u functions, %" PRIu32
-			" MHz %u bit",
-			wlan.dev.vendor, wlan.dev.device, wlan.dev.functions,
-			wlan.dev.clock_hz / 1000000, wlan.dev.bus_width);
+		draw_info(LINE_WLAN, "WLAN/BT",
+			  "%04X:%04X, %u functions, %" PRIu32 " MHz %u bit",
+			  wlan.dev.vendor, wlan.dev.device, wlan.dev.functions,
+			  wlan.dev.clock_hz / 1000000, wlan.dev.bus_width);
 	}
 
 	if (handheld) {
-		font_draw_string(TOUCH_F_X, BOX_Y - 22, WHITE, "Front");
-		font_draw_string(TOUCH_B_X, BOX_Y - 22, WHITE, "Back");
+		draw_info(LINE_SENSOR, "Motion", "%s, init %d, firmware 0x%04X",
+			  motion_info.direct ? "ICM-20608" : "MCU", motion_ret,
+			  motion_info.firmware_version);
+	} else if (st.cec_on) {
+		draw_info(LINE_SENSOR, "CEC",
+			  "address %u, physical %u.%u.%u.%u", cec.log_addr,
+			  cec.phys_addr >> 12, (cec.phys_addr >> 8) & 0xF,
+			  (cec.phys_addr >> 4) & 0xF, cec.phys_addr & 0xF);
+	} else {
+		draw_info(LINE_SENSOR, "CEC", "off, %s",
+			  cec_ret == -1 && hdmi_get_hpd_state()
+				  ? "no free address"
+				  : "no TV plugged in");
+	}
+
+	draw_rectangle(TEXT_X, LINE(LINE_RULE) + 8, 944, 2, GREY);
+
+	draw_label(LINE_BUTTONS, "Buttons");
+	draw_label(LINE_STICKS, "Sticks");
+	if (handheld) {
+		draw_label(LINE_ACCEL, "Accel");
+		draw_label(LINE_TOUCH, "Touch");
+		draw_label(LINE_USB, "USB");
+	} else if (st.cec_on) {
+		draw_label(LINE_REMOTE, "Remote");
+		draw_label(LINE_REMOTE_LAST, "Last");
+	}
+
+	if (handheld) {
+		draw_label_at(TOUCH_F_X, BOX_Y - 22, "Front");
+		draw_label_at(TOUCH_B_X, BOX_Y - 22, "Back");
 		draw_frame(TOUCH_F_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
 		draw_frame(TOUCH_B_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
 	}
-	font_draw_string(STICK_L_X, BOX_Y - 22, WHITE, "Sticks");
+	draw_label_at(STICK_L_X, BOX_Y - 22, "Sticks");
 	draw_frame(STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
 	draw_frame(STICK_R_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
 
@@ -677,9 +734,9 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			char usb_stats[TEXT_COLS];
 
 			sample_log_usb_stats(usb_stats, sizeof(usb_stats));
-			draw_text(&st, 12, "USB     serial port %s",
+			draw_text(&st, LINE_USB, "serial port %s",
 				  sample_log_usb_state());
-			draw_text(&st, 13, "%s", usb_stats);
+			draw_text(&st, LINE_USB_STATS, "%s", usb_stats);
 		}
 
 		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))

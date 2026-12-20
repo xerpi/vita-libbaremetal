@@ -69,16 +69,21 @@ const char *sample_log_usb_state(void)
 void sample_log_usb_stats(char *buf, size_t size)
 {
 	const struct udc_stats *stats = &sample_usb.udc.stats;
+	int len;
 
 	if (!sample_usb_on) {
 		buf[0] = 0;
 		return;
 	}
-	snprintf(buf, size,
-		 "setup %" PRIu32 " stall %" PRIu32 " tmo %" PRIu32
-		 " line %u sent %" PRIu32 " queue %" PRIu32 " drop %" PRIu32,
-		 stats->setups, stats->stalls, stats->timeouts,
-		 sample_usb.line_state, sample_usb.tx_sent,
-		 sample_usb.tx_head - sample_usb.tx_tail,
-		 sample_usb.tx_dropped);
+	len = snprintf(buf, size,
+		       "sent %" PRIu32 ", queued %" PRIu32 ", lost %" PRIu32,
+		       sample_usb.tx_sent,
+		       sample_usb.tx_head - sample_usb.tx_tail,
+		       sample_usb.tx_dropped);
+	/* The errors, only once there are some */
+	if (len < (int)size && (stats->stalls || stats->timeouts)) {
+		snprintf(&buf[len], size - len,
+			 ", stalls %" PRIu32 " timeouts %" PRIu32,
+			 stats->stalls, stats->timeouts);
+	}
 }
