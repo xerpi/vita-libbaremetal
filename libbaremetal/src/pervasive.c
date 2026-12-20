@@ -22,11 +22,13 @@
 #define PERVASIVE_MISC_REG_USB_PORT_CONTROL \
 	0x17C /* 2 bits per port, at port * 2 */
 #define PERVASIVE_MISC_REG_SDIF_CONFIG(port) \
-	(0x110 + 4 * (port))		      /* Bits 8 to 10 */
-#define PERVASIVE_MISC_REG_SDIF_VOLTAGE 0x124 /* 1 << port: 1.8 V */
-#define PERVASIVE_MISC_REG_DSI0_CONTROL 0x140
-#define PERVASIVE_MISC_REG_DSI1_CONTROL 0x148
-#define PERVASIVE_MISC_REG_SDIF_MODE	0x310 /* 3 bits per port, at port * 8 */
+	(0x110 + 4 * (port))			       /* Bits 8 to 10 */
+#define PERVASIVE_MISC_REG_SDIF_VOLTAGE		 0x124 /* 1 << port: 1.8 V */
+#define PERVASIVE_MISC_REG_DSI0_CONTROL		 0x140
+#define PERVASIVE_MISC_REG_DSI1_CONTROL		 0x148
+#define PERVASIVE_MISC_REG_USB_PHY_CONFIG0(port) (0x150 + 4 * (port))
+#define PERVASIVE_MISC_REG_USB_PHY_CONFIG1(port) (0x15C + 4 * (port))
+#define PERVASIVE_MISC_REG_SDIF_MODE 0x310 /* 3 bits per port, at port * 8 */
 
 #define PERVASIVE_SDIF_CONFIG_MASK	   0x700
 #define PERVASIVE_SDIF_VOLTAGE_SHIFT(port) (port)
@@ -379,6 +381,19 @@ void pervasive_usb_set_port_control(int port, uint32_t value)
 			     PERVASIVE_USB_PORT_CONTROL_FIELD
 				     << PERVASIVE_USB_PORT_CONTROL_SHIFT(port),
 			     value << PERVASIVE_USB_PORT_CONTROL_SHIFT(port));
+		dmb();
+	}
+}
+
+void pervasive_usb_set_phy_config(int port, uint32_t config0, uint32_t config1)
+{
+	if (port < 3) {
+		write32(config0,
+			PERVASIVE_MISC_BASE +
+				PERVASIVE_MISC_REG_USB_PHY_CONFIG0(port));
+		write32(config1,
+			PERVASIVE_MISC_BASE +
+				PERVASIVE_MISC_REG_USB_PHY_CONFIG1(port));
 		dmb();
 	}
 }

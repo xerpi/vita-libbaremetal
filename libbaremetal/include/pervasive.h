@@ -54,6 +54,8 @@ void pervasive_usb_reset_disable(int port, uint32_t mask);
 void pervasive_usb_set_mode(int port, uint32_t value);
 /* The 2 bit port control field of a bus */
 void pervasive_usb_set_port_control(int port, uint32_t value);
+/* Two PHY settings of a bus, some boards need them in device mode, 0 in host mode */
+void pervasive_usb_set_phy_config(int port, uint32_t config0, uint32_t config1);
 /* True once the USB PHY of a bus is up */
 bool pervasive_usb_phy_ready(int port);
 /* True while VBUS is on the bus */
