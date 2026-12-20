@@ -569,10 +569,36 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
 	draw_text(st, LINE_REMOTE_LAST, "%s", history);
 }
 
+/*
+ * Start HDMI again when a TV comes back. It then shows another input, so
+ * become the one it shows again.
+ */
+static void sample_follow_hotplug(struct hdmi_hotplug *hotplug,
+				  struct cec_device *cec,
+				  const struct sample_state *st)
+{
+	switch (hdmi_hotplug_poll(hotplug)) {
+	case HDMI_HOTPLUG_UNPLUGGED:
+		LOG("HDMI unplugged\n");
+		break;
+	case HDMI_HOTPLUG_CONNECTED:
+		LOG("HDMI connected\n");
+		if (st->cec_on)
+			cec_set_active_source(cec);
+		break;
+	case HDMI_HOTPLUG_CONNECT_FAILED:
+		LOG("HDMI connected without HDCP\n");
+		break;
+	case HDMI_HOTPLUG_NONE:
+		break;
+	}
+}
+
 int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 {
 	struct sample_state st = {};
 	struct cec_device cec = {};
+	struct hdmi_hotplug hotplug;
 	unsigned int frame = 0;
 
 	if (cpu_id != 0)
@@ -598,12 +624,14 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	syscon_init();
 	sample_log_init_usb();
 
-	if (sysroot_model_is_dolce())
+	if (sysroot_model_is_dolce()) {
 		display_init(DISPLAY_TYPE_HDMI);
-	else if (sysroot_panel_is_lcd())
+		hdmi_hotplug_init(&hotplug, DSI_VIC_720P60);
+	} else if (sysroot_panel_is_lcd()) {
 		display_init(DISPLAY_TYPE_LCD);
-	else
+	} else {
 		display_init(DISPLAY_TYPE_OLED);
+	}
 	display_set_framebuffer(CDRAM_BASE, 0);
 
 	bool msif_powered = false;
@@ -787,6 +815,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			draw_motion(&st);
 			draw_touch(&st);
 		}
+		if (!handheld)
+			sample_follow_hotplug(&hotplug, &cec, &st);
 		if (st.cec_on)
 			draw_cec(&cec, &st);
 		if (handheld) {
