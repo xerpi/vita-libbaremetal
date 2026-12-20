@@ -28,128 +28,175 @@
 
 #define CDC_ACM_INTERFACE_COMM 0
 #define CDC_ACM_INTERFACE_DATA 1
-#define CDC_ACM_CONFIG_LENGTH  67
 #define CDC_ACM_NOTIFY_SIZE    16
 #define CDC_ACM_MAX_PACKET_FS  64
 #define CDC_ACM_MAX_PACKET_HS  512
 
-#define LE16(x) ((x) & 0xFF), (((x) >> 8) & 0xFF)
-
-static const uint8_t cdc_acm_device[USB_DT_DEVICE_SIZE] = {
-	USB_DT_DEVICE_SIZE,
-	USB_DT_DEVICE,
-	LE16(0x0200), /* USB 2.0 */
-	USB_CLASS_COMM,
-	0,
-	0,
-	UDC_EP0_MAX_PACKET,
-	LE16(CDC_ACM_VENDOR_ID),
-	LE16(CDC_ACM_PRODUCT_ID),
-	LE16(0x0100), /* Release 1.0 */
-	1,	      /* Manufacturer */
-	2,	      /* Product */
-	3,	      /* Serial number */
-	1,	      /* Configurations */
+/* Class specific interface descriptors of the communications interface */
+struct [[gnu::packed]] usb_cdc_header_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint8_t descriptor_subtype;
+	uint16_t bcd_cdc;
 };
 
-static const uint8_t cdc_acm_qualifier[USB_DT_QUALIFIER_SIZE] = {
-	USB_DT_QUALIFIER_SIZE,
-	USB_DT_DEVICE_QUALIFIER,
-	LE16(0x0200),
-	USB_CLASS_COMM,
-	0,
-	0,
-	UDC_EP0_MAX_PACKET,
-	1,
-	0,
+struct [[gnu::packed]] usb_cdc_call_management_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint8_t descriptor_subtype;
+	uint8_t capabilities;
+	uint8_t data_interface;
+};
+
+struct [[gnu::packed]] usb_cdc_acm_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint8_t descriptor_subtype;
+	uint8_t capabilities;
+};
+
+struct [[gnu::packed]] usb_cdc_union_descriptor {
+	uint8_t length;
+	uint8_t descriptor_type;
+	uint8_t descriptor_subtype;
+	uint8_t control_interface;
+	uint8_t subordinate_interface;
+};
+
+/* The whole configuration, in the order the host reads it */
+struct [[gnu::packed]] cdc_acm_config {
+	struct usb_config_descriptor config;
+	struct usb_interface_descriptor comm;
+	struct usb_cdc_header_descriptor header;
+	struct usb_cdc_call_management_descriptor call_management;
+	struct usb_cdc_acm_descriptor acm;
+	struct usb_cdc_union_descriptor cdc_union;
+	struct usb_endpoint_descriptor notify;
+	struct usb_interface_descriptor data;
+	struct usb_endpoint_descriptor data_in;
+	struct usb_endpoint_descriptor data_out;
+};
+
+/* String descriptor indexes, the strings table starts at 1 */
+enum {
+	CDC_ACM_STRING_MANUFACTURER = 1,
+	CDC_ACM_STRING_PRODUCT,
+	CDC_ACM_STRING_SERIAL,
+};
+
+static const struct usb_device_descriptor cdc_acm_device = {
+	.length = sizeof(struct usb_device_descriptor),
+	.descriptor_type = USB_DT_DEVICE,
+	.bcd_usb = 0x0200, /* USB 2.0 */
+	.device_class = USB_CLASS_COMM,
+	.max_packet_size0 = UDC_EP0_MAX_PACKET,
+	.vendor_id = CDC_ACM_VENDOR_ID,
+	.product_id = CDC_ACM_PRODUCT_ID,
+	.bcd_device = 0x0100, /* Release 1.0 */
+	.manufacturer_string = CDC_ACM_STRING_MANUFACTURER,
+	.product_string = CDC_ACM_STRING_PRODUCT,
+	.serial_string = CDC_ACM_STRING_SERIAL,
+	.num_configurations = 1,
+};
+
+static const struct usb_qualifier_descriptor cdc_acm_qualifier = {
+	.length = sizeof(struct usb_qualifier_descriptor),
+	.descriptor_type = USB_DT_DEVICE_QUALIFIER,
+	.bcd_usb = 0x0200,
+	.device_class = USB_CLASS_COMM,
+	.max_packet_size0 = UDC_EP0_MAX_PACKET,
+	.num_configurations = 1,
 };
 
 /* The configuration, with interval and max packet size for each speed */
-#define CDC_ACM_CONFIG(notify_interval, max_packet)            \
-	{                                                      \
-		USB_DT_CONFIG_SIZE,                            \
-		USB_DT_CONFIG,                                 \
-		LE16(CDC_ACM_CONFIG_LENGTH),                   \
-		2, /* Interfaces */                            \
-		1, /* Configuration value */                   \
-		0,                                             \
-		USB_CONFIG_ATT_ONE | USB_CONFIG_ATT_SELFPOWER, \
-		50, /* 100 mA */                               \
-                                                               \
-		USB_DT_INTERFACE_SIZE,                         \
-		USB_DT_INTERFACE,                              \
-		CDC_ACM_INTERFACE_COMM,                        \
-		0,                                             \
-		1,                                             \
-		USB_CLASS_COMM,                                \
-		USB_CDC_SUBCLASS_ACM,                          \
-		USB_CDC_PROTO_NONE,                            \
-		0,                                             \
-                                                               \
-		5,                                             \
-		USB_DT_CS_INTERFACE,                           \
-		USB_CDC_HEADER_TYPE,                           \
-		LE16(0x0120), /* CDC 1.2 */                    \
-                                                               \
-		5,                                             \
-		USB_DT_CS_INTERFACE,                           \
-		USB_CDC_CALL_MANAGEMENT_TYPE,                  \
-		0,                                             \
-		CDC_ACM_INTERFACE_DATA,                        \
-                                                               \
-		4,                                             \
-		USB_DT_CS_INTERFACE,                           \
-		USB_CDC_ACM_TYPE,                              \
-		USB_CDC_CAP_LINE,                              \
-                                                               \
-		5,                                             \
-		USB_DT_CS_INTERFACE,                           \
-		USB_CDC_UNION_TYPE,                            \
-		CDC_ACM_INTERFACE_COMM,                        \
-		CDC_ACM_INTERFACE_DATA,                        \
-                                                               \
-		USB_DT_ENDPOINT_SIZE,                          \
-		USB_DT_ENDPOINT,                               \
-		CDC_ACM_EP_NOTIFY_IN,                          \
-		USB_ENDPOINT_XFER_INT,                         \
-		LE16(CDC_ACM_NOTIFY_SIZE),                     \
-		(notify_interval),                             \
-                                                               \
-		USB_DT_INTERFACE_SIZE,                         \
-		USB_DT_INTERFACE,                              \
-		CDC_ACM_INTERFACE_DATA,                        \
-		0,                                             \
-		2,                                             \
-		USB_CLASS_CDC_DATA,                            \
-		0,                                             \
-		0,                                             \
-		0,                                             \
-                                                               \
-		USB_DT_ENDPOINT_SIZE,                          \
-		USB_DT_ENDPOINT,                               \
-		CDC_ACM_EP_DATA_IN,                            \
-		USB_ENDPOINT_XFER_BULK,                        \
-		LE16(max_packet),                              \
-		0,                                             \
-                                                               \
-		USB_DT_ENDPOINT_SIZE,                          \
-		USB_DT_ENDPOINT,                               \
-		CDC_ACM_EP_DATA_OUT,                           \
-		USB_ENDPOINT_XFER_BULK,                        \
-		LE16(max_packet),                              \
-		0,                                             \
+#define CDC_ACM_CONFIG(notify_interval, max_packet) \
+	{                                                                     \
+		.config = {                                                   \
+			.length = sizeof(struct usb_config_descriptor),       \
+			.descriptor_type = USB_DT_CONFIG,                     \
+			.total_length = sizeof(struct cdc_acm_config),        \
+			.num_interfaces = 2,                                  \
+			.configuration_value = 1,                             \
+			.attributes = USB_CONFIG_ATT_ONE |                    \
+				      USB_CONFIG_ATT_SELFPOWER,               \
+			.max_power = 50, /* 100 mA */                         \
+		},                                                            \
+		.comm = {                                                     \
+			.length = sizeof(struct usb_interface_descriptor),    \
+			.descriptor_type = USB_DT_INTERFACE,                  \
+			.interface_number = CDC_ACM_INTERFACE_COMM,           \
+			.num_endpoints = 1,                                   \
+			.interface_class = USB_CLASS_COMM,                    \
+			.interface_subclass = USB_CDC_SUBCLASS_ACM,           \
+			.interface_protocol = USB_CDC_PROTO_NONE,             \
+		},                                                            \
+		.header = {                                                   \
+			.length = sizeof(struct usb_cdc_header_descriptor),   \
+			.descriptor_type = USB_DT_CS_INTERFACE,               \
+			.descriptor_subtype = USB_CDC_HEADER_TYPE,            \
+			.bcd_cdc = 0x0120, /* CDC 1.2 */                      \
+		},                                                            \
+		.call_management = {                                          \
+			.length = sizeof(                                     \
+				struct usb_cdc_call_management_descriptor),   \
+			.descriptor_type = USB_DT_CS_INTERFACE,               \
+			.descriptor_subtype = USB_CDC_CALL_MANAGEMENT_TYPE,   \
+			.data_interface = CDC_ACM_INTERFACE_DATA,             \
+		},                                                            \
+		.acm = {                                                      \
+			.length = sizeof(struct usb_cdc_acm_descriptor),      \
+			.descriptor_type = USB_DT_CS_INTERFACE,               \
+			.descriptor_subtype = USB_CDC_ACM_TYPE,               \
+			.capabilities = USB_CDC_CAP_LINE,                     \
+		},                                                            \
+		.cdc_union = {                                                \
+			.length = sizeof(struct usb_cdc_union_descriptor),    \
+			.descriptor_type = USB_DT_CS_INTERFACE,               \
+			.descriptor_subtype = USB_CDC_UNION_TYPE,             \
+			.control_interface = CDC_ACM_INTERFACE_COMM,          \
+			.subordinate_interface = CDC_ACM_INTERFACE_DATA,      \
+		},                                                            \
+		.notify = {                                                   \
+			.length = sizeof(struct usb_endpoint_descriptor),     \
+			.descriptor_type = USB_DT_ENDPOINT,                   \
+			.endpoint_address = CDC_ACM_EP_NOTIFY_IN,             \
+			.attributes = USB_ENDPOINT_XFER_INT,                  \
+			.max_packet_size = CDC_ACM_NOTIFY_SIZE,               \
+			.interval = (notify_interval),                        \
+		},                                                            \
+		.data = {                                                     \
+			.length = sizeof(struct usb_interface_descriptor),    \
+			.descriptor_type = USB_DT_INTERFACE,                  \
+			.interface_number = CDC_ACM_INTERFACE_DATA,           \
+			.num_endpoints = 2,                                   \
+			.interface_class = USB_CLASS_CDC_DATA,                \
+		},                                                            \
+		.data_in = {                                                  \
+			.length = sizeof(struct usb_endpoint_descriptor),     \
+			.descriptor_type = USB_DT_ENDPOINT,                   \
+			.endpoint_address = CDC_ACM_EP_DATA_IN,               \
+			.attributes = USB_ENDPOINT_XFER_BULK,                 \
+			.max_packet_size = (max_packet),                      \
+		},                                                            \
+		.data_out = {                                                 \
+			.length = sizeof(struct usb_endpoint_descriptor),     \
+			.descriptor_type = USB_DT_ENDPOINT,                   \
+			.endpoint_address = CDC_ACM_EP_DATA_OUT,              \
+			.attributes = USB_ENDPOINT_XFER_BULK,                 \
+			.max_packet_size = (max_packet),                      \
+		},                                                            \
 	}
 
 /* 32 ms notification interval: frames at full speed, 2^(n-1) microframes at high */
-static const uint8_t cdc_acm_config_fs[CDC_ACM_CONFIG_LENGTH] =
+static const struct cdc_acm_config cdc_acm_config_fs =
 	CDC_ACM_CONFIG(32, CDC_ACM_MAX_PACKET_FS);
-static const uint8_t cdc_acm_config_hs[CDC_ACM_CONFIG_LENGTH] =
+static const struct cdc_acm_config cdc_acm_config_hs =
 	CDC_ACM_CONFIG(9, CDC_ACM_MAX_PACKET_HS);
 
 static const char *const cdc_acm_strings[] = {
-	"vita-libbaremetal",
-	"Serial port",
-	"0",
+	[CDC_ACM_STRING_MANUFACTURER - 1] = "vita-libbaremetal",
+	[CDC_ACM_STRING_PRODUCT - 1] = "Serial port",
+	[CDC_ACM_STRING_SERIAL - 1] = "0",
 };
 
 static struct cdc_acm *cdc_acm_from_udc(const struct udc *udc)
@@ -244,10 +291,10 @@ int cdc_acm_init(struct cdc_acm *acm, enum udc_bus bus,
 	acm->line_coding.rate = 115200;
 	acm->line_coding.data_bits = 8;
 
-	acm->driver.device = (const void *)cdc_acm_device;
-	acm->driver.qualifier = (const void *)cdc_acm_qualifier;
-	acm->driver.config[0] = (const void *)cdc_acm_config_fs;
-	acm->driver.config[1] = (const void *)cdc_acm_config_hs;
+	acm->driver.device = &cdc_acm_device;
+	acm->driver.qualifier = &cdc_acm_qualifier;
+	acm->driver.config[0] = &cdc_acm_config_fs.config;
+	acm->driver.config[1] = &cdc_acm_config_hs.config;
 	acm->driver.strings = cdc_acm_strings;
 	acm->driver.string_count = ARRAY_SIZE(cdc_acm_strings);
 	acm->driver.setup = cdc_acm_setup;
