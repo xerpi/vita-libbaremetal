@@ -141,6 +141,56 @@ static struct emmc_result emmc_test(void)
 	return res;
 }
 
+/* What sdif_init() found on a host with a removable or SDIO card */
+struct card_result {
+	int ret;
+	bool inserted;
+	struct sdif_device dev;
+};
+
+/*
+ * Bring up the card in the game card slot. Game cards are MMC, and their
+ * data needs an authentication this sample does not do, so stop at the size.
+ */
+static struct card_result gc_test(void)
+{
+	struct card_result res = {};
+
+	res.ret = sdif_init(&res.dev, SDIF_HOST_GC);
+	res.inserted = sdif_is_card_inserted(SDIF_HOST_GC);
+	if (!res.inserted) {
+		LOG("Game card: none\n");
+	} else if (res.ret) {
+		LOG("Game card init failed: %d\n", res.ret);
+	} else {
+		LOG("Game card: %" PRIu32 " sectors, %" PRIu32
+		    " Hz %u bit bus\n",
+		    res.dev.sectors, res.dev.clock_hz, res.dev.bus_width);
+	}
+
+	return res;
+}
+
+/* Power up the WLAN/BT chip and identify it, an SDIO card */
+static struct card_result wlan_test(void)
+{
+	struct card_result res = {};
+
+	res.ret = sdif_init(&res.dev, SDIF_HOST_WLAN_BT);
+	res.inserted = sdif_is_card_inserted(SDIF_HOST_WLAN_BT);
+	if (res.ret) {
+		LOG("WLAN/BT init failed: %d\n", res.ret);
+		return res;
+	}
+
+	LOG("WLAN/BT: vendor 0x%04X card 0x%04X, %u functions, %" PRIu32
+	    " Hz %u bit bus\n",
+	    res.dev.vendor, res.dev.device, res.dev.functions, res.dev.clock_hz,
+	    res.dev.bus_width);
+
+	return res;
+}
+
 #define GREY RGBA8(80, 80, 80, 255)
 
 /* Screen layout, in pixels, sized for the 960x544 panel */
@@ -466,6 +516,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	}
 
 	const struct emmc_result emmc = emmc_test();
+	const struct card_result gc = gc_test();
+	const struct card_result wlan = wlan_test();
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED,
 			   GPIO_PORT_MODE_OUTPUT);
@@ -564,6 +616,33 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 				  emmc.sectors / 2048, emmc.clock_hz / 1000000,
 				  emmc.bus_width,
 				  emmc.same ? "matches" : "differs from");
+	}
+
+	if (!gc.inserted) {
+		font_draw_string(TEXT_X, LINE(14), WHITE, "Gamecard none");
+	} else if (gc.ret) {
+		font_draw_stringf(TEXT_X, LINE(14), WHITE,
+				  "Gamecard failed: %d", gc.ret);
+	} else if (gc.dev.sectors) {
+		font_draw_stringf(TEXT_X, LINE(14), WHITE,
+				  "Gamecard MMC %" PRIu32 " MiB, %" PRIu32
+				  " MHz %u bit",
+				  gc.dev.sectors / 2048,
+				  gc.dev.clock_hz / 1000000, gc.dev.bus_width);
+	} else {
+		font_draw_string(TEXT_X, LINE(14), WHITE, "Gamecard SD card");
+	}
+
+	if (wlan.ret) {
+		font_draw_stringf(TEXT_X, LINE(15), WHITE, "WLAN/BT failed: %d",
+				  wlan.ret);
+	} else {
+		font_draw_stringf(
+			TEXT_X, LINE(15), WHITE,
+			"WLAN/BT %04X:%04X, %u functions, %" PRIu32
+			" MHz %u bit",
+			wlan.dev.vendor, wlan.dev.device, wlan.dev.functions,
+			wlan.dev.clock_hz / 1000000, wlan.dev.bus_width);
 	}
 
 	if (handheld) {
