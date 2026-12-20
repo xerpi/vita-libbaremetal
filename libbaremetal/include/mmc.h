@@ -79,6 +79,7 @@ struct mmc_cmd {
 #define MMC_EXT_CSD_CARD_TYPE 196
 #define MMC_EXT_CSD_SEC_CNT   212 /* 4 bytes, little endian */
 
+#define MMC_EXT_CSD_BUS_WIDTH_4	 1
 #define MMC_EXT_CSD_BUS_WIDTH_8	 2
 #define MMC_EXT_CSD_CARD_TYPE_26 BIT(0) /* High speed at 26 MHz */
 #define MMC_EXT_CSD_CARD_TYPE_52 BIT(1) /* High speed at 52 MHz */

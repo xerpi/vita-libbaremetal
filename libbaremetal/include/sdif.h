@@ -37,14 +37,14 @@ struct sdif_device {
 	enum sdif_host host;
 	uint32_t voltages; /* MMC_VDD_* the host supplies */
 	uint32_t version;  /* SD_VERSION_* of an SD card */
-	uint32_t ocr;	   /* The eMMC OCR, MMC_OCR_ACCESS_SECTOR and more */
+	uint32_t ocr;	   /* The MMC OCR, MMC_OCR_ACCESS_SECTOR and more */
 	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
-	uint32_t sectors;  /* eMMC user area in 512 byte sectors, else 0 */
-	uint8_t card_type; /* EXT_CSD CARD_TYPE, the eMMC bus speeds */
-	uint32_t clock_hz; /* The eMMC bus clock after sdif_init() */
-	uint8_t bus_width; /* And its width, 1 or 8 bits */
-	uint16_t rca;	   /* Relative card address of the selected eMMC */
+	uint32_t sectors;  /* MMC user area in 512 byte sectors, else 0 */
+	uint8_t card_type; /* EXT_CSD CARD_TYPE, the MMC bus speeds */
+	uint32_t clock_hz; /* The MMC bus clock after sdif_init() */
+	uint8_t bus_width; /* And its width, 1, 4 or 8 bits */
+	uint16_t rca;	   /* Relative card address of the selected MMC */
 	bool dma;	   /* Sector transfers by ADMA2, see sdif_set_dma() */
 	/* The caller's ADMA2 table, see sdif_set_dma_descriptors() */
 	struct sdhci_adma2_desc *dma_desc;
@@ -69,15 +69,15 @@ int sdif_set_dma_descriptors(struct sdif_device *dev,
  */
 void sdif_set_dma(struct sdif_device *dev, bool enabled);
 /*
- * Read count sectors of the eMMC user area into buf, after sdif_init(). buf
+ * Read count sectors of the MMC user area into buf, after sdif_init(). buf
  * may have any alignment. A count of 0 returns SDIF_ERROR_OK, a range past
  * the end SDIF_ERROR_ARGUMENT.
  */
 int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 		      uint32_t count, void *buf);
 /*
- * Write count sectors of the eMMC user area from buf, after sdif_init(), and
- * wait until the eMMC has programmed them. Same rules as sdif_read_sectors().
+ * Write count sectors of the MMC user area from buf, after sdif_init(), and
+ * wait until the MMC has programmed them. Same rules as sdif_read_sectors().
  */
 int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
 		       uint32_t count, const void *buf);

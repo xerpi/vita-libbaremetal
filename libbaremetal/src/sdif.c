@@ -20,7 +20,7 @@
 
 /* Divider of the 48 MHz base clock while the card powers up, 187.5 kHz */
 #define SDIF_CLOCK_DIV_POWER_UP 128
-/* And while the eMMC is identified, 375 kHz */
+/* And while an MMC is identified, 375 kHz */
 #define SDIF_CLOCK_DIV_IDENTIFY 64
 #define SDIF_BASE_CLOCK_HZ	48000000
 
@@ -28,16 +28,16 @@
 #define SDIF_SLOT_POWER_ON_MS 10
 
 /* Longest wait for the card detect to settle and see a card after a reset */
-#define SDIF_DETECT_TIMEOUT_MS	     100
-/* JESD84 gives the eMMC 1 s to finish powering up */
-#define SDIF_EMMC_OP_COND_TIMEOUT_MS 1000
-/* The address the host gives the eMMC */
-#define SDIF_EMMC_RCA		     1
+#define SDIF_DETECT_TIMEOUT_MS	    100
+/* JESD84 gives an MMC 1 s to finish powering up */
+#define SDIF_MMC_OP_COND_TIMEOUT_MS 1000
+/* The address the host gives an MMC */
+#define SDIF_MMC_RCA		    1
 
 /* Longest wait for the FIFO or the end of a transfer */
 #define SDIF_DATA_TIMEOUT_MS 1000
 
-/* Longest wait for the eMMC to program written sectors */
+/* Longest wait for an MMC to program written sectors */
 #define SDIF_PROGRAM_TIMEOUT_MS 2000
 
 #define SDIF_RESET_HW (1 << 0)
@@ -59,6 +59,7 @@ struct sdif_host_info {
 	uint8_t cards;	    /* SDIF_SLOT_* */
 	bool non_removable; /* Soldered on, the card is always there */
 	bool secure_reset;  /* The secure world finishes the reset */
+	uint8_t bus_width;  /* Data lines wired to an MMC, 4 or 8 */
 	/* Switches the slot supply, when it does not come with the board */
 	void (*set_power)(bool enable);
 	/* Pervasive config on SoC revision 0, handheld and PSTV */
@@ -74,13 +75,16 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.cards = SDIF_SLOT_MMC,
 		.non_removable = true,
 		.secure_reset = true,
+		.bus_width = 8,
 		.config = { 0x200, 0x200 },
 		.mode = { 4, 5 },
 	},
 	[SDIF_HOST_GC] = {
 		.base = SDIF_GC_BASE,
 		.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
-		.cards = SDIF_SLOT_SD,
+		/* Game cards are MMC, and an adapter can hold an SD card */
+		.cards = SDIF_SLOT_MMC | SDIF_SLOT_SD,
+		.bus_width = 4,
 		.set_power = syscon_gc_set_power,
 		.config = { 0x200, 0 },
 		/* TODO: mode 6 when the slot holds an SD card */
@@ -578,7 +582,7 @@ static int sdif_mmc_send_if_cond(struct sdif_device *dev)
 	return 0;
 }
 
-/* The EXT_CSD of the selected eMMC, for its size */
+/* The EXT_CSD of the selected MMC, for its size */
 static int sdif_mmc_read_ext_csd(struct sdif_device *dev)
 {
 	uint8_t ext_csd[MMC_EXT_CSD_SIZE];
@@ -606,7 +610,7 @@ static int sdif_mmc_read_ext_csd(struct sdif_device *dev)
 	return 0;
 }
 
-/* CMD13, the card status of the selected eMMC */
+/* CMD13, the card status of the selected MMC */
 static int sdif_mmc_send_status(const struct sdif_device *dev, uint32_t *status)
 {
 	struct mmc_cmd cmd = {
@@ -620,7 +624,7 @@ static int sdif_mmc_send_status(const struct sdif_device *dev, uint32_t *status)
 	return ret;
 }
 
-/* CMD6, write a byte of the EXT_CSD and check that the eMMC took it */
+/* CMD6, write a byte of the EXT_CSD and check that the MMC took it */
 static int sdif_mmc_switch(const struct sdif_device *dev, uint8_t index,
 			   uint8_t value)
 {
@@ -645,7 +649,7 @@ static int sdif_mmc_switch(const struct sdif_device *dev, uint8_t index,
 	return 0;
 }
 
-/* High speed timing at the full base clock, then the 8 bit bus */
+/* High speed timing at the full base clock, then the data lines of the slot */
 static int sdif_mmc_set_bus(struct sdif_device *dev)
 {
 	const enum sdif_host host = dev->host;
@@ -669,21 +673,24 @@ static int sdif_mmc_set_bus(struct sdif_device *dev)
 	dev->clock_hz = divider ? SDIF_BASE_CLOCK_HZ / (2 * divider)
 				: SDIF_BASE_CLOCK_HZ;
 
+	const uint8_t width = sdif_hosts[host].bus_width;
+
 	ret = sdif_mmc_switch(dev, MMC_EXT_CSD_BUS_WIDTH,
-			      MMC_EXT_CSD_BUS_WIDTH_8);
+			      width == 8 ? MMC_EXT_CSD_BUS_WIDTH_8
+					 : MMC_EXT_CSD_BUS_WIDTH_4);
 	if (ret)
 		return ret;
 
 	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
-	ctrl &= ~SDHCI_CTRL_4BITBUS;
-	ctrl |= SDHCI_CTRL_8BITBUS;
+	ctrl &= ~(SDHCI_CTRL_4BITBUS | SDHCI_CTRL_8BITBUS);
+	ctrl |= width == 8 ? SDHCI_CTRL_8BITBUS : SDHCI_CTRL_4BITBUS;
 	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
-	dev->bus_width = 8;
+	dev->bus_width = width;
 
 	return 0;
 }
 
-/* CMD1 until the eMMC is powered up, asking for sector addressing at 1.8 V */
+/* CMD1 until the MMC is powered up, asking for sectors at the slot voltages */
 static int sdif_mmc_send_op_cond(struct sdif_device *dev)
 {
 	const uint32_t start = timer_get_us();
@@ -692,7 +699,7 @@ static int sdif_mmc_send_op_cond(struct sdif_device *dev)
 
 	do {
 		cmd.cmdidx = MMC_CMD_SEND_OP_COND;
-		cmd.cmdarg = MMC_OCR_ACCESS_SECTOR | MMC_VDD_165_195;
+		cmd.cmdarg = MMC_OCR_ACCESS_SECTOR | dev->voltages;
 		cmd.resp_type = MMC_RSP_R3;
 		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
 		if (!ret && (cmd.response[0] & MMC_OCR_BUSY)) {
@@ -700,12 +707,12 @@ static int sdif_mmc_send_op_cond(struct sdif_device *dev)
 			return 0;
 		}
 		mdelay(1);
-	} while (timer_get_us() - start < SDIF_EMMC_OP_COND_TIMEOUT_MS * 1000);
+	} while (timer_get_us() - start < SDIF_MMC_OP_COND_TIMEOUT_MS * 1000);
 
 	return SDIF_ERROR_TIMEOUT;
 }
 
-/* Identify the eMMC, give it an address and select it */
+/* Identify an MMC, give it an address and select it */
 static int sdif_mmc_identify(struct sdif_device *dev)
 {
 	const enum sdif_host host = dev->host;
@@ -731,12 +738,12 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	memcpy(dev->cid, cmd.response, sizeof(dev->cid));
 
 	cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
-	cmd.cmdarg = SDIF_EMMC_RCA << 16;
+	cmd.cmdarg = SDIF_MMC_RCA << 16;
 	cmd.resp_type = MMC_RSP_R1;
 	ret = sdif_send_cmd(host, &cmd, nullptr);
 	if (ret)
 		return ret;
-	dev->rca = SDIF_EMMC_RCA;
+	dev->rca = SDIF_MMC_RCA;
 
 	cmd.cmdidx = MMC_CMD_SEND_CSD;
 	cmd.cmdarg = dev->rca << 16;
@@ -773,6 +780,25 @@ static int sdif_init_cmd_sequence(struct sdif_device *dev)
 		return ret;
 
 	return 0;
+}
+
+/*
+ * Bring up the card in the slot. Where an SD card can be, try it first: SD
+ * cards answer CMD8, an MMC never does in idle state.
+ */
+static int sdif_card_init(struct sdif_device *dev)
+{
+	const uint8_t cards = sdif_hosts[dev->host].cards;
+	int ret;
+
+	if (cards == SDIF_SLOT_MMC)
+		return sdif_mmc_identify(dev);
+
+	ret = sdif_init_cmd_sequence(dev);
+	if (ret == SDIF_ERROR_TIMEOUT && (cards & SDIF_SLOT_MMC))
+		ret = sdif_mmc_identify(dev);
+
+	return ret;
 }
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host)
@@ -816,10 +842,7 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 		if (ret)
 			return ret;
 
-		if (sdif_hosts[host].cards & SDIF_SLOT_MMC)
-			ret = sdif_mmc_identify(dev);
-		else
-			ret = sdif_init_cmd_sequence(dev);
+		ret = sdif_card_init(dev);
 		if (ret)
 			return ret;
 	}
@@ -857,7 +880,7 @@ bool sdif_is_card_inserted(enum sdif_host host)
 	return !!(sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT);
 }
 
-/* The command argument for a sector, in bytes on a byte addressed eMMC */
+/* The command argument for a sector, in bytes on a byte addressed MMC */
 static uint32_t sdif_sector_arg(const struct sdif_device *dev, uint32_t sector)
 {
 	if (dev->ocr & MMC_OCR_ACCESS_SECTOR)
@@ -935,7 +958,7 @@ int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 	return SDIF_ERROR_OK;
 }
 
-/* After a write, wait for the eMMC to be back in transfer state */
+/* After a write, wait for the MMC to be back in transfer state */
 static int sdif_mmc_wait_programmed(const struct sdif_device *dev)
 {
 	const uint32_t start = timer_get_us();
