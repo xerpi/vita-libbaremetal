@@ -1134,6 +1134,29 @@ bool sdif_is_card_inserted(enum sdif_host host)
 	return !!(sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT);
 }
 
+static bool sdif_io_args_ok(uint8_t function, uint32_t addr)
+{
+	return function <= SDIO_MAX_FUNCTION && addr <= SDIO_MAX_ADDRESS;
+}
+
+int sdif_io_read_byte(const struct sdif_device *dev, uint8_t function,
+		      uint32_t addr, uint8_t *value)
+{
+	if (!sdif_io_args_ok(function, addr))
+		return SDIF_ERROR_ARGUMENT;
+
+	return sdif_io_read(dev, function, addr, value);
+}
+
+int sdif_io_write_byte(const struct sdif_device *dev, uint8_t function,
+		       uint32_t addr, uint8_t value)
+{
+	if (!sdif_io_args_ok(function, addr))
+		return SDIF_ERROR_ARGUMENT;
+
+	return sdif_io_write(dev, function, addr, value);
+}
+
 /* The command argument for a sector, in bytes on a byte addressed MMC */
 static uint32_t sdif_sector_arg(const struct sdif_device *dev, uint32_t sector)
 {

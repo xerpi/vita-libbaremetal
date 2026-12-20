@@ -72,6 +72,15 @@ int sdif_set_dma_descriptors(struct sdif_device *dev,
  */
 void sdif_set_dma(struct sdif_device *dev, bool enabled);
 /*
+ * Read or write one byte of an SDIO function by CMD52, after sdif_init()
+ * found an SDIO card. Function 0 holds the CCCR, the FBRs and the CIS.
+ * A function past 7 or an address past 0x1FFFF is SDIF_ERROR_ARGUMENT.
+ */
+int sdif_io_read_byte(const struct sdif_device *dev, uint8_t function,
+		      uint32_t addr, uint8_t *value);
+int sdif_io_write_byte(const struct sdif_device *dev, uint8_t function,
+		       uint32_t addr, uint8_t value);
+/*
  * Read count sectors of the MMC user area into buf, after sdif_init(). buf
  * may have any alignment. A count of 0 returns SDIF_ERROR_OK, a range past
  * the end SDIF_ERROR_ARGUMENT.
