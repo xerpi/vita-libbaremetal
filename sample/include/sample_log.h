@@ -16,6 +16,8 @@ extern struct log sample_log;
 void sample_log_init(void);
 /* After syscon_init(), adds the USB serial port where there is one */
 void sample_log_init_usb(void);
+/* Run the log backends and drop what the host sends, call it often */
+void sample_log_poll(void);
 /* Send what is queued to an open port, then take the port off the bus */
 void sample_log_stop(void);
 /* The state of the USB serial port, for the screen */

@@ -36,6 +36,25 @@ void sample_log_init_usb(void)
 	sample_usb_on = true;
 }
 
+void sample_log_poll(void)
+{
+	uint8_t buf[64];
+
+	log_poll(&sample_log);
+	if (!sample_usb_on)
+		return;
+
+	/*
+	 * The port takes no more data from the host until the last data is
+	 * read. Nothing here reads it, so drop it, or the host's writes wait
+	 * forever. A terminal that waits for its output to go out, as picocom
+	 * and stty do when they set up the port, then hangs. The tty echoing
+	 * the log back before the terminal turns echo off is enough for that.
+	 */
+	while (cdc_acm_read(&sample_usb, buf, sizeof(buf)))
+		;
+}
+
 void sample_log_stop(void)
 {
 	log_flush(&sample_log);
@@ -76,10 +95,11 @@ void sample_log_usb_stats(char *buf, size_t size)
 		return;
 	}
 	len = snprintf(buf, size,
-		       "sent %" PRIu32 ", queued %" PRIu32 ", lost %" PRIu32,
+		       "sent %" PRIu32 ", queued %" PRIu32 ", lost %" PRIu32
+		       ", received %" PRIu32,
 		       sample_usb.tx_sent,
 		       sample_usb.tx_head - sample_usb.tx_tail,
-		       sample_usb.tx_dropped);
+		       sample_usb.tx_dropped, sample_usb.rx_received);
 	/* The errors, only once there are some */
 	if (len < (int)size && (stats->stalls || stats->timeouts)) {
 		snprintf(&buf[len], size - len,

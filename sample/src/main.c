@@ -811,7 +811,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		 */
 		const uint32_t start = timer_get_us();
 		while (timer_get_us() - start < SAMPLE_FRAME_US)
-			log_poll(&sample_log);
+			sample_log_poll();
 	}
 
 	LOG("Exiting\n");
