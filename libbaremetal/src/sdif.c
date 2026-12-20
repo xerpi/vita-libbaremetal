@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <string.h>
 #include "sdif.h"
+#include "clockgen.h"
 #include "pervasive.h"
 #include "syscon.h"
 #include "sysroot.h"
@@ -26,6 +27,11 @@
 
 /* Time for the slot supply to settle, as Linux waits in mmc_power_up() */
 #define SDIF_SLOT_POWER_ON_MS 10
+
+/* The WLAN/BT chip wants its clock this long before its power */
+#define SDIF_WLAN_BT_CLOCK_MS 5
+/* And to be held in reset this long, and as long again after it */
+#define SDIF_WLAN_BT_RESET_MS 10
 
 /* Longest wait for the card detect to settle and see a card after a reset */
 #define SDIF_DETECT_TIMEOUT_MS	    100
@@ -53,6 +59,27 @@
  * and report the same capabilities, so this is the only place that tells
  * them apart.
  */
+/*
+ * The WLAN/BT chip has its own supply and reset line on syscon, and its
+ * reference clock on the clock generator. It is powered off first, so that
+ * it starts from reset even when it was left on.
+ */
+static void sdif_wlan_bt_set_power(bool enable)
+{
+	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 0);
+	syscon_wlan_bt_set_power(false);
+	clockgen_init();
+	clockgen_set_wlan_bt_clock(enable);
+	if (!enable)
+		return;
+
+	mdelay(SDIF_WLAN_BT_CLOCK_MS);
+	syscon_wlan_bt_set_power(true);
+	mdelay(SDIF_WLAN_BT_RESET_MS);
+	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 1);
+	mdelay(SDIF_WLAN_BT_RESET_MS);
+}
+
 struct sdif_host_info {
 	void *base;
 	uint32_t voltages;  /* MMC_VDD_* the slot supplies */
@@ -94,6 +121,7 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.base = SDIF_WLAN_BT_BASE,
 		.voltages = MMC_VDD_165_195,
 		.cards = SDIF_SLOT_SDIO,
+		.set_power = sdif_wlan_bt_set_power,
 		.config = { SDIF_NO_SETTING, 0 },
 		.mode = { 2, 3 },
 	},
