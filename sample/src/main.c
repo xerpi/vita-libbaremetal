@@ -31,9 +31,12 @@ static const uint8_t msif_key[32] = {
 	0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55, 0x41, 0xD9, 0x2E, 0xC4,
 };
 
-#define MSIF_TEST_SECTORS 64
+#define MSIF_TEST_SECTORS   64
+/* The UART the log goes out on, and the line on it that exits */
+#define SAMPLE_LOG_UART_BUS 0
+#define SAMPLE_UART_EXIT    "exit"
 /* One pass of the main loop */
-#define SAMPLE_FRAME_US	  16000
+#define SAMPLE_FRAME_US	    16000
 
 static alignas(MSIF_DMA_ALIGN) uint8_t
 	msif_fifo_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
@@ -315,6 +318,9 @@ struct sample_state {
 	uint8_t cec_key;
 	uint8_t cec_history[CEC_HISTORY];
 	int cec_keys;
+	/* The line coming in on the UART, cut at its size */
+	char uart_line[8];
+	size_t uart_len;
 };
 
 static void draw_frame(int x, int y, int w, int h, uint32_t color)
@@ -569,6 +575,35 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
 	draw_text(st, LINE_REMOTE_LAST, "%s", history);
 }
 
+/*
+ * A line of SAMPLE_UART_EXIT on the UART exits as holding Power does, for a
+ * console nobody is at. A whole line, so that noise on an unconnected RX pin
+ * does not exit.
+ */
+static bool sample_uart_exit(struct sample_state *st)
+{
+	while (uart_read_fifo_data_available(SAMPLE_LOG_UART_BUS)) {
+		const char c = uart_read(SAMPLE_LOG_UART_BUS);
+		bool exit;
+
+		if (c != '\r' && c != '\n') {
+			if (st->uart_len < sizeof(st->uart_line))
+				st->uart_line[st->uart_len++] = c;
+			continue;
+		}
+
+		exit = st->uart_len == strlen(SAMPLE_UART_EXIT) &&
+		       memcmp(st->uart_line, SAMPLE_UART_EXIT, st->uart_len) ==
+			       0;
+		st->uart_len = 0;
+		if (exit) {
+			LOG("Exit line on the UART\n");
+			return true;
+		}
+	}
+	return false;
+}
+
 /* Become the input the TV shows, it then sends its remote keys */
 static int sample_start_cec(struct cec_device *cec, struct sample_state *st)
 {
@@ -652,7 +687,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	pervasive_i2c_clock_enable(1);
 	pervasive_i2c_reset_disable(1);
 
-	uart_init(0, 115200);
+	uart_init(SAMPLE_LOG_UART_BUS, 115200);
 	sample_log_init();
 
 	LOG("Baremetal payload started!\n");
@@ -852,8 +887,10 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 				  sample_log_usb_input());
 		}
 
-		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER))
+		if (CTRL_BUTTON_HELD(ctrl.buttons, CTRL_POWER) ||
+		    sample_uart_exit(&st)) {
 			break;
+		}
 
 		if (frame++ % 10 < 5)
 			gpio_port_set(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);

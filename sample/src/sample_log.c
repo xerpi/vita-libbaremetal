@@ -6,7 +6,6 @@
 #include <baremetal/sysroot.h>
 #include "sample_log.h"
 
-#define SAMPLE_LOG_UART_BUS 0
 /* How long sample_log_stop() waits for an open port to take the log */
 #define SAMPLE_LOG_FLUSH_US 500000
 /* As much of the last input line as fits on the screen */

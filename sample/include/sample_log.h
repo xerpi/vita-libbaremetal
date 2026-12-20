@@ -12,6 +12,8 @@
  */
 extern struct log sample_log;
 
+#define SAMPLE_LOG_UART_BUS 0
+
 /* After uart_init() on UART 0 */
 void sample_log_init(void);
 /* After syscon_init(), adds the USB serial port where there is one */
