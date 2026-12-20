@@ -224,23 +224,37 @@ enum sample_line {
 };
 
 /* Screen layout, in pixels, sized for the 960x544 panel */
-#define LINE(n)	    (8 + (n) * 20)
-#define TEXT_X	    8
+#define LINE(n)	     (8 + (n) * 20)
+#define TEXT_X	     8
 /* A grey label, then the value from this column */
-#define LABEL_COLS  8
-#define VALUE_X	    (TEXT_X + LABEL_COLS * 16)
-#define BOX_Y	    LINE(TEXT_LINES + 1)
-#define STICK_BOX   68
-#define STICK_L_X   TEXT_X
-#define STICK_R_X   (STICK_L_X + STICK_BOX + 16)
-#define TOUCH_BOX_W (1920 / 8)
-#define TOUCH_BOX_H (1088 / 8)
-#define TOUCH_F_X   (STICK_R_X + STICK_BOX + 32)
-#define TOUCH_B_X   (TOUCH_F_X + TOUCH_BOX_W + 16)
+#define LABEL_COLS   8
+#define VALUE_X	     (TEXT_X + LABEL_COLS * 16)
+#define BOX_Y	     LINE(TEXT_LINES + 1)
+#define STICK_BOX    68
+#define STICK_L_X    TEXT_X
+#define STICK_R_X    (STICK_L_X + STICK_BOX + 16)
+#define TOUCH_BOX_W  (1920 / 8)
+#define TOUCH_BOX_H  (1088 / 8)
+#define TOUCH_F_X    (STICK_R_X + STICK_BOX + 32)
+#define TOUCH_B_X    (TOUCH_F_X + TOUCH_BOX_W + 16)
+/* The tilt and turn boxes, each with a strip beside it for the z axis */
+#define MOTION_BOX   88
+#define MOTION_STRIP BALL
+#define TILT_X	     (TOUCH_B_X + TOUCH_BOX_W + 32)
+#define TILT_Z_X     (TILT_X + MOTION_BOX + 4)
+#define TURN_X	     (TILT_Z_X + MOTION_STRIP + 16)
+#define TURN_Z_X     (TURN_X + MOTION_BOX + 4)
+/*
+ * The readings that reach the box edges: 1 g at the 4 g full scale, and
+ * about 250 degrees per second at the 2000 full scale
+ */
+#define ACCEL_EDGE   8192
+#define GYRO_EDGE    4096
 
 #define CEC_HISTORY 4
 #define TEXT_COLS   64
 #define DOT	    4
+#define BALL	    8
 
 #define HDMI_MARGIN_X 40
 #define HDMI_MARGIN_Y 32
@@ -290,6 +304,11 @@ struct sample_state {
 	struct dot touches[TOUCH_MAX_REPORT_FRONT + TOUCH_MAX_REPORT_BACK];
 	uint32_t old_buttons;
 	struct motion_sample motion_last;
+	/* The ball and the turn dot, then their z markers */
+	struct dot tilt;
+	struct dot tilt_z;
+	struct dot turn;
+	struct dot turn_z;
 	bool cec_on;
 	bool cec_held;
 	uint8_t cec_key;
@@ -359,12 +378,13 @@ static void draw_label(int line, const char *label)
 }
 
 /* Move a dot: erase it where it was and draw it where it is */
-static void draw_dot(struct dot *dot, int x, int y, bool shown, uint32_t color)
+static void draw_dot(struct dot *dot, int x, int y, int size, bool shown,
+		     uint32_t color)
 {
 	if (dot->shown && (!shown || dot->x != x || dot->y != y))
-		draw_rectangle(dot->x, dot->y, DOT, DOT, BLACK);
+		draw_rectangle(dot->x, dot->y, size, size, BLACK);
 	if (shown)
-		draw_rectangle(x, y, DOT, DOT, color);
+		draw_rectangle(x, y, size, size, color);
 	dot->x = x;
 	dot->y = y;
 	dot->shown = shown;
@@ -403,9 +423,9 @@ static void draw_sticks(struct sample_state *st, const struct ctrl_data *ctrl)
 		  ctrl->ly, ctrl->rx, ctrl->ry);
 
 	draw_dot(&st->sticks[0], STICK_L_X + ctrl->lx / 4, BOX_Y + ctrl->ly / 4,
-		 true, ORANGE);
+		 DOT, true, ORANGE);
 	draw_dot(&st->sticks[1], STICK_R_X + ctrl->rx / 4, BOX_Y + ctrl->ry / 4,
-		 true, CYAN);
+		 DOT, true, CYAN);
 }
 
 static void draw_touch_points(struct dot *dots, int max, int box_x,
@@ -423,7 +443,7 @@ static void draw_touch_points(struct dot *dots, int max, int box_x,
 			if (y > TOUCH_BOX_H - DOT)
 				y = TOUCH_BOX_H - DOT;
 		}
-		draw_dot(&dots[i], box_x + x, BOX_Y + y, i < num,
+		draw_dot(&dots[i], box_x + x, BOX_Y + y, DOT, i < num,
 			 touch_colors[(color_base + i) %
 				      ARRAY_SIZE(touch_colors)]);
 	}
@@ -455,7 +475,23 @@ static void draw_touch(struct sample_state *st)
 	}
 }
 
-/* The newest accelerometer and gyroscope values, kept in last */
+/* Where a reading puts a ball in a box: zero in the middle, edge at the edge */
+static int motion_pos(int value, int edge)
+{
+	const int half = (MOTION_BOX - BALL) / 2;
+	int pos = value * half / edge;
+
+	if (pos > half)
+		pos = half;
+	if (pos < -half)
+		pos = -half;
+	return half + pos;
+}
+
+/*
+ * The newest accelerometer and gyroscope values, kept in last. The ball
+ * rolls to the lower side, the turn dot moves with the turn rate.
+ */
 static void draw_motion(struct sample_state *st)
 {
 	struct motion_sample *last = &st->motion_last;
@@ -474,6 +510,20 @@ static void draw_motion(struct sample_state *st)
 	draw_text(st, LINE_ACCEL, "%6d %6d %6d  gyro %6d %6d %6d",
 		  last->accel[0], last->accel[1], last->accel[2], last->gyro[0],
 		  last->gyro[1], last->gyro[2]);
+
+	/* The sensor x axis runs along the screen height, y along its width */
+	draw_dot(&st->tilt, TILT_X + motion_pos(last->accel[1], ACCEL_EDGE),
+		 BOX_Y + motion_pos(-last->accel[0], ACCEL_EDGE), BALL, true,
+		 YELLOW);
+	draw_dot(&st->tilt_z, TILT_Z_X,
+		 BOX_Y + motion_pos(last->accel[2], ACCEL_EDGE), BALL, true,
+		 YELLOW);
+	draw_dot(&st->turn, TURN_X + motion_pos(last->gyro[0], GYRO_EDGE),
+		 BOX_Y + motion_pos(last->gyro[1], GYRO_EDGE), BALL, true,
+		 PINK);
+	draw_dot(&st->turn_z, TURN_Z_X,
+		 BOX_Y + motion_pos(last->gyro[2], GYRO_EDGE), BALL, true,
+		 PINK);
 }
 
 /* Remote keys the TV forwards over CEC, the held one and the last ones */
@@ -712,6 +762,13 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		draw_label_at(TOUCH_B_X, BOX_Y - 22, "Back");
 		draw_frame(TOUCH_F_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
 		draw_frame(TOUCH_B_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
+
+		draw_label_at(TILT_X, BOX_Y - 22, "Tilt");
+		draw_label_at(TURN_X, BOX_Y - 22, "Turn");
+		draw_frame(TILT_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
+		draw_frame(TILT_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
+		draw_frame(TURN_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
+		draw_frame(TURN_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
 	}
 	draw_label_at(STICK_L_X, BOX_Y - 22, "Sticks");
 	draw_frame(STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
