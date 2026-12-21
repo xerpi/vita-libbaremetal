@@ -1160,11 +1160,55 @@ static int sdif_sd_read_scr(struct sdif_device *dev)
 	return 0;
 }
 
-/* The 4 bit bus when the slot and the card have it, at default speed */
+/* CMD6, check or set a function of group 1 and read the switch status */
+static int sdif_sd_switch(const struct sdif_device *dev, uint8_t mode,
+			  uint8_t value, uint8_t status[SD_SWITCH_STATUS_SIZE])
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = SD_CMD_SWITCH_FUNC,
+		.cmdarg = SD_SWITCH_ARG(mode, value),
+		.resp_type = MMC_RSP_R1,
+	};
+	const struct mmc_data data = {
+		.dest = status,
+		.flags = MMC_DATA_READ,
+		.blocks = 1,
+		.blocksize = SD_SWITCH_STATUS_SIZE,
+	};
+
+	return sdif_send_cmd(dev->host, &cmd, &data);
+}
+
+/*
+ * High speed when the card takes CMD6, from version 1.10 of the spec, and
+ * has the function. False when the card stays at default speed.
+ */
+static bool sdif_sd_high_speed(const struct sdif_device *dev)
+{
+	uint8_t status[SD_SWITCH_STATUS_SIZE];
+
+	if (!(sdif_reg_bits(dev->csd, SD_CSD_CCC) & SD_CCC_SWITCH) ||
+	    dev->version < SD_VERSION(1, 10, 0)) {
+		return false;
+	}
+
+	if (sdif_sd_switch(dev, SD_SWITCH_CHECK, SD_SWITCH_HIGH_SPEED,
+			   status) ||
+	    !(status[SD_SWITCH_GROUP1_SUPPORT] & BIT(SD_SWITCH_HIGH_SPEED))) {
+		return false;
+	}
+
+	return !sdif_sd_switch(dev, SD_SWITCH_SET, SD_SWITCH_HIGH_SPEED,
+			       status) &&
+	       (status[SD_SWITCH_GROUP1_SELECTED] & 0xF) ==
+		       SD_SWITCH_HIGH_SPEED;
+}
+
+/* The 4 bit bus when the slot and the card have it, then high speed */
 static int sdif_sd_set_bus(struct sdif_device *dev)
 {
 	const enum sdif_host host = dev->host;
-	const uint16_t divider = 1;
+	uint16_t divider = 1;
 	int ret;
 
 	dev->bus_width = 1;
@@ -1187,9 +1231,18 @@ static int sdif_sd_set_bus(struct sdif_device *dev)
 		dev->bus_width = 4;
 	}
 
-	/* 24 MHz, under the 25 MHz of default speed */
+	if (sdif_sd_high_speed(dev))
+		divider = 0;
+
+	/* 48 MHz at high speed, else 24 MHz, under the 25 MHz of default speed */
 	sdif_set_clock(host, divider);
-	dev->clock_hz = SDIF_BASE_CLOCK_HZ / (2 * divider);
+	uint8_t ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+
+	if (divider == 0)
+		ctrl |= SDHCI_CTRL_HISPD;
+	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+	dev->clock_hz = divider ? SDIF_BASE_CLOCK_HZ / (2 * divider)
+				: SDIF_BASE_CLOCK_HZ;
 
 	return 0;
 }

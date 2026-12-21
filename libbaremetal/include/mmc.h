@@ -14,6 +14,7 @@
 #define MMC_CMD_ALL_SEND_CID		2
 #define MMC_CMD_SET_RELATIVE_ADDR	3
 #define MMC_CMD_SWITCH			6
+#define SD_CMD_SWITCH_FUNC		6
 #define MMC_CMD_SELECT_CARD		7
 #define SD_CMD_SEND_IF_COND		8
 #define MMC_CMD_SEND_EXT_CSD		8
@@ -110,6 +111,23 @@
 #define SD_SCR_SPEC4(scr)	((scr)[2] & BIT(2))
 #define SD_SCR_SPECX(scr)	(((scr)[2] & 3) << 2 | (scr)[3] >> 6)
 #define SD_SCR_CMD23(scr)	((scr)[3] & BIT(1))
+
+/* The CSD command class of SD_CMD_SWITCH_FUNC */
+#define SD_CCC_SWITCH BIT(10)
+
+/*
+ * SD_CMD_SWITCH_FUNC argument: check or set a function of group 1, the
+ * access mode, and keep the other groups. The card answers with a 64 byte
+ * status that holds the group 1 functions it supports and the one it chose.
+ */
+#define SD_SWITCH_CHECK 0
+#define SD_SWITCH_SET	1
+#define SD_SWITCH_ARG(mode, value) \
+	((uint32_t)(mode) << 31 | 0x00FFFFF0 | (uint32_t)(value))
+#define SD_SWITCH_HIGH_SPEED	  1
+#define SD_SWITCH_STATUS_SIZE	  64
+#define SD_SWITCH_GROUP1_SUPPORT  13
+#define SD_SWITCH_GROUP1_SELECTED 16
 
 struct mmc_cmd {
 	uint16_t cmdidx;
