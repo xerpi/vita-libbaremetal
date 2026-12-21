@@ -33,5 +33,10 @@ struct oled {
 int oled_init(struct oled *oled);
 int oled_set_brightness(struct oled *oled, uint32_t brightness);
 int oled_set_color_space_mode(struct oled *oled, uint8_t mode);
+/*
+ * DCS get_power_mode: 1 when the panel shows a picture, 0 when it does not,
+ * -1 when the read fails
+ */
+int oled_display_is_on(const struct oled *oled);
 
 #endif

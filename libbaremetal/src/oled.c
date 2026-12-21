@@ -342,3 +342,16 @@ int oled_set_color_space_mode(struct oled *oled, uint8_t mode)
 	return spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_COLOR_SPACE_MODE,
 			       mode);
 }
+
+int oled_display_is_on(const struct oled *oled)
+{
+	uint8_t mode;
+
+	if (!oled->panel || spi_dbi_command_read_slots(
+				    SPI_BUS_OLED_LCD, MIPI_DCS_GET_POWER_MODE,
+				    &mode, sizeof(mode)) < 0) {
+		return -1;
+	}
+
+	return !!(mode & MIPI_DCS_POWER_MODE_DISPLAY);
+}
