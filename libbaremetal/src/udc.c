@@ -478,7 +478,7 @@ static int udc_get_string(struct udc *udc, uint8_t index)
 
 	s = udc->driver->strings[index - 1];
 	len = strlen(s);
-	if (2 + 2 * len > 0xFF || 2 + 2 * len > sizeof(udc->ep0_buf))
+	if (2 + 2 * len > UINT8_MAX || 2 + 2 * len > sizeof(udc->ep0_buf))
 		return -1;
 
 	udc->ep0_buf[0] = 2 + 2 * len;
