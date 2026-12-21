@@ -9,9 +9,10 @@
  * Every device uses 512 byte logical blocks. Block 0 is the master block,
  * which holds the partition table.
  */
-#define PART_SECTOR_SIZE 512
+#define PART_SECTOR_SIZE  512
+#define PART_SECTOR_SHIFT 9
 /* Most entries a table holds: 16 in an SCE master block, 4 in a DOS MBR */
-#define PART_MAX_ENTRIES 16
+#define PART_MAX_ENTRIES  16
 
 enum part_format {
 	PART_FORMAT_NONE = 0,

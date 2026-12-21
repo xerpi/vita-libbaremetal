@@ -59,6 +59,10 @@
 #define PART_EXFAT_VOLUME_LENGTH	     0x48
 #define PART_EXFAT_BYTES_PER_SECTOR_SHIFT    0x6C
 #define PART_EXFAT_SECTORS_PER_CLUSTER_SHIFT 0x6D
+/* Sectors of 512 bytes to 4 KiB, clusters up to 32 MiB */
+#define PART_EXFAT_SECTOR_SHIFT_MIN	     9
+#define PART_EXFAT_SECTOR_SHIFT_MAX	     12
+#define PART_EXFAT_CLUSTER_SHIFT_MAX	     25
 
 /* ext superblock, 1024 bytes into the partition */
 #define PART_EXT_SUPERBLOCK		1024
@@ -235,16 +239,16 @@ static int part_probe_exfat(const uint8_t *buf, struct part_fs_info *info)
 	const uint8_t sector_shift = buf[PART_EXFAT_BYTES_PER_SECTOR_SHIFT];
 	const uint8_t cluster_shift = buf[PART_EXFAT_SECTORS_PER_CLUSTER_SHIFT];
 
-	/* Sectors of 512 bytes to 4 KiB, clusters up to 32 MiB */
-	if (sector_shift < 9 || sector_shift > 12 ||
-	    sector_shift + cluster_shift > 25) {
+	if (sector_shift < PART_EXFAT_SECTOR_SHIFT_MIN ||
+	    sector_shift > PART_EXFAT_SECTOR_SHIFT_MAX ||
+	    sector_shift + cluster_shift > PART_EXFAT_CLUSTER_SHIFT_MAX) {
 		return -1;
 	}
 
 	info->fs = PART_FS_EXFAT;
 	info->sectors =
 		sectors_cap(part_le_u64_load(buf + PART_EXFAT_VOLUME_LENGTH)
-			    << (sector_shift - 9));
+			    << (sector_shift - PART_SECTOR_SHIFT));
 	info->cluster_size = 1U << (sector_shift + cluster_shift);
 	return 0;
 }
