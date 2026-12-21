@@ -353,5 +353,5 @@ int lcd_init(void)
 
 	lcd_bl_reset();
 
-	return lcd_set_brightness(LCD_BRIGHTNESS_MAX / 2);
+	return lcd_set_brightness(LCD_BRIGHTNESS_INIT);
 }
