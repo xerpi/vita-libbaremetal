@@ -76,6 +76,13 @@
 #define DSI_REG_DSI_START	    0x518
 #define DSI_REG_COMMAND_MODE	    0x51C
 
+/*
+ * TC358768 DSI_START: bit 0 supplies the DSI-TX clock. COMMAND_MODE is set
+ * while a command program runs.
+ */
+#define DSI_DSI_START_ON    1
+#define DSI_COMMAND_MODE_ON 1
+
 /* Written to run the video program, and to drop the queued program words */
 #define DSI_VIDEO_PROGRAM_RUN 0xFFFFFFFF
 #define DSI_PROGRAM_RESET_ALL 0xFFFFFFFF
@@ -783,7 +790,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 	pervasive_dsi_control_clear(head);
 
 	write32(0, base + DSI_REG_INTERRUPT_ENABLE);
-	write32(1, base + DSI_REG_DSI_START);
+	write32(DSI_DSI_START_ON, base + DSI_REG_DSI_START);
 
 	if (dsi_soc_rev1_or_later()) {
 		dsi_set_lane_config_rev1(base, 0);
@@ -848,7 +855,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 	for (i = 0; i < program_length; i++)
 		write32(program[i], base + DSI_REG_DSI_CONFW);
 
-	write32(1, base + DSI_REG_COMMAND_MODE);
+	write32(DSI_COMMAND_MODE_ON, base + DSI_REG_COMMAND_MODE);
 }
 
 void dsi_stop_master(enum dsi_head head)
