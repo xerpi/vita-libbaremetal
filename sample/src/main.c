@@ -17,6 +17,7 @@
 #include <baremetal/msif.h>
 #include <baremetal/sdif.h>
 #include <baremetal/part.h>
+#include <baremetal/fat.h>
 #include <baremetal/draw.h>
 #include <baremetal/font.h>
 #include <baremetal/timer.h>
@@ -75,10 +76,6 @@ static void msif_test_dma(void)
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
 }
 
-/* Reads count sectors of a device from sector into buf */
-typedef int (*sample_read_fn)(const void *dev, uint32_t sector, uint32_t count,
-			      void *buf);
-
 /* What list_partitions() found, for the screen */
 struct parts_result {
 	int ret;
@@ -87,24 +84,16 @@ struct parts_result {
 };
 
 /* The longest file system description in the log */
-#define SAMPLE_FS_TEXT_SIZE 80
+#define SAMPLE_FS_TEXT_SIZE    80
+/* Most root directory entries logged for a volume */
+#define SAMPLE_DIR_MAX_ENTRIES 16
+/* The FatFs drive the volumes are mounted on, one at a time */
+#define SAMPLE_FAT_DRIVE       0
+#define SAMPLE_FAT_PATH	       "0:"
 
 /* The first sectors of a device or partition, aligned for either DMA */
 static alignas(MSIF_DMA_ALIGN)
 	uint8_t part_buf[PART_FS_PROBE_SECTORS * PART_SECTOR_SIZE];
-
-static int sample_read_sdif(const void *dev, uint32_t sector, uint32_t count,
-			    void *buf)
-{
-	return sdif_read_sectors(dev, sector, count, buf);
-}
-
-static int sample_read_msif(const void *dev, uint32_t sector, uint32_t count,
-			    void *buf)
-{
-	(void)dev;
-	return msif_read_sectors(sector, count, buf);
-}
 
 static const char *part_format_name(enum part_format format)
 {
@@ -118,38 +107,115 @@ static const char *part_format_name(enum part_format format)
 	}
 }
 
-/* The file system at sector, as text for the log */
-static void describe_fs(sample_read_fn read, const void *dev, uint32_t sector,
-			char *text, size_t size)
+/* Probe the file system at sector of a device, and describe it for the log */
+static int describe_fs(const struct fat_disk *device, uint32_t sector,
+		       struct part_fs_info *fs, char *text, size_t size)
 {
-	struct part_fs_info fs;
-	const int ret = read(dev, sector, PART_FS_PROBE_SECTORS, part_buf);
+	int ret = device->read(device->ctx, sector, PART_FS_PROBE_SECTORS,
+			       part_buf);
 
 	if (ret) {
+		memset(fs, 0, sizeof(*fs));
 		snprintf(text, size, "read failed: %d", ret);
-	} else if (part_probe_fs(part_buf, &fs)) {
+		return ret;
+	}
+
+	ret = part_probe_fs(part_buf, fs);
+	if (ret) {
 		snprintf(text, size, "no file system");
 	} else {
 		snprintf(text, size,
 			 "%s %" PRIu32 " MiB, %" PRIu32 " byte clusters%s%s",
-			 part_fs_name(fs.fs), fs.sectors / 2048,
-			 fs.cluster_size, fs.label[0] ? ", label " : "",
-			 fs.label);
+			 part_fs_name(fs->fs), fs->sectors / 2048,
+			 fs->cluster_size, fs->label[0] ? ", label " : "",
+			 fs->label);
 	}
+	return ret;
+}
+
+/*
+ * Mount a FAT or exFAT volume with FatFs, and log its label, its free space
+ * and the start of its root directory
+ */
+static void list_volume(const struct fat_disk *disk)
+{
+	FATFS fatfs;
+	FATFS *mounted;
+	DIR dir;
+	FILINFO info;
+	char label[64];
+	DWORD serial, free_clusters;
+	FRESULT res;
+
+	fat_attach(SAMPLE_FAT_DRIVE, disk);
+	res = f_mount(&fatfs, SAMPLE_FAT_PATH, 1);
+	if (res) {
+		LOG("    mount failed: %d\n", res);
+		fat_detach(SAMPLE_FAT_DRIVE);
+		return;
+	}
+
+	if (f_getlabel(SAMPLE_FAT_PATH, label, &serial))
+		label[0] = '\0';
+	res = f_getfree(SAMPLE_FAT_PATH, &free_clusters, &mounted);
+	if (res) {
+		LOG("    label '%s', serial %08" PRIX32 ", free space: %d\n",
+		    label, serial, res);
+	} else {
+		LOG("    label '%s', serial %08" PRIX32 ", %" PRIu32
+		    " of %" PRIu32 " MiB free\n",
+		    label, serial, free_clusters * mounted->csize / 2048,
+		    (mounted->n_fatent - 2) * mounted->csize / 2048);
+	}
+
+	res = f_opendir(&dir, SAMPLE_FAT_PATH "/");
+	if (res) {
+		LOG("    root directory: %d\n", res);
+	} else {
+		uint32_t entries = 0;
+
+		while (!f_readdir(&dir, &info) && info.fname[0]) {
+			if (entries++ >= SAMPLE_DIR_MAX_ENTRIES)
+				continue;
+			if (info.fattrib & AM_DIR) {
+				LOG("    %-10s %s/\n", "dir", info.fname);
+			} else {
+				LOG("    %10llu %s\n",
+				    (unsigned long long)info.fsize, info.fname);
+			}
+		}
+		if (entries > SAMPLE_DIR_MAX_ENTRIES) {
+			LOG("    and %" PRIu32 " more\n",
+			    entries - SAMPLE_DIR_MAX_ENTRIES);
+		}
+		f_closedir(&dir);
+	}
+
+	f_unmount(SAMPLE_FAT_PATH);
+	fat_detach(SAMPLE_FAT_DRIVE);
+}
+
+static bool fs_is_fat(enum part_fs fs)
+{
+	return fs == PART_FS_FAT12 || fs == PART_FS_FAT16 ||
+	       fs == PART_FS_FAT32 || fs == PART_FS_EXFAT;
 }
 
 /*
  * Read the partition table of a device and log every entry with the file
- * system it holds. Without a table, log the file system at sector 0.
+ * system it holds, and what FatFs finds on the FAT and exFAT ones. Without a
+ * table, do the same for a volume from sector 0. The sample only reads, so
+ * its disks have no write function.
  */
 static struct parts_result list_partitions(const char *name,
-					   sample_read_fn read, const void *dev)
+					   const struct fat_disk *device)
 {
 	struct parts_result res = {};
 	struct part_table table;
-	char fs[SAMPLE_FS_TEXT_SIZE];
+	struct part_fs_info fs;
+	char text[SAMPLE_FS_TEXT_SIZE];
 
-	res.ret = read(dev, 0, 1, part_buf);
+	res.ret = device->read(device->ctx, 0, 1, part_buf);
 	if (res.ret) {
 		LOG("%s partitions: reading sector 0 failed: %d\n", name,
 		    res.ret);
@@ -157,8 +223,10 @@ static struct parts_result list_partitions(const char *name,
 	}
 
 	if (part_read_table(part_buf, &table)) {
-		describe_fs(read, dev, 0, fs, sizeof(fs));
-		LOG("%s partitions: no table, sector 0 holds %s\n", name, fs);
+		describe_fs(device, 0, &fs, text, sizeof(text));
+		LOG("%s partitions: no table, sector 0 holds %s\n", name, text);
+		if (fs_is_fat(fs.fs))
+			list_volume(device);
 		return res;
 	}
 
@@ -173,16 +241,34 @@ static struct parts_result list_partitions(const char *name,
 	for (uint8_t i = 0; i < table.count; i++) {
 		const struct part_entry *e = &table.entries[i];
 
-		describe_fs(read, dev, e->start, fs, sizeof(fs));
+		describe_fs(device, e->start, &fs, text, sizeof(text));
 		LOG("  %-7s %-8s start %8" PRIu32 " sectors %8" PRIu32
 		    " (%5" PRIu32 " MiB) flags 0x%02X acl 0x%03X: %s\n",
 		    table.format == PART_FORMAT_SCE ? part_code_name(e->code)
 						    : "-",
 		    part_type_name(e->type), e->start, e->sectors,
-		    e->sectors / 2048, e->flags, e->acl, fs);
+		    e->sectors / 2048, e->flags, e->acl, text);
+
+		if (fs_is_fat(fs.fs)) {
+			struct fat_disk volume = *device;
+
+			volume.start = e->start;
+			volume.sectors = e->sectors;
+			list_volume(&volume);
+		}
 	}
 
 	return res;
+}
+
+/* A read only disk over the whole card of an SDIF host */
+static struct fat_disk sdif_device_disk(const struct sdif_device *dev)
+{
+	struct fat_disk disk;
+
+	fat_disk_sdif(&disk, dev, 0, dev->sectors);
+	disk.write = nullptr;
+	return disk;
 }
 
 /* A device's table on the screen: its format and entry count */
@@ -274,7 +360,9 @@ static struct emmc_result emmc_test(void)
 	    res.same ? "matches the FIFO read" : "differs from the FIFO read");
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
 
-	res.parts = list_partitions("eMMC", sample_read_sdif, &emmc);
+	const struct fat_disk disk = sdif_device_disk(&emmc);
+
+	res.parts = list_partitions("eMMC", &disk);
 
 	return res;
 }
@@ -307,8 +395,9 @@ static struct card_result gc_test(void)
 		    " Hz %u bit bus\n",
 		    res.dev.version ? "SD" : "MMC", res.dev.sectors,
 		    res.dev.clock_hz, res.dev.bus_width);
-		res.parts = list_partitions("Game card", sample_read_sdif,
-					    &res.dev);
+		const struct fat_disk disk = sdif_device_disk(&res.dev);
+
+		res.parts = list_partitions("Game card", &disk);
 	}
 
 	return res;
@@ -917,8 +1006,12 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			LOG("MS auth done!\n");
 			LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
 			msif_test_dma();
-			ms_parts = list_partitions("Memory card",
-						   sample_read_msif, nullptr);
+			/* The size is not known here, the table has it */
+			struct fat_disk disk;
+
+			fat_disk_msif(&disk, 0, UINT32_MAX);
+			disk.write = nullptr;
+			ms_parts = list_partitions("Memory card", &disk);
 		} else {
 			ms_parts.ret = msif_ret;
 			LOG("MS setup or first read failed: %d\n", msif_ret);
