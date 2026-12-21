@@ -234,8 +234,8 @@ void cards_draw_info(const struct cards *cards)
 		screen_info(LINE_EMMC, "eMMC",
 			    "%" PRIu32 " MiB, %" PRIu32
 			    " MHz %u bit, DMA %s FIFO",
-			    emmc->sectors / 2048, emmc->clock_hz / 1000000,
-			    emmc->bus_width,
+			    emmc->sectors / SECTORS_PER_MIB,
+			    emmc->clock_hz / HZ_PER_MHZ, emmc->bus_width,
 			    emmc->same ? "matches" : "differs from");
 	}
 
@@ -248,8 +248,9 @@ void cards_draw_info(const struct cards *cards)
 	} else {
 		snprintf(game_card, sizeof(game_card),
 			 "%s %" PRIu32 " MiB, %" PRIu32 " MHz %u bit",
-			 gc->dev.version ? "SD" : "MMC", gc->dev.sectors / 2048,
-			 gc->dev.clock_hz / 1000000, gc->dev.bus_width);
+			 gc->dev.version ? "SD" : "MMC",
+			 gc->dev.sectors / SECTORS_PER_MIB,
+			 gc->dev.clock_hz / HZ_PER_MHZ, gc->dev.bus_width);
 	}
 	screen_info(LINE_CARDS, "Cards", "memory %s, game %s",
 		    cards->ms_detect.state == MSIF_CARD_INSERTED ? "in" : "out",
@@ -269,11 +270,11 @@ void cards_draw_info(const struct cards *cards)
 	if (wlan->ret) {
 		screen_info(LINE_WLAN, "WLAN/BT", "failed: %d", wlan->ret);
 	} else {
-		screen_info(LINE_WLAN, "WLAN/BT",
-			    "%04X:%04X, %u functions, %" PRIu32 " MHz %u bit",
-			    wlan->dev.vendor, wlan->dev.device,
-			    wlan->dev.functions, wlan->dev.clock_hz / 1000000,
-			    wlan->dev.bus_width);
+		screen_info(
+			LINE_WLAN, "WLAN/BT",
+			"%04X:%04X, %u functions, %" PRIu32 " MHz %u bit",
+			wlan->dev.vendor, wlan->dev.device, wlan->dev.functions,
+			wlan->dev.clock_hz / HZ_PER_MHZ, wlan->dev.bus_width);
 	}
 }
 

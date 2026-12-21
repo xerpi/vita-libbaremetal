@@ -49,7 +49,7 @@ static int describe_fs(const struct fat_disk *device, uint32_t sector,
 	} else {
 		snprintf(text, size,
 			 "%s %" PRIu32 " MiB, %" PRIu32 " byte clusters%s%s",
-			 part_fs_name(fs->fs), fs->sectors / 2048,
+			 part_fs_name(fs->fs), fs->sectors / SECTORS_PER_MIB,
 			 fs->cluster_size, fs->label[0] ? ", label " : "",
 			 fs->label);
 	}
@@ -115,8 +115,9 @@ static void list_volume(const struct fat_disk *disk)
 	} else {
 		LOG("    label '%s', serial %08" PRIX32 ", %" PRIu32
 		    " of %" PRIu32 " MiB free\n",
-		    label, serial, free_clusters * mounted->csize / 2048,
-		    (mounted->n_fatent - 2) * mounted->csize / 2048);
+		    label, serial,
+		    free_clusters * mounted->csize / SECTORS_PER_MIB,
+		    (mounted->n_fatent - 2) * mounted->csize / SECTORS_PER_MIB);
 	}
 
 	list_root();
@@ -171,7 +172,7 @@ struct parts_result volumes_list(const char *name,
 		    table.format == PART_FORMAT_SCE ? part_code_name(e->code)
 						    : "-",
 		    part_type_name(e->type), e->start, e->sectors,
-		    e->sectors / 2048, e->flags, e->acl, text);
+		    e->sectors / SECTORS_PER_MIB, e->flags, e->acl, text);
 
 		if (fs_is_fat(fs.fs)) {
 			struct fat_disk volume = *device;

@@ -15,6 +15,10 @@ extern struct log sample_log;
 #define SAMPLE_LOG_UART_BUS  0
 #define SAMPLE_LOG_UART_BAUD 115200
 
+/* The units sizes and clocks are printed in */
+#define SECTORS_PER_MIB (1024 * 1024 / 512)
+#define HZ_PER_MHZ	1000000
+
 /* After uart_init() on UART 0 */
 void sample_log_init(void);
 /* After syscon_init(), adds the USB serial port where there is one */
