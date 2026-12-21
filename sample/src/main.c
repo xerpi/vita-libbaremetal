@@ -23,11 +23,13 @@
 #include "uart_cmd.h"
 
 /* One pass of the main loop */
-#define SAMPLE_FRAME_US	    16000
+#define SAMPLE_FRAME_US	      16000
 /* The clock counts half seconds, redraw it every this many frames */
-#define SAMPLE_CLOCK_FRAMES 10
+#define SAMPLE_CLOCK_FRAMES   10
+/* The battery changes slowly, read it about once a second */
+#define SAMPLE_BATTERY_FRAMES 60
 /* The game card LED blinks over this many frames, lit for the first half */
-#define SAMPLE_LED_FRAMES   10
+#define SAMPLE_LED_FRAMES     10
 
 /*
  * In a larger HDMI framebuffer, keep the layout clear of the edges a TV
@@ -112,6 +114,7 @@ static void sample_draw_layout(const struct sample_state *st,
 	draw_rectangle(TEXT_X, LINE(LINE_RULE) + 8, TEXT_W, 2, GREY);
 
 	screen_label(LINE_CLOCK, "Clock");
+	screen_label(LINE_BATTERY, "Battery");
 	screen_label(LINE_BUTTONS, "Buttons");
 	if (st->handheld) {
 		input_draw_handheld_layout();
@@ -140,6 +143,8 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 
 	if (frame % SAMPLE_CLOCK_FRAMES == 0)
 		status_draw_clock(&st->screen);
+	if (frame % SAMPLE_BATTERY_FRAMES == 0)
+		status_draw_battery(&st->screen);
 	input_draw_buttons(&st->screen, &st->input, ctrl.buttons);
 
 	if (st->handheld) {
@@ -200,6 +205,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		input_init_handheld(&st.input);
 	else
 		tv_start_cec(&st.tv);
+
+	status_log_battery();
 
 	LOG("Init done!\n");
 

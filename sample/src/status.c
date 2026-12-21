@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 #include <inttypes.h>
+#include <stdio.h>
 #include <baremetal/syscon.h>
+#include "sample_log.h"
 #include "status.h"
+
+/* The longest battery description */
+#define STATUS_BATTERY_TEXT_SIZE 64
 
 void status_draw_clock(struct screen *screen)
 {
@@ -21,4 +26,55 @@ void status_draw_clock(struct screen *screen)
 		    "%04u-%02u-%02u %02u:%02u:%02u UTC  counter %" PRIu32,
 		    date.year, date.month, date.day, date.hour, date.minute,
 		    date.second, count);
+}
+
+static const char *battery_state(const struct syscon_battery *battery)
+{
+	if (battery->charging)
+		return "charging";
+	if (battery->external_power)
+		return "plugged in";
+	return "on battery";
+}
+
+/* The battery in a line of text, or why there is none */
+static void describe_battery(char *text, size_t size)
+{
+	struct syscon_battery battery;
+	int temperature;
+
+	if (syscon_get_battery(&battery) < 0) {
+		snprintf(text, size, "read failed");
+	} else if (!battery.present) {
+		snprintf(text, size, "none, %s",
+			 battery.external_power ? "external power"
+						: "no external power");
+	} else {
+		temperature = battery.temperature;
+		if (temperature < 0)
+			temperature = -temperature;
+		snprintf(text, size,
+			 "%u%% %s, %u/%u mAh %u mV %d mA %s%d.%02d C",
+			 battery.percent, battery_state(&battery),
+			 battery.remain_mah, battery.full_mah,
+			 battery.voltage_mv, battery.current_ma,
+			 battery.temperature < 0 ? "-" : "", temperature / 100,
+			 temperature % 100);
+	}
+}
+
+void status_log_battery(void)
+{
+	char text[STATUS_BATTERY_TEXT_SIZE];
+
+	describe_battery(text, sizeof(text));
+	LOG("Battery: %s\n", text);
+}
+
+void status_draw_battery(struct screen *screen)
+{
+	char text[STATUS_BATTERY_TEXT_SIZE];
+
+	describe_battery(text, sizeof(text));
+	screen_text(screen, LINE_BATTERY, "%s", text);
 }

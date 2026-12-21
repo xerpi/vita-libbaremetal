@@ -23,6 +23,7 @@ enum screen_line {
 	LINE_SENSOR, /* The motion sensor, or CEC on the PSTV */
 	LINE_RULE,
 	LINE_CLOCK,
+	LINE_BATTERY,
 	LINE_BUTTONS,
 	LINE_BUTTONS_MORE,
 	LINE_STICKS,
@@ -40,8 +41,11 @@ enum screen_line {
 	LINE_REMOTE_LAST = LINE_ACCEL,
 };
 
-/* Screen layout, in pixels, sized for the 960x544 panel */
-#define LINE(n)	   (8 + (n) * 20)
+/*
+ * Screen layout, in pixels, sized for the 960x544 panel. The 136 pixel
+ * touch boxes at the bottom end just above the last line.
+ */
+#define LINE(n)	   (4 + (n) * 20)
 #define TEXT_X	   8
 #define TEXT_W	   944
 #define TEXT_COLS  64
