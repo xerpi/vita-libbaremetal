@@ -79,22 +79,20 @@ static const struct iftu_csc_params display_csc_rgb_full_to_limited = {
 };
 /* clang-format on */
 
-static struct display_config current_config;
-static enum iftu_bus current_bus;
-
 /* Point a bank of a plane at the current framebuffer */
-static void display_load_bank(enum iftu_plane plane, enum iftu_bank bank)
+static void display_load_bank(const struct display *display,
+			      enum iftu_plane plane, enum iftu_bank bank)
 {
 	const struct iftu_framebuf fb = {
-		.paddr = current_config.addr,
+		.paddr = display->config.addr,
 		.pixelformat = IFTU_PIXELFORMAT_BGRX8888,
-		.width = current_config.width,
-		.height = current_config.height,
-		.pitch = current_config.pitch,
+		.width = display->config.width,
+		.height = display->config.height,
+		.pitch = display->config.pitch,
 	};
 
-	iftu_plane_load_bank(current_bus, plane, bank, &fb, 0, 0,
-			     current_config.width, current_config.height);
+	iftu_plane_load_bank(display->bus, plane, bank, &fb, 0, 0,
+			     display->config.width, display->config.height);
 }
 
 /* The colour conversion of the HDMI planes for an RGB range */
@@ -107,8 +105,11 @@ static const struct iftu_csc_params *display_hdmi_csc(
 }
 
 /* Alpha and colour conversion of a plane, then both banks off */
-static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
+static void display_init_iftu_plane(const struct display *display,
+				    enum iftu_plane plane)
 {
+	const enum iftu_bus bus = display->bus;
+
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
 	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
 	/* HDMI sinks expect limited range RGB, the panels take the full range */
@@ -121,16 +122,18 @@ static void display_init_iftu_plane(enum iftu_bus bus, enum iftu_plane plane)
 
 	/* HDMI stays black while a plane has no size, even with its banks off */
 	for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++) {
-		display_load_bank(plane, bank);
+		display_load_bank(display, plane, bank);
 		iftu_plane_set_bank_enabled(bus, plane, bank, false);
 	}
 }
 
 /* Plane A shows the framebuffer once one is set, plane B stays off */
-static void display_iftu_setup(enum iftu_bus bus, bool interlaced)
+static void display_iftu_setup(const struct display *display, bool interlaced)
 {
-	display_init_iftu_plane(bus, IFTU_PLANE_A);
-	display_init_iftu_plane(bus, IFTU_PLANE_B);
+	const enum iftu_bus bus = display->bus;
+
+	display_init_iftu_plane(display, IFTU_PLANE_A);
+	display_init_iftu_plane(display, IFTU_PLANE_B);
 
 	iftu_plane_select_bank(bus, IFTU_PLANE_A, IFTU_BANK_0);
 	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
@@ -194,7 +197,8 @@ static int display_start_hdmi(uint32_t vic)
 }
 
 /* The framebuffer size of the mode and the planes of its bus */
-static void display_setup(enum iftu_bus bus, uint32_t vic)
+static void display_setup(struct display *display, enum iftu_bus bus,
+			  uint32_t vic)
 {
 	uint32_t width = 0, height = 0;
 	struct dsi_timing timing;
@@ -204,24 +208,24 @@ static void display_setup(enum iftu_bus bus, uint32_t vic)
 	dsi_get_vic_resolution(vic, &width, &height);
 	interlaced = dsi_get_vic_timing(vic, &timing) == 0 && timing.interlaced;
 
-	current_config.addr = 0;
-	current_config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
-	current_config.width = width;
-	current_config.height = height;
-	current_bus = bus;
+	display->config.addr = 0;
+	display->config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
+	display->config.width = width;
+	display->config.height = height;
+	display->bus = bus;
 
-	display_iftu_setup(bus, interlaced);
+	display_iftu_setup(display, interlaced);
 }
 
-int display_init_hdmi(uint32_t vic)
+int display_init_hdmi(struct display *display, uint32_t vic)
 {
 	const int ret = display_start_hdmi(vic);
 
-	display_setup(IFTU_BUS_HDMI, vic);
+	display_setup(display, IFTU_BUS_HDMI, vic);
 	return ret;
 }
 
-int display_init(enum display_type type)
+int display_init(struct display *display, enum display_type type)
 {
 	const uint32_t vic = DSI_VIC_PANEL_60HZ;
 
@@ -233,48 +237,49 @@ int display_init(enum display_type type)
 		display_start_lcd(vic);
 		break;
 	case DISPLAY_TYPE_HDMI:
-		return display_init_hdmi(DSI_VIC_720P60);
+		return display_init_hdmi(display, DSI_VIC_720P60);
 	}
 
-	display_setup(IFTU_BUS_OLED_LCD, vic);
+	display_setup(display, IFTU_BUS_OLED_LCD, vic);
 	return 0;
 }
 
-void display_set_framebuffer(uint32_t paddr, uint32_t pitch)
+void display_set_framebuffer(struct display *display, uint32_t paddr,
+			     uint32_t pitch)
 {
 	const uint32_t min_pitch =
-		ALIGN(current_config.width, DISPLAY_PITCH_ALIGN);
+		ALIGN(display->config.width, DISPLAY_PITCH_ALIGN);
 
-	current_config.addr = paddr;
-	current_config.pitch = pitch > min_pitch ? pitch : min_pitch;
+	display->config.addr = paddr;
+	display->config.pitch = pitch > min_pitch ? pitch : min_pitch;
 
 	/* Both banks, so the buffer shows whichever bank is on screen */
-	display_load_bank(IFTU_PLANE_A, IFTU_BANK_0);
-	display_load_bank(IFTU_PLANE_A, IFTU_BANK_1);
-	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, IFTU_BANK_0);
+	display_load_bank(display, IFTU_PLANE_A, IFTU_BANK_0);
+	display_load_bank(display, IFTU_PLANE_A, IFTU_BANK_1);
+	iftu_plane_select_bank(display->bus, IFTU_PLANE_A, IFTU_BANK_0);
 }
 
-void display_flip(uint32_t paddr)
+void display_flip(struct display *display, uint32_t paddr)
 {
 	const enum iftu_bank shown =
-		iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A);
+		iftu_plane_get_scanout_bank(display->bus, IFTU_PLANE_A);
 	/* Load the bank that is not on screen, it takes over at the next frame */
 	const enum iftu_bank bank =
 		shown == IFTU_BANK_0 ? IFTU_BANK_1 : IFTU_BANK_0;
 
-	current_config.addr = paddr;
-	display_load_bank(IFTU_PLANE_A, bank);
-	iftu_plane_select_bank(current_bus, IFTU_PLANE_A, bank);
+	display->config.addr = paddr;
+	display_load_bank(display, IFTU_PLANE_A, bank);
+	iftu_plane_select_bank(display->bus, IFTU_PLANE_A, bank);
 }
 
-bool display_wait_flip(void)
+bool display_wait_flip(const struct display *display)
 {
 	const enum iftu_bank bank =
-		iftu_plane_get_selected_bank(current_bus, IFTU_PLANE_A);
+		iftu_plane_get_selected_bank(display->bus, IFTU_PLANE_A);
 
 	/* The plane reports the bank it scans out, it switches at a frame */
 	return POLL_UNTIL_US(
-		iftu_plane_get_scanout_bank(current_bus, IFTU_PLANE_A) == bank,
+		iftu_plane_get_scanout_bank(display->bus, IFTU_PLANE_A) == bank,
 		DISPLAY_FLIP_TIMEOUT_US);
 }
 
@@ -287,7 +292,8 @@ void display_set_hdmi_rgb_range(enum hdmi_quantization_range range)
 	hdmi_set_rgb_quantization_range(range);
 }
 
-const struct display_config *display_get_current_config(void)
+const struct display_config *display_get_current_config(
+	const struct display *display)
 {
-	return &current_config;
+	return &display->config;
 }

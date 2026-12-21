@@ -41,6 +41,7 @@
 
 /* Everything the sample keeps between frames */
 struct sample_state {
+	struct display display;
 	struct screen screen;
 	struct input_state input;
 	struct tv_state tv;
@@ -75,15 +76,15 @@ static void sample_init_hw(void)
 static void sample_init_display(struct sample_state *st)
 {
 	if (!st->handheld)
-		tv_init(&st->tv);
+		tv_init(&st->tv, &st->display);
 	else if (sysroot_panel_is_lcd())
-		display_init(DISPLAY_TYPE_LCD);
+		display_init(&st->display, DISPLAY_TYPE_LCD);
 	else
-		display_init(DISPLAY_TYPE_OLED);
-	display_set_framebuffer(CDRAM_BASE, 0);
+		display_init(&st->display, DISPLAY_TYPE_OLED);
+	display_set_framebuffer(&st->display, CDRAM_BASE, 0);
 
 	/* Clear it all, then draw clear of the edges a TV crops */
-	st->screen.fb = *display_get_current_config();
+	st->screen.fb = *display_get_current_config(&st->display);
 	draw_fill_screen(&st->screen.fb, BLACK);
 	if (st->screen.fb.width > SCREEN_WIDTH) {
 		st->screen.fb.addr += 4 * (HDMI_MARGIN_Y * st->screen.fb.pitch +

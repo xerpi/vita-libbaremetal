@@ -19,36 +19,44 @@ struct display_config {
 	uint32_t height;
 };
 
+/* The display state, filled by display_init() and kept by the caller */
+struct display {
+	struct display_config config;
+	enum iftu_bus bus; /* The IFTU bus that feeds the display */
+};
+
 /*
  * Start the head and its planes, nothing is shown until a framebuffer is set.
  * Returns -1 when HDMI started without a TV, or hdmi_connect() failed. The
  * head and the planes run anyway, hdmi_hotplug_poll() connects later.
  */
-int display_init(enum display_type type);
+int display_init(struct display *display, enum display_type type);
 /*
  * The same for HDMI in a DSI_VIC_* mode, the framebuffer then has the size of
  * the mode. display_init() starts HDMI in DSI_VIC_720P60.
  */
-int display_init_hdmi(uint32_t vic);
+int display_init_hdmi(struct display *display, uint32_t vic);
 /*
  * Show the BGRX8888 framebuffer at paddr right away. pitch is in pixels and
  * at least the width aligned to 16, 0 picks that.
  */
-void display_set_framebuffer(uint32_t paddr, uint32_t pitch);
+void display_set_framebuffer(struct display *display, uint32_t paddr,
+			     uint32_t pitch);
 /*
  * Show the framebuffer at paddr from the next frame on, without tearing. It
  * takes the pitch of display_set_framebuffer(). Draw into the buffer shown
  * before only once display_wait_flip() returned.
  */
-void display_flip(uint32_t paddr);
+void display_flip(struct display *display, uint32_t paddr);
 /* Wait until the last flip is on screen, false if that takes over 100 ms */
-bool display_wait_flip(void);
+bool display_wait_flip(const struct display *display);
 /*
  * The RGB range sent over HDMI, limited (the default) or full. Full range
  * sends the framebuffer unscaled and tells the TV so. CEA-861 allows it only
  * for a TV whose EDID lets the range be selected.
  */
 void display_set_hdmi_rgb_range(enum hdmi_quantization_range range);
-const struct display_config *display_get_current_config(void);
+const struct display_config *display_get_current_config(
+	const struct display *display);
 
 #endif

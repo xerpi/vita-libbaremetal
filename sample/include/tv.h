@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <baremetal/cec.h>
+#include <baremetal/display.h>
 #include <baremetal/hdmi.h>
 #include "screen.h"
 
@@ -22,8 +23,11 @@ struct tv_state {
 	int keys;
 };
 
-/* Start the HDMI output, and follow the TV coming and going from then on */
-void tv_init(struct tv_state *tv);
+/*
+ * Start the HDMI output on display, and follow the TV coming and going from
+ * then on
+ */
+void tv_init(struct tv_state *tv, struct display *display);
 /*
  * Become the input the TV shows, it then sends its remote keys. Only with a
  * TV plugged in, CEC otherwise starts with the first one.

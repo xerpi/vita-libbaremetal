@@ -10,10 +10,10 @@
 /* A key press and its release come in frames of their own */
 #define TV_CEC_POLLS	     4
 
-void tv_init(struct tv_state *tv)
+void tv_init(struct tv_state *tv, struct display *display)
 {
 	tv->cec_ret = -1;
-	if (display_init(DISPLAY_TYPE_HDMI) < 0)
+	if (display_init(display, DISPLAY_TYPE_HDMI) < 0)
 		LOG("HDMI started without a TV or HDCP\n");
 	hdmi_hotplug_init(&tv->hotplug, DSI_VIC_720P60);
 }
