@@ -143,6 +143,11 @@
 #define ADV7533_INT1_CEC_TX_RETRY_TIMEOUT BIT(3)
 #define ADV7533_INT1_CEC_RX_READY(x)	  BIT(x)
 
+/* The flags that end a CEC transmission */
+#define HDMI_CEC_TX_DONE                                              \
+	(ADV7533_INT1_CEC_TX_READY | ADV7533_INT1_CEC_TX_ARBIT_LOST | \
+	 ADV7533_INT1_CEC_TX_RETRY_TIMEOUT)
+
 #define ADV7533_CEC_CTRL_POWER_DOWN BIT(0)
 
 #define ADV7533_STATUS_HPD	BIT(6)
@@ -892,25 +897,31 @@ void hdmi_cec_set_logical_address(uint8_t addr)
 			     ADV7533_CEC_LOG_ADDR_MASK_0);
 }
 
-int hdmi_cec_transmit(const uint8_t *frame, uint32_t len)
+int hdmi_cec_transmit_start(struct hdmi_cec_tx *tx, const uint8_t *frame,
+			    uint32_t len)
 {
-	constexpr uint8_t done = ADV7533_INT1_CEC_TX_READY |
-				 ADV7533_INT1_CEC_TX_ARBIT_LOST |
-				 ADV7533_INT1_CEC_TX_RETRY_TIMEOUT;
-	uint8_t status = 0;
 	uint32_t i;
 
 	if (len == 0 || len > HDMI_CEC_FRAME_SIZE)
 		return -1;
 
-	hdmi_write(ADV7533_REG_INT(1), done);
+	hdmi_write(ADV7533_REG_INT(1), HDMI_CEC_TX_DONE);
 	for (i = 0; i < len; i++)
 		hdmi_cec_write(ADV7533_REG_CEC_TX_FRAME(i), frame[i]);
 	hdmi_cec_write(ADV7533_REG_CEC_TX_FRAME_LEN, len);
 	hdmi_cec_write(ADV7533_REG_CEC_TX_ENABLE, ADV7533_CEC_TX_ENABLE);
 
-	POLL_UNTIL_US((status = hdmi_read(ADV7533_REG_INT(1)) & done) != 0,
-		      HDMI_CEC_TX_TIMEOUT_US);
+	tx->start_us = timer_get_us();
+	return 0;
+}
+
+int hdmi_cec_transmit_poll(const struct hdmi_cec_tx *tx)
+{
+	const uint8_t status = hdmi_read(ADV7533_REG_INT(1)) & HDMI_CEC_TX_DONE;
+
+	if (!status && timer_get_us() - tx->start_us <= HDMI_CEC_TX_TIMEOUT_US)
+		return HDMI_CEC_TX_BUSY;
+
 	hdmi_write(ADV7533_REG_INT(1), status);
 
 	if (status & ADV7533_INT1_CEC_TX_READY)
@@ -918,6 +929,19 @@ int hdmi_cec_transmit(const uint8_t *frame, uint32_t len)
 	if (status & ADV7533_INT1_CEC_TX_ARBIT_LOST)
 		return -2;
 	return -1;
+}
+
+int hdmi_cec_transmit(const uint8_t *frame, uint32_t len)
+{
+	struct hdmi_cec_tx tx;
+	int ret;
+
+	if (hdmi_cec_transmit_start(&tx, frame, len) < 0)
+		return -1;
+	while ((ret = hdmi_cec_transmit_poll(&tx)) == HDMI_CEC_TX_BUSY)
+		;
+
+	return ret;
 }
 
 int hdmi_cec_receive(uint8_t *frame)

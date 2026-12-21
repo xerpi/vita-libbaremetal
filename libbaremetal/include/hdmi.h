@@ -62,6 +62,14 @@ struct hdmi_connect {
 /* hdmi_connect_poll() until the connect is done */
 #define HDMI_CONNECT_BUSY 1
 
+/* A CEC frame on its way out, see hdmi_cec_transmit_start() */
+struct hdmi_cec_tx {
+	uint32_t start_us;
+};
+
+/* hdmi_cec_transmit_poll() until the frame is out */
+#define HDMI_CEC_TX_BUSY 1
+
 /* The size of an EDID block, see hdmi_read_edid_block() */
 #define HDMI_EDID_BLOCK_SIZE 128
 
@@ -188,6 +196,14 @@ void hdmi_cec_set_logical_address(uint8_t addr);
  * -2 when another initiator won the bus.
  */
 int hdmi_cec_transmit(const uint8_t *frame, uint32_t len);
+/*
+ * The same in steps: start sending the frame, -1 for a bad length, then
+ * poll until it is out. Only one frame goes out at a time.
+ */
+int hdmi_cec_transmit_start(struct hdmi_cec_tx *tx, const uint8_t *frame,
+			    uint32_t len);
+/* HDMI_CEC_TX_BUSY, then what hdmi_cec_transmit() returns */
+int hdmi_cec_transmit_poll(const struct hdmi_cec_tx *tx);
 /*
  * Take the oldest received frame, HDMI_CEC_FRAME_SIZE bytes at most, and
  * return its length. 0 when no frame came.
