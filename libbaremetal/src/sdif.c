@@ -230,8 +230,10 @@ static void sdif_reset_enter(enum sdif_host host)
 {
 	pervasive_sdif_reset_enable(host);
 	/* TODO: allow skipping this when the eMMC is already set up */
-	if (sdif_hosts[host].secure_reset)
-		smc(SMC_SECURE_CMD, 3, 0, 0, 0);
+	if (sdif_hosts[host].secure_reset) {
+		smc(SMC_SECURE_INTERRUPT, SMC_SECURE_INTERRUPT_EMMC_RESET, 0, 0,
+		    0);
+	}
 }
 
 static int sdif_reset(struct sdif_device *dev, int flags)

@@ -32,9 +32,12 @@
 	})
 
 /* Secure monitor calls */
-#define SMC_CDRAM_ENABLE 0x117
-#define SMC_RESET_DEVICE 0x11A
-#define SMC_SECURE_CMD	 0x13C
+#define SMC_CDRAM_ENABLE		0x117
+#define SMC_RESET_DEVICE		0x11A
+/* Raises an interrupt in the secure world, the argument picks which */
+#define SMC_SECURE_INTERRUPT		0x13C
+/* The secure interrupt that finishes the eMMC reset */
+#define SMC_SECURE_INTERRUPT_EMMC_RESET 3
 
 static inline uint32_t rbit(uint32_t x)
 {
