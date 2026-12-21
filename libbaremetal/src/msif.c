@@ -195,10 +195,33 @@
 
 #define MS_STATUS0_WP 0x01
 
+/* The ID registers, with the names of Linux include/linux/memstick.h */
+#define MS_TYPE_DUO		0x00
+#define MS_TYPE_PRO		0x01
+#define MS_TYPE_LEGACY		0xFF
+#define MS_CATEGORY_STORAGE_DUO 0x00
+#define MS_CATEGORY_IO		0x01
+#define MS_CATEGORY_IO_LAST	0x7F /* The I/O cards before PRO end here */
+#define MS_CATEGORY_IO_PRO	0x10
+#define MS_CLASS_ROM		0x01
+#define MS_CLASS_WP		0x03
+/* The interface modes of a PRO card, the second one is PRO-HG */
+#define MS_IF_MODE_PRO		0x00
+#define MS_IF_MODE_PRO_HG	0x07
+
 #define MS_SYS_PAM    0x08
 #define MS_SYS_PAR4   0x00
 #define MS_SYS_PAR8   0x40
 #define MS_SYS_SERIAL 0x80
+
+/* What the ID registers say the card is */
+enum ms_media {
+	MS_MEDIA_NONE,	 /* Not one the driver knows */
+	MS_MEDIA_LEGACY, /* Storage before Memory Stick PRO */
+	MS_MEDIA_PRO,	 /* Memory Stick PRO storage */
+	MS_MEDIA_IO,	 /* An I/O card before PRO */
+	MS_MEDIA_PRO_IO,
+};
 
 /* The bus modes of ms_set_bus_mode() */
 enum msif_bus_mode : uint32_t {
@@ -1009,61 +1032,52 @@ static int msif_reset(void)
 	return msif_seq_init();
 }
 
-static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
+static enum ms_media ms_decode_media(const struct ms_status_registers *status)
 {
-	uint32_t type = 0;
-	struct ms_status_registers status;
-	int ret;
+	const bool class_known =
+		status->class >= MS_CLASS_ROM && status->class <= MS_CLASS_WP;
 
-	ret = ms_read_reg(0, &status, sizeof(status));
+	if (status->type == MS_TYPE_LEGACY || status->type == MS_TYPE_DUO) {
+		/*
+		 * Storage repeats the type in the category, its class is the
+		 * type again or the access it allows
+		 */
+		if (status->category != status->type) {
+			if (status->category >= MS_CATEGORY_IO &&
+			    status->category <= MS_CATEGORY_IO_LAST) {
+				return MS_MEDIA_IO;
+			}
+			return MS_MEDIA_NONE;
+		}
+		return status->class == status->type || class_known
+			       ? MS_MEDIA_LEGACY
+			       : MS_MEDIA_NONE;
+	}
+
+	if (status->type != MS_TYPE_PRO ||
+	    (status->if_mode != MS_IF_MODE_PRO &&
+	     status->if_mode != MS_IF_MODE_PRO_HG)) {
+		return MS_MEDIA_NONE;
+	}
+	if (status->category == MS_CATEGORY_STORAGE_DUO) {
+		return status->class <= MS_CLASS_WP ? MS_MEDIA_PRO
+						    : MS_MEDIA_NONE;
+	}
+	if (status->category == MS_CATEGORY_IO_PRO)
+		return MS_MEDIA_PRO_IO;
+
+	return MS_MEDIA_NONE;
+}
+
+static int ms_get_media(enum ms_media *media)
+{
+	struct ms_status_registers status;
+	const int ret = ms_read_reg(0, &status, sizeof(status));
+
 	if (ret)
 		return ret;
 
-	*write_protected = !!(status.status0 & MS_STATUS0_WP);
-
-	/* A type of 0x00 or 0xFF: the media before Memory Stick PRO */
-	if (status.type == 0x00 || status.type == 0xFF) {
-		if (status.type != status.category) {
-			if (status.category >= 0x01 && status.category <= 0x7F)
-				type = 0x40;
-		} else if (status.type == status.class ||
-			   (status.class >= 1 && status.class <= 3)) {
-			const uint32_t flags = status.type ? 0x10 : 0x2010;
-
-			type = flags | 1;
-			if (status.class != 0xFF)
-				type = (1 << status.class) | flags;
-		}
-	} else if (status.type == 1) {
-		if (status.category == 0) {
-			if (status.class <= 3) {
-				if (status.if_mode == 0) {
-					type = (1 << status.class) | 0x2020;
-				} else if (status.if_mode == 7) {
-					uint32_t v16 = 0xA820;
-					if (!(read16(MSIF_BASE +
-						     MSIF_REG_STATUS) &
-					      0x400)) {
-						v16 = 0xE820;
-					}
-					type = (1 << status.class) | v16;
-				}
-			}
-		} else if (status.category == 0x10) {
-			if (status.if_mode == 0)
-				type = 0x2080;
-
-			if (status.if_mode == 7) {
-				type = 0xA880;
-				if (!(read16(MSIF_BASE + MSIF_REG_STATUS) &
-				      0x400)) {
-					type = 0xE880;
-				}
-			}
-		}
-	}
-
-	*model_name_type = type;
+	*media = ms_decode_media(&status);
 
 	return MSIF_OK;
 }
@@ -1158,7 +1172,7 @@ static void auth_derive_session_key(const uint8_t key[32],
 			   iv);
 }
 
-static int msif_auth(const uint8_t key[32], uint32_t auth_val)
+static int msif_auth(const uint8_t key[32])
 {
 	uint8_t session_key[32];
 	int ret;
@@ -1238,7 +1252,7 @@ int msif_setup(const uint8_t key[32])
 {
 	uint32_t soc_revision;
 	uint32_t hw_info_masked;
-	uint32_t model_name_type, write_protected;
+	enum ms_media media;
 	int ret;
 
 	/*
@@ -1254,7 +1268,7 @@ int msif_setup(const uint8_t key[32])
 	if (ret)
 		return ret;
 
-	ret = ms_get_info(&model_name_type, &write_protected);
+	ret = ms_get_media(&media);
 	if (ret)
 		return ret;
 
@@ -1285,10 +1299,9 @@ int msif_setup(const uint8_t key[32])
 	if (ret)
 		return ret;
 
-	if ((model_name_type & 0xF0) == 0x10)
-		return msif_auth(key, 2);
-	if ((model_name_type & 0xF0) == 0x20)
-		return msif_auth(key, 5);
+	/* Only storage cards authenticate */
+	if (media == MS_MEDIA_LEGACY || media == MS_MEDIA_PRO)
+		return msif_auth(key);
 
 	return MSIF_OK;
 }
