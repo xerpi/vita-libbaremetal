@@ -12,6 +12,7 @@
 struct input_state {
 	uint32_t old_buttons;
 	struct dot sticks[2];
+	struct touch_device touch;
 	struct dot touches[TOUCH_MAX_REPORT_FRONT + TOUCH_MAX_REPORT_BACK];
 	struct motion_info motion_info;
 	int motion_ret;

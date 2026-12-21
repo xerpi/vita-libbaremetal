@@ -62,8 +62,8 @@ static const struct {
 
 void input_init_handheld(struct input_state *input)
 {
-	touch_init();
-	touch_configure(TOUCH_PORT_ALL, TOUCH_MAX_REPORT_FRONT,
+	touch_init(&input->touch);
+	touch_configure(&input->touch, TOUCH_PORT_ALL, TOUCH_MAX_REPORT_FRONT,
 			TOUCH_MAX_REPORT_BACK);
 	touch_set_force_level(TOUCH_PORT_ALL, 0xFF, 0xFF);
 

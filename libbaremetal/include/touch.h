@@ -31,11 +31,25 @@ struct touch_panel_info {
 	uint16_t fw_version; /* 0 when the baryon cannot report it */
 };
 
-void touch_init(void);
+/* One touch panel, as touch_init() found it */
+struct touch_port {
+	struct touch_panel_info info;
+	uint8_t report_cfg; /* ORed into its max report count */
+};
+
+/* The two touch panels, touch_init() fills it in */
+struct touch_device {
+	struct touch_port front;
+	struct touch_port back;
+};
+
+/* Reset the panels, read their info and turn the force levels off */
+void touch_init(struct touch_device *dev);
 /* port is TOUCH_PORT_FRONT or TOUCH_PORT_BACK */
-void touch_get_panel_info(int port, struct touch_panel_info *info);
-void touch_configure(int port_mask, uint8_t max_report_front,
-		     uint8_t max_report_back);
+void touch_get_panel_info(const struct touch_device *dev, int port,
+			  struct touch_panel_info *info);
+void touch_configure(const struct touch_device *dev, int port_mask,
+		     uint8_t max_report_front, uint8_t max_report_back);
 void touch_set_force_level(int port_mask, uint8_t level_front,
 			   uint8_t level_back);
 void touch_read(int port_mask, struct touch_data *data);
