@@ -19,6 +19,15 @@
 /* Reply bits that read 0 while the button is held */
 #define CTRL_BUTTONS_ACTIVE_LOW 0x04037FFF
 
+/*
+ * What SYSCON_CMD_CTRL_SET_ANALOG_SAMPLING takes. Baryon versions from
+ * CTRL_SAMPLING_ON_LATE_BARYON take CTRL_SAMPLING_ON_LATE to turn it on.
+ */
+#define CTRL_SAMPLING_OFF	     0
+#define CTRL_SAMPLING_ON	     1
+#define CTRL_SAMPLING_ON_LATE	     3
+#define CTRL_SAMPLING_ON_LATE_BARYON 0x90202
+
 void ctrl_read(struct ctrl_data *data)
 {
 	uint8_t reply[CTRL_REPLY_SIZE];
@@ -37,13 +46,12 @@ void ctrl_set_analog_sampling(bool enable)
 {
 	uint8_t param;
 
-	if (enable)
-		if (syscon_get_baryon_version() < 0x90202)
-			param = 1;
-		else
-			param = 3;
+	if (!enable)
+		param = CTRL_SAMPLING_OFF;
+	else if (syscon_get_baryon_version() < CTRL_SAMPLING_ON_LATE_BARYON)
+		param = CTRL_SAMPLING_ON;
 	else
-		param = 0;
+		param = CTRL_SAMPLING_ON_LATE;
 
 	syscon_cmd(SYSCON_CMD_CTRL_SET_ANALOG_SAMPLING, &param, sizeof(param),
 		   nullptr, 0);
