@@ -16,6 +16,7 @@
 #include <baremetal/motion.h>
 #include <baremetal/msif.h>
 #include <baremetal/sdif.h>
+#include <baremetal/part.h>
 #include <baremetal/draw.h>
 #include <baremetal/font.h>
 #include <baremetal/timer.h>
@@ -74,6 +75,132 @@ static void msif_test_dma(void)
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
 }
 
+/* Reads count sectors of a device from sector into buf */
+typedef int (*sample_read_fn)(const void *dev, uint32_t sector, uint32_t count,
+			      void *buf);
+
+/* What list_partitions() found, for the screen */
+struct parts_result {
+	int ret;
+	enum part_format format;
+	uint8_t count;
+};
+
+/* The longest file system description in the log */
+#define SAMPLE_FS_TEXT_SIZE 80
+
+/* The first sectors of a device or partition, aligned for either DMA */
+static alignas(MSIF_DMA_ALIGN)
+	uint8_t part_buf[PART_FS_PROBE_SECTORS * PART_SECTOR_SIZE];
+
+static int sample_read_sdif(const void *dev, uint32_t sector, uint32_t count,
+			    void *buf)
+{
+	return sdif_read_sectors(dev, sector, count, buf);
+}
+
+static int sample_read_msif(const void *dev, uint32_t sector, uint32_t count,
+			    void *buf)
+{
+	(void)dev;
+	return msif_read_sectors(sector, count, buf);
+}
+
+static const char *part_format_name(enum part_format format)
+{
+	switch (format) {
+	case PART_FORMAT_SCE:
+		return "SCE";
+	case PART_FORMAT_DOS:
+		return "DOS";
+	default:
+		return "none";
+	}
+}
+
+/* The file system at sector, as text for the log */
+static void describe_fs(sample_read_fn read, const void *dev, uint32_t sector,
+			char *text, size_t size)
+{
+	struct part_fs_info fs;
+	const int ret = read(dev, sector, PART_FS_PROBE_SECTORS, part_buf);
+
+	if (ret) {
+		snprintf(text, size, "read failed: %d", ret);
+	} else if (part_probe_fs(part_buf, &fs)) {
+		snprintf(text, size, "no file system");
+	} else {
+		snprintf(text, size,
+			 "%s %" PRIu32 " MiB, %" PRIu32 " byte clusters%s%s",
+			 part_fs_name(fs.fs), fs.sectors / 2048,
+			 fs.cluster_size, fs.label[0] ? ", label " : "",
+			 fs.label);
+	}
+}
+
+/*
+ * Read the partition table of a device and log every entry with the file
+ * system it holds. Without a table, log the file system at sector 0.
+ */
+static struct parts_result list_partitions(const char *name,
+					   sample_read_fn read, const void *dev)
+{
+	struct parts_result res = {};
+	struct part_table table;
+	char fs[SAMPLE_FS_TEXT_SIZE];
+
+	res.ret = read(dev, 0, 1, part_buf);
+	if (res.ret) {
+		LOG("%s partitions: reading sector 0 failed: %d\n", name,
+		    res.ret);
+		return res;
+	}
+
+	if (part_read_table(part_buf, &table)) {
+		describe_fs(read, dev, 0, fs, sizeof(fs));
+		LOG("%s partitions: no table, sector 0 holds %s\n", name, fs);
+		return res;
+	}
+
+	res.format = table.format;
+	res.count = table.count;
+	LOG("%s partitions: %s table, %u entries", name,
+	    part_format_name(table.format), table.count);
+	if (table.format == PART_FORMAT_SCE)
+		LOG(", device of %" PRIu32 " sectors", table.sectors);
+	LOG("\n");
+
+	for (uint8_t i = 0; i < table.count; i++) {
+		const struct part_entry *e = &table.entries[i];
+
+		describe_fs(read, dev, e->start, fs, sizeof(fs));
+		LOG("  %-7s %-8s start %8" PRIu32 " sectors %8" PRIu32
+		    " (%5" PRIu32 " MiB) flags 0x%02X acl 0x%03X: %s\n",
+		    table.format == PART_FORMAT_SCE ? part_code_name(e->code)
+						    : "-",
+		    part_type_name(e->type), e->start, e->sectors,
+		    e->sectors / 2048, e->flags, e->acl, fs);
+	}
+
+	return res;
+}
+
+/* A device's table on the screen: its format and entry count */
+static void format_parts(char *text, size_t size,
+			 const struct parts_result *parts, bool present)
+{
+	if (!present) {
+		snprintf(text, size, "-");
+	} else if (parts->ret) {
+		snprintf(text, size, "error %d", parts->ret);
+	} else if (parts->format == PART_FORMAT_NONE) {
+		snprintf(text, size, "none");
+	} else {
+		snprintf(text, size, "%s %u", part_format_name(parts->format),
+			 parts->count);
+	}
+}
+
 #define EMMC_TEST_SECTORS 64
 
 /* ADMA2 descriptors for the eMMC, 32 move up to 4096 sectors per command */
@@ -91,6 +218,7 @@ struct emmc_result {
 	uint32_t clock_hz;
 	uint8_t bus_width;
 	bool same;
+	struct parts_result parts;
 };
 
 /*
@@ -146,6 +274,8 @@ static struct emmc_result emmc_test(void)
 	    res.same ? "matches the FIFO read" : "differs from the FIFO read");
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
 
+	res.parts = list_partitions("eMMC", sample_read_sdif, &emmc);
+
 	return res;
 }
 
@@ -154,11 +284,13 @@ struct card_result {
 	int ret;
 	bool inserted;
 	struct sdif_device dev;
+	struct parts_result parts;
 };
 
 /*
- * Bring up the card in the game card slot. Game cards are MMC, and their
- * data needs an authentication this sample does not do, so stop at the size.
+ * Bring up the card in the game card slot and list its partitions. Game
+ * cards are MMC, and their data needs an authentication this sample does not
+ * do, so their reads fail. An SD card in an adapter reads like any other.
  */
 static struct card_result gc_test(void)
 {
@@ -171,9 +303,12 @@ static struct card_result gc_test(void)
 	} else if (res.ret) {
 		LOG("Game card init failed: %d\n", res.ret);
 	} else {
-		LOG("Game card: %" PRIu32 " sectors, %" PRIu32
+		LOG("Game card: %s, %" PRIu32 " sectors, %" PRIu32
 		    " Hz %u bit bus\n",
-		    res.dev.sectors, res.dev.clock_hz, res.dev.bus_width);
+		    res.dev.version ? "SD" : "MMC", res.dev.sectors,
+		    res.dev.clock_hz, res.dev.bus_width);
+		res.parts = list_partitions("Game card", sample_read_sdif,
+					    &res.dev);
 	}
 
 	return res;
@@ -212,6 +347,7 @@ enum sample_line {
 	LINE_BOARD,
 	LINE_EMMC,
 	LINE_CARDS,
+	LINE_PARTS,
 	LINE_WLAN,
 	LINE_SENSOR, /* The motion sensor, or CEC on the PSTV */
 	LINE_RULE,
@@ -776,6 +912,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	display_set_framebuffer(CDRAM_BASE, 0);
 
 	bool msif_powered = false;
+	struct parts_result ms_parts = {};
 
 	if (pervasive_removable_memory_get_card_insert_state() &&
 	    (msif_key[0] != 0)) {
@@ -792,7 +929,10 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			LOG("MS auth done!\n");
 			LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
 			msif_test_dma();
+			ms_parts = list_partitions("Memory card",
+						   sample_read_msif, nullptr);
 		} else {
+			ms_parts.ret = msif_ret;
 			LOG("MS setup or first read failed: %d\n", msif_ret);
 		}
 	}
@@ -871,18 +1011,25 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		snprintf(game_card, sizeof(game_card), "none");
 	} else if (gc.ret) {
 		snprintf(game_card, sizeof(game_card), "failed: %d", gc.ret);
-	} else if (gc.dev.sectors) {
-		snprintf(game_card, sizeof(game_card),
-			 "MMC %" PRIu32 " MiB, %" PRIu32 " MHz %u bit",
-			 gc.dev.sectors / 2048, gc.dev.clock_hz / 1000000,
-			 gc.dev.bus_width);
 	} else {
-		snprintf(game_card, sizeof(game_card), "SD card");
+		snprintf(game_card, sizeof(game_card),
+			 "%s %" PRIu32 " MiB, %" PRIu32 " MHz %u bit",
+			 gc.dev.version ? "SD" : "MMC", gc.dev.sectors / 2048,
+			 gc.dev.clock_hz / 1000000, gc.dev.bus_width);
 	}
 	draw_info(LINE_CARDS, "Cards", "memory %s, game %s",
 		  pervasive_removable_memory_get_card_insert_state() ? "in"
 								     : "out",
 		  game_card);
+
+	char emmc_parts[TEXT_COLS], ms_text[TEXT_COLS], gc_parts[TEXT_COLS];
+
+	format_parts(emmc_parts, sizeof(emmc_parts), &emmc.parts, !emmc.ret);
+	format_parts(ms_text, sizeof(ms_text), &ms_parts, msif_powered);
+	format_parts(gc_parts, sizeof(gc_parts), &gc.parts,
+		     gc.inserted && !gc.ret);
+	draw_info(LINE_PARTS, "Parts", "eMMC %s, memory %s, game %s",
+		  emmc_parts, ms_text, gc_parts);
 
 	if (wlan.ret) {
 		draw_info(LINE_WLAN, "WLAN/BT", "failed: %d", wlan.ret);
