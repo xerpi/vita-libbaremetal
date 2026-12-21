@@ -79,10 +79,11 @@
 #define MSIF_POWER_OFF_MS 10
 #define MSIF_POWER_ON_MS  10
 
-/* The AES-128 key pair the card keys come from */
-#define MSIF_MASTER_KEY_SIZE	32
+/* The AES-128 key pair the card keys come from, and its generation */
+#define MSIF_MASTER_KEY_SIZE	   32
+#define MSIF_MASTER_KEY_GENERATION 0
 /* How long a new card has to stay, like the SD slots */
-#define MSIF_DETECT_DEBOUNCE_MS 200
+#define MSIF_DETECT_DEBOUNCE_MS	   200
 
 /*
  * Sequencer instruction encoders. Branch offsets count 16 bit words from
@@ -178,10 +179,11 @@
 #define MS_TPC_WRITE_LONG_DATA	0x0D
 #define MS_TPC_SET_CMD		0x0E
 
-#define MS_TPC_MSIF_AUTH_48 0x48
-#define MS_TPC_MSIF_AUTH_49 0x49
-#define MS_TPC_MSIF_AUTH_4A 0x4A
-#define MS_TPC_MSIF_AUTH_4B 0x4B
+/* The authentication commands, sent as short and long data */
+#define MS_AUTH_CMD_CHALLENGE	0x48 /* The host challenge */
+#define MS_AUTH_CMD_RESPONSE	0x49 /* The card's answer and MAC */
+#define MS_AUTH_CMD_PROOF	0x4A /* The host's MAC of both challenges */
+#define MS_AUTH_CMD_CERTIFICATE 0x4B /* The signed media ID */
 
 #define MS_PARAM_REG_SYS_PARAM 0x10
 #define MS_PARAM_REG_TPC_PARAM 0x17
@@ -262,42 +264,46 @@ struct ms_status_registers {
 };
 static_assert(sizeof(struct ms_status_registers) == 8);
 
-/* Data the first and second MACs are computed over */
+/* What the card's MAC covers: its response, then the host challenge */
 struct msif_auth_mac1_data {
-	uint8_t key_seed[0x10];
-	uint8_t card_info[0x8];
-	uint8_t challenge[0x8];
-	uint8_t session_id[8];
+	uint8_t media_id[0x10];
+	uint8_t media_info[0x8]; /* Media parameters, the capacity exponent */
+	uint8_t card_challenge[0x8];
+	uint8_t host_challenge[8];
 };
 static_assert(sizeof(struct msif_auth_mac1_data) == 0x28);
 
+/* What the host's proof covers: both challenges */
 struct msif_auth_mac2_data {
-	uint8_t session_id[0x8];
-	uint8_t challenge[0x8];
+	uint8_t host_challenge[0x8];
+	uint8_t card_challenge[0x8];
 };
 static_assert(sizeof(struct msif_auth_mac2_data) == 0x10);
 
-struct msif_auth_tpc_cmd48_req {
-	uint8_t session_id[0x8];
-	uint8_t param;
+/* MS_AUTH_CMD_CHALLENGE */
+struct msif_auth_challenge {
+	uint8_t host_challenge[0x8];
+	uint8_t key_generation; /* Of the master key */
 	uint8_t reserved[0x17];
 };
-static_assert(sizeof(struct msif_auth_tpc_cmd48_req) == 0x20);
+static_assert(sizeof(struct msif_auth_challenge) == 0x20);
 
-struct msif_auth_tpc_cmd49_resp {
-	uint8_t key_seed[0x10];
-	uint8_t card_info[0x8];
-	uint8_t challenge[0x8];
+/* MS_AUTH_CMD_RESPONSE */
+struct msif_auth_response {
+	uint8_t media_id[0x10];
+	uint8_t media_info[0x8];
+	uint8_t card_challenge[0x8];
 	uint8_t mac[0x08];
 	uint8_t reserved[0x18];
 };
-static_assert(sizeof(struct msif_auth_tpc_cmd49_resp) == 0x40);
+static_assert(sizeof(struct msif_auth_response) == 0x40);
 
-struct msif_auth_tpc_cmd4A_req {
+/* MS_AUTH_CMD_PROOF */
+struct msif_auth_proof {
 	uint8_t mac[0x8];
 	uint8_t reserved[0x18];
 };
-static_assert(sizeof(struct msif_auth_tpc_cmd4A_req) == 0x20);
+static_assert(sizeof(struct msif_auth_proof) == 0x20);
 
 static_assert(sizeof(struct msif_dma_desc) == 12);
 
@@ -418,8 +424,8 @@ static const uint16_t msif_seq_write_program[] = {
 /* clang-format on */
 
 /*
- * The MagicGate master key of key generation 0. A card's own key is this
- * key encrypting its media ID.
+ * The MagicGate master key of MSIF_MASTER_KEY_GENERATION. A card's own key
+ * is this key encrypting its media ID.
  */
 static const uint8_t msif_master_key[MSIF_MASTER_KEY_SIZE] = {
 	0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5, 0x2F, 0x4F, 0xA2, 0x8B,
@@ -427,6 +433,7 @@ static const uint8_t msif_master_key[MSIF_MASTER_KEY_SIZE] = {
 	0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55, 0x41, 0xD9, 0x2E, 0xC4,
 };
 
+/* There is no random source yet, so the host challenge is fixed */
 static void auth_get_random_data(uint8_t *buf, int size)
 {
 	memset(buf, 0, size);
@@ -1094,19 +1101,15 @@ static int ms_get_media(enum ms_media *media)
 	return MSIF_OK;
 }
 
-static void auth_get_param(uint32_t *param)
-{
-	*param = 0;
-}
-
-/* Encrypt the seed with each AES-128 half of key */
-static void auth_derive_session_key(const uint8_t key[32],
-				    const uint8_t seed[16], uint8_t out_key[32])
+/* The card's own key: its media ID encrypted with each AES-128 half of key */
+static void auth_derive_card_key(const uint8_t key[32],
+				 const uint8_t media_id[16],
+				 uint8_t out_key[32])
 {
 	uint8_t iv[AES_BLOCK_SIZE];
 	uint8_t seed_trunc[16];
 
-	memcpy(seed_trunc, seed, 16);
+	memcpy(seed_trunc, media_id, 16);
 
 	memset(iv, 0, AES_BLOCK_SIZE);
 	aes128_cbc_encrypt(&out_key[0], seed_trunc, AES_BLOCK_SIZE, &key[0],
@@ -1119,67 +1122,64 @@ static void auth_derive_session_key(const uint8_t key[32],
 
 static int msif_auth(void)
 {
-	uint8_t session_key[32];
+	uint8_t card_key[32];
 	int ret;
 
-	uint32_t param;
-	auth_get_param(&param);
+	uint8_t host_challenge[8];
+	auth_get_random_data(host_challenge, sizeof(host_challenge));
 
-	uint8_t session_id[8];
-	auth_get_random_data(session_id, sizeof(session_id));
-
-	/* TPC 0x48: send the request that opens a session with the card */
-	struct msif_auth_tpc_cmd48_req cmd48_req;
-	memcpy(cmd48_req.session_id, session_id, sizeof(session_id));
-	cmd48_req.param = param;
-	memset(cmd48_req.reserved, 0, sizeof(cmd48_req.reserved));
-	ret = msif_write_short_data(MS_TPC_MSIF_AUTH_48, &cmd48_req,
-				    sizeof(cmd48_req));
+	/* Send the host challenge, it opens the authentication */
+	struct msif_auth_challenge challenge;
+	memcpy(challenge.host_challenge, host_challenge,
+	       sizeof(host_challenge));
+	challenge.key_generation = MSIF_MASTER_KEY_GENERATION;
+	memset(challenge.reserved, 0, sizeof(challenge.reserved));
+	ret = msif_write_short_data(MS_AUTH_CMD_CHALLENGE, &challenge,
+				    sizeof(challenge));
 	if (ret)
 		return ret;
 
-	/* TPC 0x49: get the card's response */
-	struct msif_auth_tpc_cmd49_resp cmd49_resp = {};
-	ret = msif_read_short_data(MS_TPC_MSIF_AUTH_49, &cmd49_resp,
-				   sizeof(cmd49_resp));
+	/* Get the card's response */
+	struct msif_auth_response response = {};
+	ret = msif_read_short_data(MS_AUTH_CMD_RESPONSE, &response,
+				   sizeof(response));
 	if (ret)
 		return ret;
 
-	auth_derive_session_key(msif_master_key, cmd49_resp.key_seed,
-				session_key);
+	auth_derive_card_key(msif_master_key, response.media_id, card_key);
 
-	/* MAC the response data and the session ID */
+	/* MAC the response and the host challenge */
 	struct msif_auth_mac1_data mac1_data;
-	memcpy(mac1_data.key_seed, cmd49_resp.key_seed,
-	       sizeof(mac1_data.key_seed));
-	memcpy(mac1_data.card_info, cmd49_resp.card_info,
-	       sizeof(mac1_data.card_info));
-	memcpy(mac1_data.challenge, cmd49_resp.challenge,
-	       sizeof(mac1_data.challenge));
-	memcpy(mac1_data.session_id, session_id, sizeof(mac1_data.session_id));
+	memcpy(mac1_data.media_id, response.media_id,
+	       sizeof(mac1_data.media_id));
+	memcpy(mac1_data.media_info, response.media_info,
+	       sizeof(mac1_data.media_info));
+	memcpy(mac1_data.card_challenge, response.card_challenge,
+	       sizeof(mac1_data.card_challenge));
+	memcpy(mac1_data.host_challenge, host_challenge,
+	       sizeof(mac1_data.host_challenge));
 
 	uint8_t mac1[DES_BLOCK_SIZE];
-	des3_cmac(mac1, &mac1_data, sizeof(mac1_data), session_key);
+	des3_cmac(mac1, &mac1_data, sizeof(mac1_data), card_key);
 
-	/* It should match the MAC in the TPC 0x49 response */
-	/* assert(memcmp(mac1, cmd49_resp.mac, 8) == 0) */
+	/* It should match the MAC in the response */
+	/* assert(memcmp(mac1, response.mac, 8) == 0) */
 
-	/* MAC the session ID and the card's challenge */
+	/* MAC both challenges, the proof the host knows the card key */
 	struct msif_auth_mac2_data mac2_data;
-	memcpy(mac2_data.session_id, mac1_data.session_id,
-	       sizeof(mac2_data.session_id));
-	memcpy(mac2_data.challenge, cmd49_resp.challenge,
-	       sizeof(mac2_data.challenge));
+	memcpy(mac2_data.host_challenge, mac1_data.host_challenge,
+	       sizeof(mac2_data.host_challenge));
+	memcpy(mac2_data.card_challenge, response.card_challenge,
+	       sizeof(mac2_data.card_challenge));
 
 	uint8_t mac2[DES_BLOCK_SIZE];
-	des3_cmac(mac2, &mac2_data, sizeof(mac2_data), session_key);
+	des3_cmac(mac2, &mac2_data, sizeof(mac2_data), card_key);
 
-	/* TPC 0x4A: send the MAC to complete the authentication */
-	struct msif_auth_tpc_cmd4A_req cmd4A_req;
-	memcpy(cmd4A_req.mac, mac2, sizeof(cmd4A_req.mac));
-	memset(cmd4A_req.reserved, 0, sizeof(cmd4A_req.reserved));
-	return msif_write_short_data(MS_TPC_MSIF_AUTH_4A, &cmd4A_req,
-				     sizeof(cmd4A_req));
+	/* Send the proof to complete the authentication */
+	struct msif_auth_proof proof;
+	memcpy(proof.mac, mac2, sizeof(proof.mac));
+	memset(proof.reserved, 0, sizeof(proof.reserved));
+	return msif_write_short_data(MS_AUTH_CMD_PROOF, &proof, sizeof(proof));
 }
 
 void msif_init(struct msif_device *dev)
