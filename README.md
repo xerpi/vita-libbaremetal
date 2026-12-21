@@ -55,3 +55,7 @@ include the font must reproduce that notice.
 The `printf` family in `libbaremetal/external/printf` is
 [eyalroz/printf](https://github.com/eyalroz/printf) v6.4.1, under the MIT
 License, see [its LICENSE](libbaremetal/external/printf/LICENSE).
+
+The FAT and exFAT file system in `libbaremetal/external/fatfs` is
+[FatFs](https://elm-chan.org/fsw/ff/) R0.16 by ChaN, under its BSD style
+license, see [its LICENSE](libbaremetal/external/fatfs/LICENSE.txt).
