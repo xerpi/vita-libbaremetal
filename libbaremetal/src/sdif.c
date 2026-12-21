@@ -662,6 +662,7 @@ static int sdif_mmc_read_ext_csd(struct sdif_device *dev)
 		       ext_csd[MMC_EXT_CSD_SEC_CNT + 2] << 16 |
 		       (uint32_t)ext_csd[MMC_EXT_CSD_SEC_CNT + 3] << 24;
 	dev->card_type = ext_csd[MMC_EXT_CSD_CARD_TYPE];
+	dev->ext_csd_rev = ext_csd[MMC_EXT_CSD_REV];
 
 	return 0;
 }
@@ -1451,6 +1452,52 @@ int sdif_set_dma_descriptors(struct sdif_device *dev,
 void sdif_set_dma(struct sdif_device *dev, bool enabled)
 {
 	dev->dma = enabled;
+}
+
+/* The product name field as a string, its first character in the top byte */
+static void sdif_cid_name(const uint32_t cid[4], uint32_t start, uint32_t size,
+			  char *name)
+{
+	const uint32_t count = size / 8;
+
+	for (uint32_t i = 0; i < count; i++)
+		name[i] = sdif_reg_bits(cid, start + 8 * (count - 1 - i), 8);
+	name[count] = '\0';
+}
+
+void sdif_get_cid(const struct sdif_device *dev, struct sdif_cid *cid)
+{
+	const uint32_t *reg = dev->cid;
+	uint32_t date;
+
+	memset(cid, 0, sizeof(*cid));
+	if (dev->version & SD_VERSION_SD) {
+		cid->manufacturer = sdif_reg_bits(reg, SD_CID_MID);
+		cid->oem = sdif_reg_bits(reg, SD_CID_OID);
+		sdif_cid_name(reg, SD_CID_PNM, cid->name);
+		cid->revision = sdif_reg_bits(reg, SD_CID_PRV);
+		cid->serial = sdif_reg_bits(reg, SD_CID_PSN);
+		/* The year from 2000 in the top 8 bits, then the month */
+		date = sdif_reg_bits(reg, SD_CID_MDT);
+		cid->year = 2000 + (date >> 4);
+		cid->month = date & 0xF;
+		return;
+	}
+
+	cid->manufacturer = sdif_reg_bits(reg, MMC_CID_MID);
+	cid->oem = sdif_reg_bits(reg, MMC_CID_OID);
+	sdif_cid_name(reg, MMC_CID_PNM, cid->name);
+	cid->revision = sdif_reg_bits(reg, MMC_CID_PRV);
+	cid->serial = sdif_reg_bits(reg, MMC_CID_PSN);
+	/*
+	 * The month, then the year from 1997 in 4 bits. MMC 4.41 and later,
+	 * EXT_CSD_REV 5 on, count from 2013 for the years before 2010.
+	 */
+	date = sdif_reg_bits(reg, MMC_CID_MDT);
+	cid->month = date >> 4;
+	cid->year = 1997 + (date & 0xF);
+	if (dev->ext_csd_rev >= 5 && cid->year < 2010)
+		cid->year += 16;
 }
 
 bool sdif_is_card_inserted(enum sdif_host host)

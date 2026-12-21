@@ -41,18 +41,30 @@ struct sdif_device {
 	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
 	uint8_t scr[SD_SCR_SIZE]; /* SD configuration, as the card sent it */
-	uint32_t sectors;  /* MMC user area or SD card, in 512 byte sectors */
-	uint8_t card_type; /* EXT_CSD CARD_TYPE, the MMC bus speeds */
-	uint32_t clock_hz; /* The bus clock after sdif_init() */
-	uint8_t bus_width; /* And its width, 1, 4 or 8 bits */
-	uint16_t rca;	   /* Relative card address of the selected card */
-	uint8_t functions; /* SDIO functions besides function 0 */
-	uint16_t vendor;   /* SDIO manufacturer id, from the CIS */
-	uint16_t device;   /* SDIO card id, from the CIS */
-	bool dma;	   /* Sector transfers by ADMA2, see sdif_set_dma() */
+	uint32_t sectors;    /* MMC user area or SD card, in 512 byte sectors */
+	uint8_t card_type;   /* EXT_CSD CARD_TYPE, the MMC bus speeds */
+	uint8_t ext_csd_rev; /* EXT_CSD_REV, the MMC spec version */
+	uint32_t clock_hz;   /* The bus clock after sdif_init() */
+	uint8_t bus_width;   /* And its width, 1, 4 or 8 bits */
+	uint16_t rca;	     /* Relative card address of the selected card */
+	uint8_t functions;   /* SDIO functions besides function 0 */
+	uint16_t vendor;     /* SDIO manufacturer id, from the CIS */
+	uint16_t device;     /* SDIO card id, from the CIS */
+	bool dma;	     /* Sector transfers by ADMA2, see sdif_set_dma() */
 	/* The caller's ADMA2 table, see sdif_set_dma_descriptors() */
 	struct sdhci_adma2_desc *dma_desc;
 	uint32_t dma_desc_count;
+};
+
+/* The card identification in the CID, see sdif_get_cid() */
+struct sdif_cid {
+	uint8_t manufacturer;
+	uint16_t oem;
+	char name[7];	  /* 5 characters on SD cards, 6 on MMC */
+	uint8_t revision; /* Major in the high nibble, minor in the low */
+	uint32_t serial;
+	uint16_t year;
+	uint8_t month;
 };
 
 /* What sdif_detect_poll() saw on a slot with a removable card */
@@ -71,6 +83,8 @@ struct sdif_detect {
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
 bool sdif_is_card_inserted(enum sdif_host host);
+/* Decode the CID of the card sdif_init() brought up, SD or MMC */
+void sdif_get_cid(const struct sdif_device *dev, struct sdif_cid *cid);
 /* Turn the card clock and the slot power off, sdif_init() turns them on */
 void sdif_power_off(enum sdif_host host);
 /*

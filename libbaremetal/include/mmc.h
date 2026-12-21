@@ -101,6 +101,23 @@
 #define SD_CSD_STRUCTURE_V2 1
 
 /*
+ * CID fields the same way: manufacturer, OEM, product name, revision,
+ * serial number and manufacturing date. SD and MMC lay them out apart.
+ */
+#define SD_CID_MID  120, 8
+#define SD_CID_OID  104, 16
+#define SD_CID_PNM  64, 40
+#define SD_CID_PRV  56, 8
+#define SD_CID_PSN  24, 32
+#define SD_CID_MDT  8, 12
+#define MMC_CID_MID 120, 8
+#define MMC_CID_OID 104, 8
+#define MMC_CID_PNM 56, 48
+#define MMC_CID_PRV 48, 8
+#define MMC_CID_PSN 16, 32
+#define MMC_CID_MDT 8, 8
+
+/*
  * SCR, 8 bytes in the order the card sends them: the spec version, the bus
  * widths and the commands the card supports
  */
@@ -133,6 +150,7 @@
 #define MMC_EXT_CSD_SIZE      512
 #define MMC_EXT_CSD_BUS_WIDTH 183
 #define MMC_EXT_CSD_HS_TIMING 185
+#define MMC_EXT_CSD_REV	      192
 #define MMC_EXT_CSD_CARD_TYPE 196
 #define MMC_EXT_CSD_SEC_CNT   212 /* 4 bytes, little endian */
 
