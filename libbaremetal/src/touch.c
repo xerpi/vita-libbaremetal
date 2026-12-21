@@ -8,6 +8,8 @@
 
 #define TOUCH_RAW_ID_NONE      BIT(7)
 #define TOUCH_RAW_PORT_REPORTS 10
+/* A coordinate is 11 bits, its top 3 in the low bits of the high byte */
+#define TOUCH_RAW_HI_MASK      0x7
 
 /* Report config bits ORed into the max report count */
 #define TOUCH_FRONT_REPORT_CFG	   0xE0
@@ -32,9 +34,9 @@
 struct touch_raw_report {
 	uint8_t id; /* TOUCH_RAW_ID_NONE when the slot is empty */
 	uint8_t x_lo;
-	uint8_t x_hi; /* bits 0 to 2 */
+	uint8_t x_hi; /* TOUCH_RAW_HI_MASK */
 	uint8_t y_lo;
-	uint8_t y_hi; /* bits 0 to 2 */
+	uint8_t y_hi; /* TOUCH_RAW_HI_MASK */
 	uint8_t force;
 };
 static_assert(sizeof(struct touch_raw_report) == 6);
@@ -131,8 +133,10 @@ static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
 
 		reports[num].id = raw[i].id;
 		reports[num].force = raw[i].force;
-		reports[num].x = raw[i].x_lo | ((raw[i].x_hi & 7) << 8);
-		reports[num].y = raw[i].y_lo | ((raw[i].y_hi & 7) << 8);
+		reports[num].x =
+			raw[i].x_lo | ((raw[i].x_hi & TOUCH_RAW_HI_MASK) << 8);
+		reports[num].y =
+			raw[i].y_lo | ((raw[i].y_hi & TOUCH_RAW_HI_MASK) << 8);
 		num++;
 	}
 
