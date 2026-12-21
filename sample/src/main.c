@@ -14,6 +14,7 @@
 #include <baremetal/timer.h>
 #include <baremetal/uart.h>
 #include <baremetal/utils.h>
+#include <baremetal/version.h>
 #include "cards.h"
 #include "input.h"
 #include "sample_log.h"
@@ -101,8 +102,9 @@ static void sample_draw_layout(const struct sample_state *st,
 {
 	const struct screen *screen = &st->screen;
 
-	font_draw_string(&screen->fb, TEXT_X, LINE(LINE_TITLE), WHITE,
-			 "Hello world from baremetal!  Hold Power to exit");
+	font_draw_stringf(&screen->fb, TEXT_X, LINE(LINE_TITLE), WHITE,
+			  "libbaremetal %s. Press Power to exit.",
+			  libbaremetal_version);
 	screen_info(screen, LINE_MODEL, "Model",
 		    "company 0x%04X product 0x%04X sub 0x%04X",
 		    kbl_param->pscode.company_code,
