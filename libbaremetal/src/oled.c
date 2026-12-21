@@ -11,6 +11,17 @@
 #define OLED_RESET_DELAY_MS 120
 
 /*
+ * DCS read_DDB: supplier ID, supplier elective data, then the exit code. The
+ * panels of the console report supplier ID 0.
+ */
+#define OLED_DDB_SIZE	     5
+#define OLED_DDB_SUPPLIER_ID 0
+#define OLED_DDB_REVISION    2
+#define OLED_DDB_EXIT	     4
+#define OLED_DDB_EXIT_CODE   0xFF
+#define OLED_SUPPLIER_ID     0x0000
+
+/*
  * Manufacturer commands of the Samsung AMS495QA01 panel, named as in Linux
  * drivers/gpu/drm/panel/panel-magnachip-d53e6ea8966.c. That driver leaves
  * 0xB0, 0xB3, 0xB4, 0xB5, 0xC6, 0xF3 and 0xF6 undocumented.
@@ -140,6 +151,23 @@ static int oled_write_gamma(uint32_t level)
 			       oled_elvss[level]);
 }
 
+static int oled_read_ddb(struct oled *oled)
+{
+	uint8_t ddb[OLED_DDB_SIZE];
+
+	if (spi_dbi_command_read_slots(SPI_BUS_OLED_LCD,
+				       MIPI_DCS_READ_DDB_START, ddb,
+				       sizeof(ddb)) < 0 ||
+	    ddb[OLED_DDB_EXIT] != OLED_DDB_EXIT_CODE) {
+		return -1;
+	}
+
+	oled->supplier_id = le_u16_load(ddb + OLED_DDB_SUPPLIER_ID);
+	oled->revision = le_u16_load(ddb + OLED_DDB_REVISION);
+
+	return oled->supplier_id == OLED_SUPPLIER_ID ? 0 : -1;
+}
+
 int oled_init(struct oled *oled)
 {
 	*oled = (struct oled){};
@@ -153,6 +181,9 @@ int oled_init(struct oled *oled)
 
 	/* Give the panel time to come out of reset */
 	mdelay(OLED_RESET_DELAY_MS);
+
+	if (oled_read_ddb(oled) < 0)
+		return -1;
 
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist);
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_default_cmdlist);

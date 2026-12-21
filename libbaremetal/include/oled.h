@@ -10,9 +10,13 @@
 
 /* The panel state, filled by oled_init() and kept by the caller */
 struct oled {
-	bool on; /* The display is on */
+	/* From the panel DDB */
+	uint16_t supplier_id;
+	uint16_t revision; /* The supplier elective data */
+	bool on;	   /* The display is on */
 };
 
+/* -1 when no panel answers the DDB read, nothing is sent to it then */
 int oled_init(struct oled *oled);
 int oled_set_brightness(struct oled *oled, uint32_t brightness);
 
