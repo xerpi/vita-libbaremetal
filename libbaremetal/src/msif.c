@@ -923,10 +923,6 @@ static int ms_set_bus_mode(uint32_t bus_mode)
 	int ret;
 
 	switch (bus_mode) {
-	case 0:
-	case 2:
-		sys_param = MS_SYS_PAR8;
-		break;
 	case 1:
 		sys_param = MS_SYS_SERIAL;
 		break;
@@ -935,6 +931,9 @@ static int ms_set_bus_mode(uint32_t bus_mode)
 		break;
 	case 4:
 		sys_param = MS_SYS_PAR4;
+		break;
+	default:
+		sys_param = MS_SYS_PAR8;
 		break;
 	}
 
