@@ -22,7 +22,10 @@
 #define PERVASIVE_USB_MODE_HOST	  0
 #define PERVASIVE_USB_MODE_DEVICE 1
 
-/* What pervasive_usb_set_port_control() takes */
+/*
+ * What pervasive_usb_set_port_control() takes. Parked powers the PHY down:
+ * its ready bit drops and a connected device sees the bus go away.
+ */
 #define PERVASIVE_USB_PORT_CONTROL_ON	  0 /* A controller uses the bus */
 #define PERVASIVE_USB_PORT_CONTROL_PARKED 2
 
