@@ -478,20 +478,22 @@ static int ms_wait_not_reset(void)
 	return MSIF_OK;
 }
 
+/* memcpy to and from the FIFO words, the buffer may be unaligned */
 static int ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
 {
 	uint32_t data[2];
-	uint32_t *ptr = buff;
+	uint8_t *ptr = buff;
 
 	while (size > 8) {
 		if (ms_wait_fifo_rw(status))
 			return MSIF_ERROR_TIMEOUT;
 
-		ptr[0] = read32(MSIF_BASE + MSIF_REG_DATA);
-		ptr[1] = read32(MSIF_BASE + MSIF_REG_DATA);
+		data[0] = read32(MSIF_BASE + MSIF_REG_DATA);
+		data[1] = read32(MSIF_BASE + MSIF_REG_DATA);
+		memcpy(ptr, data, sizeof(data));
 
-		ptr += 2;
-		size -= 8;
+		ptr += sizeof(data);
+		size -= sizeof(data);
 	}
 
 	if (size > 0) {
@@ -510,17 +512,18 @@ static int ms_fifo_read(void *buff, uint32_t size, uint32_t *status)
 static int ms_fifo_write(const void *buff, uint32_t size, uint32_t *status)
 {
 	uint32_t data[2];
-	const uint32_t *ptr = buff;
+	const uint8_t *ptr = buff;
 
 	while (size > 8) {
 		if (ms_wait_fifo_rw(status))
 			return MSIF_ERROR_TIMEOUT;
 
-		write32(ptr[0], MSIF_BASE + MSIF_REG_DATA);
-		write32(ptr[1], MSIF_BASE + MSIF_REG_DATA);
+		memcpy(data, ptr, sizeof(data));
+		write32(data[0], MSIF_BASE + MSIF_REG_DATA);
+		write32(data[1], MSIF_BASE + MSIF_REG_DATA);
 
-		ptr += 2;
-		size -= 8;
+		ptr += sizeof(data);
+		size -= sizeof(data);
 	}
 
 	if (size > 0) {
@@ -1322,8 +1325,13 @@ static bool msif_sectors_valid(uint32_t sector, uint32_t count,
 			       const void *buff)
 {
 	return buff && count <= MSIF_DMA_MAX_SECTORS &&
-	       count - 1 <= UINT32_MAX - sector &&
-	       !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
+	       count - 1 <= UINT32_MAX - sector;
+}
+
+/* By DMA when it is on and buff is aligned for it, else through the FIFO */
+static bool msif_use_dma(const void *buff)
+{
+	return msif_dma_enabled && !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
 }
 
 void msif_set_dma_enabled(bool enabled)
@@ -1340,7 +1348,7 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	if (!msif_sectors_valid(sector, count, buff))
 		return MSIF_ERROR_ARGUMENT;
 
-	if (msif_dma_enabled) {
+	if (msif_use_dma(buff)) {
 		return msif_seq_transfer(msif_seq_read_program,
 					 ARRAY_SIZE(msif_seq_read_program),
 					 MSIF_SEQ_CONTROL_READ,
@@ -1385,7 +1393,7 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 	if (ret)
 		return ret;
 
-	if (msif_dma_enabled) {
+	if (msif_use_dma(buff)) {
 		return msif_seq_transfer(msif_seq_write_program,
 					 ARRAY_SIZE(msif_seq_write_program),
 					 MSIF_SEQ_CONTROL_WRITE,

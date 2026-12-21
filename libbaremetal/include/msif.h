@@ -58,8 +58,8 @@ int msif_setup(const uint8_t key[32]);
  */
 int msif_get_info(struct msif_info *info);
 /*
- * One sector through the FIFO. Like the functions below, they return MSIF_OK
- * or a negative enum msif_error.
+ * One sector through the FIFO, buff may have any alignment. Like the
+ * functions below, they return MSIF_OK or a negative enum msif_error.
  */
 int msif_read_sector(uint32_t sector, void *buff);
 int msif_write_sector(uint32_t sector, const void *buff);
@@ -67,8 +67,9 @@ int msif_write_sector(uint32_t sector, const void *buff);
  * Read count sectors, at most 65535, into buff, with the sequencer and DMA
  * unless msif_set_dma_enabled() turned that off.
  * Call after msif_setup(), which leaves the card on a parallel bus, and from
- * one core at a time. buff must be MSIF_DMA_ALIGN aligned. A count of 0
- * returns MSIF_OK without touching buff. Returns MSIF_ERROR_ARGUMENT on a bad
+ * one core at a time. A buff that is not MSIF_DMA_ALIGN aligned goes
+ * through the FIFO, one sector at a time. A count of 0 returns MSIF_OK
+ * without touching buff. Returns MSIF_ERROR_ARGUMENT on a bad
  * argument, and MSIF_ERROR_TIMEOUT, MSIF_ERROR_CRC, MSIF_ERROR_CARD or
  * MSIF_ERROR_BUSY on a failed command. After a failed command part of the
  * sectors may have moved, and msif_setup() should run again before the next
