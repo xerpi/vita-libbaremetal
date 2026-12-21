@@ -12,7 +12,7 @@
 #define SPI_REG_CONTROL	      0x08
 /* Bus clock divider, the formula is unknown */
 #define SPI_REG_CLOCK_DIV     0x0C
-#define SPI_REG_START	      0x10 /* Write 1 to start a transfer */
+#define SPI_REG_START	      0x10
 #define SPI_REG_DMA_CONTROL   0x14
 #define SPI_REG_FIFO_CLEAR    0x18
 #define SPI_REG_MODE	      0x20
@@ -20,6 +20,9 @@
 #define SPI_REG_RX_FIFO_LEVEL 0x28
 #define SPI_REG_TX_FIFO_LEVEL 0x2C
 #define SPI_TX_FIFO_FULL      0x7F
+
+/* Set to start a transfer, clear to stop it, reads back the state */
+#define SPI_START_RUN BIT(0)
 
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 #define SPI_INT_STATUS_ALL	0xF01
@@ -137,7 +140,7 @@ void spi_transfer_start(enum spi_bus bus, uint32_t control)
 	void *base = spi_bases[bus];
 
 	write32(control, base + SPI_REG_CONTROL);
-	write32(1, base + SPI_REG_START);
+	write32(SPI_START_RUN, base + SPI_REG_START);
 }
 
 /* Kick the transfer again and wait until the TX FIFO is empty */
@@ -145,7 +148,7 @@ bool spi_transfer_flush(enum spi_bus bus)
 {
 	void *base = spi_bases[bus];
 
-	write32(1, base + SPI_REG_START);
+	write32(SPI_START_RUN, base + SPI_REG_START);
 
 	return POLL_UNTIL(!read32(base + SPI_REG_TX_FIFO_LEVEL), POLL_TRIES);
 }
@@ -156,7 +159,8 @@ bool spi_transfer_stop(enum spi_bus bus)
 	bool stopped;
 
 	write32(0, base + SPI_REG_START);
-	stopped = POLL_UNTIL(!(read32(base + SPI_REG_START) & 1), POLL_TRIES);
+	stopped = POLL_UNTIL(!(read32(base + SPI_REG_START) & SPI_START_RUN),
+			     POLL_TRIES);
 	dsb();
 
 	return stopped;
@@ -240,8 +244,9 @@ int spi_transfer(enum spi_bus bus, const void *tx, void *rx, size_t size)
 	for (i = 0; i < size; i++)
 		write32(out[i], base + SPI_REG_TX_FIFO);
 
-	write32(1, base + SPI_REG_START);
-	ok = POLL_UNTIL(read32(base + SPI_REG_START) & 1, POLL_TRIES);
+	write32(SPI_START_RUN, base + SPI_REG_START);
+	ok = POLL_UNTIL(read32(base + SPI_REG_START) & SPI_START_RUN,
+			POLL_TRIES);
 
 	ok = ok &&
 	     POLL_UNTIL(!read32(base + SPI_REG_TX_FIFO_LEVEL), POLL_TRIES);
