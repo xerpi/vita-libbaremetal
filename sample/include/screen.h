@@ -50,7 +50,7 @@ enum screen_line {
 #define SCREEN_WIDTH 960
 #define LINE(n)	     (4 + (n) * 20)
 #define TEXT_X	     8
-#define TEXT_W	     944
+#define TEXT_W	     (SCREEN_WIDTH - 2 * TEXT_X)
 #define TEXT_COLS    64
 /* A grey label, then the value from this column */
 #define LABEL_COLS   8
