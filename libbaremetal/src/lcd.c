@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "lcd.h"
 #include "mipi_dcs.h"
-#include "pervasive.h"
 #include "spi_dbi.h"
 #include "i2c.h"
 #include "gpio.h"
@@ -325,7 +324,6 @@ int lcd_init(void)
 	int ret;
 
 	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_CLOCK_DIV_LCD);
-	pervasive_spi_clock_disable(SPI_BUS_OLED_LCD);
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_OLED_LCD,
 			   GPIO_PORT_MODE_OUTPUT);

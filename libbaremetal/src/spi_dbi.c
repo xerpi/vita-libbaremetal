@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: MIT */
 #include "spi_dbi.h"
-#include "pervasive.h"
 #include "timer.h"
 #include "utils.h"
 
@@ -63,8 +62,6 @@ static int spi_dbi_send(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
 	size_t i;
 	bool done;
 
-	pervasive_spi_clock_enable(bus);
-
 	spi_rx_drain(bus);
 	spi_transfer_start(bus, SPI_CONTROL_DBI);
 
@@ -84,8 +81,6 @@ static int spi_dbi_send(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
 	done &= spi_transfer_flush(bus);
 	done &= spi_transfer_stop(bus);
 
-	pervasive_spi_clock_disable(bus);
-
 	return done ? 0 : -1;
 }
 
@@ -101,8 +96,6 @@ static int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, size_t size,
 	uint32_t tmp_bits = 0;
 	uint32_t tmp = 0;
 	uint32_t word;
-
-	pervasive_spi_clock_enable(bus);
 
 	while (readcnt < size) {
 		if (!spi_rx_pop(bus, &word)) {
@@ -127,8 +120,6 @@ static int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, size_t size,
 			tmp_bits -= 8;
 		}
 	}
-
-	pervasive_spi_clock_disable(bus);
 
 	return ret;
 }
@@ -168,8 +159,6 @@ static int spi_dbi_read_slots(enum spi_bus bus, uint8_t *buffer, size_t size,
 	uint32_t tmp = 0;
 	uint32_t word;
 
-	pervasive_spi_clock_enable(bus);
-
 	while (readcnt < size) {
 		if (!spi_rx_pop(bus, &word)) {
 			ret = -1;
@@ -190,8 +179,6 @@ static int spi_dbi_read_slots(enum spi_bus bus, uint8_t *buffer, size_t size,
 				buffer[readcnt++] = bitrev8(slot >> 1);
 		}
 	}
-
-	pervasive_spi_clock_disable(bus);
 
 	return ret;
 }

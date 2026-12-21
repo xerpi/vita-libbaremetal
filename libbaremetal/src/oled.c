@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: MIT */
 #include "oled.h"
-#include "pervasive.h"
 #include "spi_dbi.h"
 #include "gpio.h"
 #include "timer.h"
@@ -270,7 +269,6 @@ int oled_init(struct oled *oled)
 	*oled = (struct oled){};
 
 	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_CLOCK_DIV_OLED);
-	pervasive_spi_clock_disable(SPI_BUS_OLED_LCD);
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_OLED_LCD,
 			   GPIO_PORT_MODE_OUTPUT);
