@@ -730,25 +730,13 @@ static void draw_clock(struct sample_state *st)
 		return;
 	}
 
-	/* Days to the civil date, after Howard Hinnant's chrono algorithms */
-	const uint64_t secs = (time_us - SYSCON_RTC_UNIX_EPOCH_US) / 1000000;
-	const uint32_t day_secs = secs % 86400;
-	const uint32_t days = secs / 86400 + 719468;
-	const uint32_t era = days / 146097;
-	const uint32_t doe = days - era * 146097;
-	const uint32_t yoe =
-		(doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-	const uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-	const uint32_t mp = (5 * doy + 2) / 153;
-	const uint32_t day = doy - (153 * mp + 2) / 5 + 1;
-	const uint32_t month = mp < 10 ? mp + 3 : mp - 9;
-	const uint32_t year = yoe + era * 400 + (month <= 2);
+	struct syscon_rtc_date date;
 
+	syscon_rtc_to_date(time_us, &date);
 	draw_text(st, LINE_CLOCK,
-		  "%04" PRIu32 "-%02" PRIu32 "-%02" PRIu32 " %02" PRIu32
-		  ":%02" PRIu32 ":%02" PRIu32 " UTC  counter %" PRIu32,
-		  year, month, day, day_secs / 3600, day_secs / 60 % 60,
-		  day_secs % 60, count);
+		  "%04u-%02u-%02u %02u:%02u:%02u UTC  counter %" PRIu32,
+		  date.year, date.month, date.day, date.hour, date.minute,
+		  date.second, count);
 }
 
 /* Set the clock from a line of SAMPLE_UART_TIME and the Unix time */
