@@ -499,7 +499,7 @@ void pervasive_cec_clock_out_set_enabled(bool enable)
 	dmb();
 }
 
-int pervasive_removable_memory_get_card_insert_state(void)
+bool pervasive_msif_card_inserted(void)
 {
 	return read32(PERVASIVE2_BASE + PERVASIVE2_REG_MSIF_CARD_INSERT) & 1;
 }

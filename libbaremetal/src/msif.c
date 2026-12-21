@@ -1483,16 +1483,15 @@ void msif_detect_init(struct msif_detect *detect)
 	/* Forget the inserts and removals from before */
 	pervasive_msif_clear_interrupt();
 	detect->inserts = 0;
-	msif_detect_set_state(detect,
-			      pervasive_removable_memory_get_card_insert_state()
-				      ? MSIF_CARD_INSERTED
-				      : MSIF_CARD_EMPTY);
+	msif_detect_set_state(detect, pervasive_msif_card_inserted()
+					      ? MSIF_CARD_INSERTED
+					      : MSIF_CARD_EMPTY);
 }
 
 enum msif_detect_state msif_detect_poll(struct msif_detect *detect)
 {
 	const uint32_t pending = pervasive_msif_clear_interrupt();
-	const bool present = pervasive_removable_memory_get_card_insert_state();
+	const bool present = pervasive_msif_card_inserted();
 
 	switch (detect->state) {
 	case MSIF_CARD_EMPTY:

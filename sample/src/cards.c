@@ -73,10 +73,8 @@ static struct ms_result ms_test(void)
 	uint8_t sector[MS_SECTOR_SIZE];
 	int ret;
 
-	if (!pervasive_removable_memory_get_card_insert_state() ||
-	    msif_key[0] == 0) {
+	if (!pervasive_msif_card_inserted() || msif_key[0] == 0)
 		return res;
-	}
 
 	msif_init();
 	syscon_msif_set_power(true);

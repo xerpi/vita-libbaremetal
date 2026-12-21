@@ -100,7 +100,8 @@ void pervasive_dsi_control_set(int port);
 /* HDMI CEC clock output */
 void pervasive_cec_clock_out_set_enabled(bool enable);
 
-int pervasive_removable_memory_get_card_insert_state(void);
+/* True while a memory card is in the slot */
+bool pervasive_msif_card_inserted(void);
 /* Returns the pending memory card insert and remove bits, and clears them */
 uint32_t pervasive_msif_clear_interrupt(void);
 void pervasive_msif_set_clock(uint32_t clock);
