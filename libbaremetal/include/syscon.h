@@ -59,15 +59,6 @@
 /* Later Vita 2000 boards */
 #define SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE 0x820000
 
-/* A Vita 2000 board, an early or a later one */
-static inline bool syscon_hardware_info_is_vita2k(uint32_t hardware_info)
-{
-	const uint32_t model = hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
-
-	return model == SYSCON_HARDWARE_INFO_MODEL_VITA2K ||
-	       model == SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
-}
-
 #define SYSCON_HARDWARE_FLAGS_SIZE 16
 
 /* Bits of the status byte that starts every reply */
@@ -115,6 +106,25 @@ struct syscon_battery {
 	int16_t temperature; /* Hundredths of a degree Celsius */
 };
 
+/* A clock time as a UTC date */
+struct syscon_rtc_date {
+	uint16_t year;
+	uint8_t month; /* 1 to 12 */
+	uint8_t day;   /* 1 to 31 */
+	uint8_t hour;
+	uint8_t minute;
+	uint8_t second;
+};
+
+/* A Vita 2000 board, an early or a later one */
+static inline bool syscon_hardware_info_is_vita2k(uint32_t hardware_info)
+{
+	const uint32_t model = hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
+
+	return model == SYSCON_HARDWARE_INFO_MODEL_VITA2K ||
+	       model == SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
+}
+
 int syscon_init(void);
 /*
  * Returns 0, or -1 when syscon does not answer or the command fails. The reply
@@ -134,16 +144,6 @@ int syscon_rtc_get_count(uint32_t *count);
  */
 int syscon_rtc_get_time(uint64_t *time_us);
 int syscon_rtc_set_count(uint32_t count);
-
-/* A clock time as a UTC date */
-struct syscon_rtc_date {
-	uint16_t year;
-	uint8_t month; /* 1 to 12 */
-	uint8_t day;   /* 1 to 31 */
-	uint8_t hour;
-	uint8_t minute;
-	uint8_t second;
-};
 
 /* Split a time in microseconds since 0001-01-01 00:00 UTC into its date */
 void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);

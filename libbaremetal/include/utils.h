@@ -31,6 +31,11 @@
 		poll_ok_;                                     \
 	})
 
+/* Secure monitor calls */
+#define SMC_CDRAM_ENABLE 0x117
+#define SMC_RESET_DEVICE 0x11A
+#define SMC_SECURE_CMD	 0x13C
+
 static inline uint32_t rbit(uint32_t x)
 {
 	uint32_t xrev;
@@ -134,11 +139,6 @@ static inline void be_u64_store(void *addr, uint64_t val)
 	*(uint64_t *)addr = val;
 #endif
 }
-
-/* Secure monitor calls */
-#define SMC_CDRAM_ENABLE 0x117
-#define SMC_RESET_DEVICE 0x11A
-#define SMC_SECURE_CMD	 0x13C
 
 static inline uint32_t smc(uint32_t cmd, uint32_t arg1, uint32_t arg2,
 			   uint32_t arg3, uint32_t arg4)

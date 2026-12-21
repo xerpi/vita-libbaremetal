@@ -37,30 +37,9 @@ enum hdmi_aspect_ratio {
 	HDMI_ASPECT_RATIO_16_9 = 2,
 };
 
-int hdmi_init(void);
-int hdmi_get_hpd_state(void);
-
+/* The size of an EDID block, see hdmi_read_edid_block() */
 #define HDMI_EDID_BLOCK_SIZE 128
 
-/*
- * Read EDID block 0 to 255 of the TV into buf, HDMI_EDID_BLOCK_SIZE bytes,
- * from the TV itself and not from an earlier read. Needs the chip powered up
- * by hdmi_connect() and the TV plugged in. -1 when the TV did not answer.
- * Byte 126 of block 0 counts the blocks after it, read no further: a block
- * past them is not reported as an error.
- */
-int hdmi_read_edid_block(uint32_t block, uint8_t *buf);
-/*
- * Start the link and HDCP for the DSI_VIC_* the head sends, -1 when the video
- * goes out without HDCP. Retail units only show encrypted frames, the TV then
- * gets a black image.
- */
-int hdmi_connect(uint32_t vic);
-/*
- * Regenerate the sync in the ADV7533 from a timing that matches the one of
- * the DSI stream, or with nullptr take it from the stream.
- */
-void hdmi_set_timing_generator(const struct dsi_timing *timing);
 /*
  * Follows the hot plug line, for a TV that is plugged in later, replugged or
  * switched off and on. The ADV7533 resets most of its registers while the
@@ -90,6 +69,37 @@ enum hdmi_hotplug_event {
 	HDMI_HOTPLUG_CONNECT_FAILED,
 };
 
+/*
+ * CEC, the bus the TV sends its remote keys on. A frame is a header byte,
+ * initiator << 4 | destination, then an opcode and its operands, as in
+ * HDMI CEC. See cec.h for the messages.
+ */
+#define HDMI_CEC_FRAME_SIZE	   16
+#define HDMI_CEC_ADDR_BROADCAST	   0x0F
+#define HDMI_CEC_ADDR_UNREGISTERED 0x0F
+
+int hdmi_init(void);
+int hdmi_get_hpd_state(void);
+
+/*
+ * Read EDID block 0 to 255 of the TV into buf, HDMI_EDID_BLOCK_SIZE bytes,
+ * from the TV itself and not from an earlier read. Needs the chip powered up
+ * by hdmi_connect() and the TV plugged in. -1 when the TV did not answer.
+ * Byte 126 of block 0 counts the blocks after it, read no further: a block
+ * past them is not reported as an error.
+ */
+int hdmi_read_edid_block(uint32_t block, uint8_t *buf);
+/*
+ * Start the link and HDCP for the DSI_VIC_* the head sends, -1 when the video
+ * goes out without HDCP. Retail units only show encrypted frames, the TV then
+ * gets a black image.
+ */
+int hdmi_connect(uint32_t vic);
+/*
+ * Regenerate the sync in the ADV7533 from a timing that matches the one of
+ * the DSI stream, or with nullptr take it from the stream.
+ */
+void hdmi_set_timing_generator(const struct dsi_timing *timing);
 /*
  * Start following the line for the DSI_VIC_* the head sends, after the first
  * hdmi_connect() or instead of it when no TV was plugged in.
@@ -130,15 +140,6 @@ void hdmi_clear_spd(void);
 void hdmi_set_aspect_ratio(enum hdmi_aspect_ratio aspect);
 /* Tell the TV which range the RGB pixels use */
 void hdmi_set_rgb_quantization_range(enum hdmi_quantization_range range);
-
-/*
- * CEC, the bus the TV sends its remote keys on. A frame is a header byte,
- * initiator << 4 | destination, then an opcode and its operands, as in
- * HDMI CEC. See cec.h for the messages.
- */
-#define HDMI_CEC_FRAME_SIZE	   16
-#define HDMI_CEC_ADDR_BROADCAST	   0x0F
-#define HDMI_CEC_ADDR_UNREGISTERED 0x0F
 
 /*
  * Power up and reset the CEC engine, with no logical address. Needs the chip

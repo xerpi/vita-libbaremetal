@@ -54,6 +54,18 @@ struct dsi_timing {
 	uint32_t vbp;
 };
 
+/*
+ * Where the scan of a head is. The line counts from 1 to the lines of the
+ * frame, an interlaced frame counts both fields in one sequence. The clock
+ * counts from 1 to the clocks of a line.
+ */
+struct dsi_position {
+	uint32_t line;
+	uint32_t clock;
+	bool active;	   /* Inside the active area */
+	bool second_field; /* In the second field of an interlaced frame */
+};
+
 void dsi_init(void);
 void dsi_set_panel(enum dsi_panel panel);
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height);
@@ -68,18 +80,6 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode);
  */
 void dsi_clear_frame_interrupt(enum dsi_head head);
 bool dsi_frame_interrupt_pending(enum dsi_head head);
-
-/*
- * Where the scan of a head is. The line counts from 1 to the lines of the
- * frame, an interlaced frame counts both fields in one sequence. The clock
- * counts from 1 to the clocks of a line.
- */
-struct dsi_position {
-	uint32_t line;
-	uint32_t clock;
-	bool active;	   /* Inside the active area */
-	bool second_field; /* In the second field of an interlaced frame */
-};
 
 void dsi_get_position(enum dsi_head head, struct dsi_position *position);
 

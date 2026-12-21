@@ -69,6 +69,14 @@ struct iftu_csc_params {
 	uint32_t ctm[3][3];	     /* S3.9 fixed point format */
 };
 
+/* Blending modes for iftu_bus_alpha_blending_control() */
+#define IFTU_BLENDING_NORMAL	  0
+#define IFTU_BLENDING_SUBTRACTIVE 0x1
+#define IFTU_BLENDING_ADDITIVE	  0x2
+
+/* Plane alpha from 0 to 255, or IFTU_PLANE_ALPHA_OPAQUE to disable alpha blending */
+#define IFTU_PLANE_ALPHA_OPAQUE 256
+
 void iftu_bus_enable(enum iftu_bus bus);
 /*
  * Scan out the planes of the bus one field at a time, for an interlaced head.
@@ -83,15 +91,7 @@ enum iftu_bank iftu_plane_get_selected_bank(enum iftu_bus bus,
 /* The bank the plane is scanning out now */
 enum iftu_bank iftu_plane_get_scanout_bank(enum iftu_bus bus,
 					   enum iftu_plane plane);
-/* Blending modes for iftu_bus_alpha_blending_control() */
-#define IFTU_BLENDING_NORMAL	  0
-#define IFTU_BLENDING_SUBTRACTIVE 0x1
-#define IFTU_BLENDING_ADDITIVE	  0x2
-
 void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl);
-
-/* Plane alpha from 0 to 255, or IFTU_PLANE_ALPHA_OPAQUE to disable alpha blending */
-#define IFTU_PLANE_ALPHA_OPAQUE 256
 
 void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 			  uint32_t alpha);

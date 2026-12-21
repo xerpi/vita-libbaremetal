@@ -19,6 +19,10 @@
 #define PERVASIVE_MSIF_CARD_REMOVED  BIT(0)
 #define PERVASIVE_MSIF_CARD_INSERTED BIT(1)
 
+/* Clock gate and reset bits of the display pipeline of a DSI port */
+#define PERVASIVE_DSI_CLOCK_ALL 0xF
+#define PERVASIVE_DSI_RESET_ALL 0x7
+
 uint32_t pervasive_get_soc_revision(void);
 
 void pervasive_uart_clock_enable(int port);
@@ -33,10 +37,6 @@ void pervasive_i2c_reset_disable(int port);
 void pervasive_spi_clock_enable(int port);
 void pervasive_spi_clock_disable(int port);
 void pervasive_spi_reset_disable(int port);
-
-/* Clock gate and reset bits of the display pipeline of a DSI port */
-#define PERVASIVE_DSI_CLOCK_ALL 0xF
-#define PERVASIVE_DSI_RESET_ALL 0x7
 
 void pervasive_dsi_clock_enable(int port, uint32_t mask);
 void pervasive_dsi_reset_disable(int port, uint32_t mask);

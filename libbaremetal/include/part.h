@@ -75,18 +75,6 @@ struct part_table {
 	struct part_entry entries[PART_MAX_ENTRIES];
 };
 
-/*
- * Read the partition table in the first sector of a device. Empty entries
- * are left out. Returns 0, or -1 with PART_FORMAT_NONE when the sector holds
- * neither table.
- */
-int part_read_table(const uint8_t sector[PART_SECTOR_SIZE],
-		    struct part_table *table);
-/* The mount name of an SCE partition, like os0 or ux0, or "?" */
-const char *part_code_name(uint8_t code);
-/* A short name for a partition type, like FAT16 or Linux, or "?" */
-const char *part_type_name(uint8_t type);
-
 enum part_fs {
 	PART_FS_UNKNOWN = 0,
 	PART_FS_FAT12,
@@ -108,6 +96,18 @@ struct part_fs_info {
 	/* Volume label without the trailing spaces, empty on exFAT */
 	char label[PART_FS_LABEL_SIZE + 1];
 };
+
+/*
+ * Read the partition table in the first sector of a device. Empty entries
+ * are left out. Returns 0, or -1 with PART_FORMAT_NONE when the sector holds
+ * neither table.
+ */
+int part_read_table(const uint8_t sector[PART_SECTOR_SIZE],
+		    struct part_table *table);
+/* The mount name of an SCE partition, like os0 or ux0, or "?" */
+const char *part_code_name(uint8_t code);
+/* A short name for a partition type, like FAT16 or Linux, or "?" */
+const char *part_type_name(uint8_t type);
 
 /*
  * Find the file system at the start of a partition: FAT12, FAT16, FAT32,
