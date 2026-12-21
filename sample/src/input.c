@@ -67,17 +67,17 @@ void input_init_handheld(struct input_state *input)
 			TOUCH_MAX_REPORT_BACK);
 	touch_set_force_level(TOUCH_PORT_ALL, 0xFF, 0xFF);
 
-	input->motion_ret = motion_init();
+	input->motion_ret = motion_init(&input->motion);
 	if (input->motion_ret == 0)
-		input->motion_ret = motion_start();
-	motion_get_info(&input->motion_info);
+		input->motion_ret = motion_start(&input->motion);
+	motion_get_info(&input->motion, &input->motion_info);
 	LOG("Motion init: %d\n", input->motion_ret);
 }
 
-void input_fini_handheld(void)
+void input_fini_handheld(struct input_state *input)
 {
-	motion_stop();
-	motion_fini();
+	motion_stop(&input->motion);
+	motion_fini(&input->motion);
 }
 
 void input_draw_motion_info(const struct screen *screen,
@@ -214,7 +214,8 @@ void input_draw_motion(struct screen *screen, struct input_state *input)
 {
 	struct motion_sample *last = &input->motion_last;
 	struct motion_sample motion[16];
-	const int motion_num = motion_read(motion, ARRAY_SIZE(motion));
+	const int motion_num =
+		motion_read(&input->motion, motion, ARRAY_SIZE(motion));
 
 	for (int i = 0; i < motion_num; i++) {
 		if (motion[i].flags & MOTION_SAMPLE_ACCEL) {

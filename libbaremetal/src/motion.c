@@ -161,11 +161,6 @@ static const struct icm20608_setting icm20608_settings[] = {
 };
 
 /* True when the ICM-20608 sits on the bus, false for the microcontroller */
-static bool g_direct;
-static uint16_t g_mcu_firmware_version;
-static uint16_t g_mcu_hardware_info;
-static bool g_mcu_stopped;
-static uint32_t g_mcu_last_frame_us;
 
 /* The ICM-20608 shifts bytes out MSB first, the bus LSB first */
 static int icm20608_transfer(const uint8_t *tx, uint8_t *rx, size_t size)
@@ -378,7 +373,8 @@ static void motion_mcu_reset(void)
  * Send records, size bytes of them, and take the frame that comes back.
  * Returns the reply length, zero for an empty reply, or -1.
  */
-static int motion_mcu_transfer(const uint8_t *records, size_t size,
+static int motion_mcu_transfer(struct motion_device *dev,
+			       const uint8_t *records, size_t size,
 			       uint8_t *reply)
 {
 	uint8_t frame[MOTION_MCU_FRAME_SIZE] = {};
@@ -397,10 +393,10 @@ static int motion_mcu_transfer(const uint8_t *records, size_t size,
 		sum += frame[i];
 	frame[length - 1] = sum;
 
-	while (timer_get_us() - g_mcu_last_frame_us < MOTION_MCU_FRAME_GAP_US)
+	while (timer_get_us() - dev->last_frame_us < MOTION_MCU_FRAME_GAP_US)
 		;
 	ret = spi_transfer(SPI_BUS_MOTION, frame, reply, sizeof(frame));
-	g_mcu_last_frame_us = timer_get_us();
+	dev->last_frame_us = timer_get_us();
 	if (ret < 0)
 		return -1;
 
@@ -441,7 +437,8 @@ static const uint8_t *motion_mcu_find(const uint8_t *reply, int length,
 	return nullptr;
 }
 
-static int motion_mcu_send_record(uint8_t type, uint8_t value)
+static int motion_mcu_send_record(struct motion_device *dev, uint8_t type,
+				  uint8_t value)
 {
 	const uint8_t record[MOTION_MCU_RECORD_HEADER_SIZE + 1] = {
 		type,
@@ -450,10 +447,11 @@ static int motion_mcu_send_record(uint8_t type, uint8_t value)
 	};
 	uint8_t reply[MOTION_MCU_FRAME_SIZE];
 
-	return motion_mcu_transfer(record, sizeof(record), reply) < 0 ? -1 : 0;
+	return motion_mcu_transfer(dev, record, sizeof(record), reply) < 0 ? -1
+									   : 0;
 }
 
-static int motion_mcu_read_device_info(void)
+static int motion_mcu_read_device_info(struct motion_device *dev)
 {
 	const uint8_t request[MOTION_MCU_RECORD_HEADER_SIZE] = {
 		MOTION_MCU_RECORD_GET_DEVICE_INFO,
@@ -463,7 +461,7 @@ static int motion_mcu_read_device_info(void)
 	const uint8_t *info;
 	int tries, length;
 
-	length = motion_mcu_transfer(request, sizeof(request), reply);
+	length = motion_mcu_transfer(dev, request, sizeof(request), reply);
 
 	for (tries = 0; tries < MOTION_MCU_REPLY_TRIES; tries++) {
 		if (length > 0) {
@@ -478,21 +476,21 @@ static int motion_mcu_read_device_info(void)
 				if (info[1] < MOTION_MCU_DEVICE_INFO_MIN_SIZE)
 					return -1;
 
-				g_mcu_firmware_version = le_u16_load(
+				dev->info.firmware_version = le_u16_load(
 					&info[MOTION_MCU_DEVICE_INFO_FIRMWARE]);
-				g_mcu_hardware_info = le_u16_load(
+				dev->info.hardware_info = le_u16_load(
 					&info[MOTION_MCU_DEVICE_INFO_HARDWARE]);
 				return 0;
 			}
 		}
 
-		length = motion_mcu_transfer(nullptr, 0, reply);
+		length = motion_mcu_transfer(dev, nullptr, 0, reply);
 	}
 
 	return -1;
 }
 
-static int motion_mcu_init(void)
+static int motion_mcu_init(struct motion_device *dev)
 {
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_MOTION_OUT,
 			   GPIO_PORT_MODE_OUTPUT);
@@ -504,73 +502,74 @@ static int motion_mcu_init(void)
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_MOTION_OUT);
 	motion_mcu_reset();
 
-	g_mcu_last_frame_us = timer_get_us();
+	dev->last_frame_us = timer_get_us();
 
-	if (motion_mcu_read_device_info() < 0 ||
-	    motion_mcu_send_record(MOTION_MCU_RECORD_CONTROL,
+	if (motion_mcu_read_device_info(dev) < 0 ||
+	    motion_mcu_send_record(dev, MOTION_MCU_RECORD_CONTROL,
 				   MOTION_MCU_CONTROL_SENSORS) < 0 ||
-	    motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
+	    motion_mcu_send_record(dev, MOTION_MCU_RECORD_MODE,
 				   MOTION_MCU_MODE_STOP) < 0) {
 		return -1;
 	}
 
-	g_mcu_stopped = true;
+	dev->stopped = true;
 
 	return 0;
 }
 
-int motion_init(void)
+int motion_init(struct motion_device *dev)
 {
-	g_direct = (syscon_get_hardware_info() &
-		    SYSCON_HARDWARE_INFO_MODEL_MASK) ==
-		   SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
+	*dev = (struct motion_device){};
+	dev->info.direct = (syscon_get_hardware_info() &
+			    SYSCON_HARDWARE_INFO_MODEL_MASK) ==
+			   SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
 
 	if (syscon_motion_set_power(true) < 0)
 		return -1;
 
-	if (g_direct)
+	if (dev->info.direct)
 		return icm20608_init();
 
-	return motion_mcu_init();
+	return motion_mcu_init(dev);
 }
 
-static bool motion_mcu_streams(void)
+static bool motion_mcu_streams(const struct motion_device *dev)
 {
-	return g_mcu_firmware_version >= MOTION_MCU_FIRMWARE_STREAMS;
+	return dev->info.firmware_version >= MOTION_MCU_FIRMWARE_STREAMS;
 }
 
-static int motion_mcu_wake(void)
+static int motion_mcu_wake(struct motion_device *dev)
 {
 	uint8_t reply[MOTION_MCU_FRAME_SIZE];
 
-	if (!g_mcu_stopped)
+	if (!dev->stopped)
 		return 0;
 
-	if (motion_mcu_streams())
+	if (motion_mcu_streams(dev))
 		motion_mcu_reset();
-	else if (motion_mcu_transfer(nullptr, 0, reply) < 0)
+	else if (motion_mcu_transfer(dev, nullptr, 0, reply) < 0)
 		return -1;
 
-	g_mcu_stopped = false;
+	dev->stopped = false;
 	return 0;
 }
 
-static int motion_mcu_start(void)
+static int motion_mcu_start(struct motion_device *dev)
 {
-	if (motion_mcu_wake() < 0)
+	if (motion_mcu_wake(dev) < 0)
 		return -1;
 
-	return motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
+	return motion_mcu_send_record(dev, MOTION_MCU_RECORD_MODE,
 				      MOTION_MCU_MODE_RUN);
 }
 
-static int motion_mcu_stop(void)
+static int motion_mcu_stop(struct motion_device *dev)
 {
-	if (g_mcu_stopped)
+	if (dev->stopped)
 		return 0;
 
-	g_mcu_stopped = true;
-	return motion_mcu_send_record(MOTION_MCU_RECORD_MODE,
+	dev->stopped = true;
+	return motion_mcu_send_record(dev, MOTION_MCU_RECORD_MODE,
 				      MOTION_MCU_MODE_STOP);
 }
 
@@ -638,7 +637,8 @@ static int motion_mcu_decode(const uint8_t *record,
 	return count;
 }
 
-static int motion_mcu_read(struct motion_sample *samples, int max)
+static int motion_mcu_read(struct motion_device *dev,
+			   struct motion_sample *samples, int max)
 {
 	const uint8_t request[] = {
 		MOTION_MCU_RECORD_SAMPLES, MOTION_MCU_RECORD_HEADER_SIZE,
@@ -650,14 +650,14 @@ static int motion_mcu_read(struct motion_sample *samples, int max)
 	size_t skip;
 	int length;
 
-	if (motion_mcu_wake() < 0)
+	if (motion_mcu_wake(dev) < 0)
 		return -1;
 
 	/* Newer firmware only needs the mode record */
-	skip = motion_mcu_streams() ? MOTION_MCU_RECORD_HEADER_SIZE : 0;
+	skip = motion_mcu_streams(dev) ? MOTION_MCU_RECORD_HEADER_SIZE : 0;
 
-	length = motion_mcu_transfer(&request[skip], sizeof(request) - skip,
-				     reply);
+	length = motion_mcu_transfer(dev, &request[skip],
+				     sizeof(request) - skip, reply);
 	if (length <= 0)
 		return length;
 
@@ -668,16 +668,14 @@ static int motion_mcu_read(struct motion_sample *samples, int max)
 	return motion_mcu_decode(record, samples, max);
 }
 
-void motion_get_info(struct motion_info *info)
+void motion_get_info(const struct motion_device *dev, struct motion_info *info)
 {
-	info->direct = g_direct;
-	info->firmware_version = g_direct ? 0 : g_mcu_firmware_version;
-	info->hardware_info = g_direct ? 0 : g_mcu_hardware_info;
+	*info = dev->info;
 }
 
-void motion_fini(void)
+void motion_fini(const struct motion_device *dev)
 {
-	if (!g_direct) {
+	if (!dev->info.direct) {
 		syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 0);
 		gpio_port_clear(GPIO_BUS_0, GPIO_PORT_MOTION_OUT);
 	}
@@ -685,26 +683,27 @@ void motion_fini(void)
 	syscon_motion_set_power(false);
 }
 
-int motion_start(void)
+int motion_start(struct motion_device *dev)
 {
-	if (g_direct)
+	if (dev->info.direct)
 		return icm20608_start();
 
-	return motion_mcu_start();
+	return motion_mcu_start(dev);
 }
 
-int motion_stop(void)
+int motion_stop(struct motion_device *dev)
 {
-	if (g_direct)
+	if (dev->info.direct)
 		return icm20608_stop();
 
-	return motion_mcu_stop();
+	return motion_mcu_stop(dev);
 }
 
-int motion_read(struct motion_sample *samples, int max)
+int motion_read(struct motion_device *dev, struct motion_sample *samples,
+		int max)
 {
-	if (g_direct)
+	if (dev->info.direct)
 		return icm20608_read_fifo(samples, max);
 
-	return motion_mcu_read(samples, max);
+	return motion_mcu_read(dev, samples, max);
 }

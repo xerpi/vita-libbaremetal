@@ -27,15 +27,23 @@ struct motion_info {
 	uint16_t hardware_info;
 };
 
-int motion_init(void);
-void motion_get_info(struct motion_info *info);
-void motion_fini(void);
-int motion_start(void);
-int motion_stop(void);
+/* The motion sensor, motion_init() fills it in */
+struct motion_device {
+	struct motion_info info;
+	bool stopped;		/* The microcontroller is in its stop mode */
+	uint32_t last_frame_us; /* timer_get_us() after its last frame */
+};
+
+int motion_init(struct motion_device *dev);
+void motion_get_info(const struct motion_device *dev, struct motion_info *info);
+void motion_fini(const struct motion_device *dev);
+int motion_start(struct motion_device *dev);
+int motion_stop(struct motion_device *dev);
 /*
  * Read the samples taken since the last call, oldest first. Returns how many
  * were stored, at most max, or -1.
  */
-int motion_read(struct motion_sample *samples, int max);
+int motion_read(struct motion_device *dev, struct motion_sample *samples,
+		int max);
 
 #endif

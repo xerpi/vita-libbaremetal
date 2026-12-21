@@ -14,6 +14,7 @@ struct input_state {
 	struct dot sticks[2];
 	struct touch_device touch;
 	struct dot touches[TOUCH_MAX_REPORT_FRONT + TOUCH_MAX_REPORT_BACK];
+	struct motion_device motion;
 	struct motion_info motion_info;
 	int motion_ret;
 	struct motion_sample motion_last;
@@ -26,7 +27,7 @@ struct input_state {
 
 /* Start the touch panels and the motion sensor of a handheld */
 void input_init_handheld(struct input_state *input);
-void input_fini_handheld(void);
+void input_fini_handheld(struct input_state *input);
 /* The motion sensor line of the fixed info */
 void input_draw_motion_info(const struct screen *screen,
 			    const struct input_state *input);

@@ -266,7 +266,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	sample_log_stop();
 
 	if (st.handheld)
-		input_fini_handheld();
+		input_fini_handheld(&st.input);
 	else
 		usb_host_fini(&st.usb_host);
 	cards_fini(&st.cards);
