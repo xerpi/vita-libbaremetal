@@ -58,4 +58,9 @@ License, see [its LICENSE](libbaremetal/external/printf/LICENSE).
 
 The FAT and exFAT file system in `libbaremetal/external/fatfs` is
 [FatFs](https://elm-chan.org/fsw/ff/) R0.16 with its patch 2 by ChaN, under its BSD style
-license, see [its LICENSE](libbaremetal/external/fatfs/LICENSE.txt).
+license, see [its LICENSE](libbaremetal/external/fatfs/LICENSE.txt). Its
+`ffconf.h` holds the library's settings. With `FF_EXFAT_TWO_FATS` set, `ff.c`
+also mounts exFAT volumes with two FATs. It uses the active FAT and
+allocation bitmap, as the
+[exFAT specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification)
+describes, and leaves the other copy alone.

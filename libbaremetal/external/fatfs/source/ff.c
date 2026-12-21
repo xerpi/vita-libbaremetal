@@ -3526,6 +3526,9 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 	if (fmt == 1) {
 		QWORD maxlba;
 		DWORD so, cv, bcl, ncl, i;
+#if FF_EXFAT_TWO_FATS
+		BYTE af = 0;	/* Active FAT and allocation bitmap, 0 or 1 (libbaremetal) */
+#endif
 
 		for (i = BPB_ZeroedEx; i < BPB_ZeroedEx + 53 && fs->win[i] == 0; i++) ;	/* Check zero filler */
 		if (i < BPB_ZeroedEx + 53) return FR_NO_FILESYSTEM;
@@ -3542,7 +3545,14 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 		fs->fsize = ld_32(fs->win + BPB_FatSzEx);		/* Number of sectors per FAT */
 
 		fs->n_fats = fs->win[BPB_NumFATsEx];			/* Number of FATs */
+#if FF_EXFAT_TWO_FATS
+		/* libbaremetal: also 2 FATs, as the exFAT specification allows. Only the active FAT and its allocation bitmap are used, the other copy is stale and left alone. */
+		if (fs->n_fats != 1 && fs->n_fats != 2) return FR_NO_FILESYSTEM;
+		if (fs->n_fats == 2) af = fs->win[BPB_VolFlagEx] & 1;	/* ActiveFat bit of the volume flags */
+		fs->n_fats = 1;	/* (sync_window() must not write the inactive FAT) */
+#else
 		if (fs->n_fats != 1) return FR_NO_FILESYSTEM;	/* (Supports only 1 FAT) */
+#endif
 
 		fs->csize = 1 << fs->win[BPB_SecPerClusEx];		/* Cluster size */
 		if (fs->csize == 0)	return FR_NO_FILESYSTEM;	/* (Must be 1..32768 sectors) */
@@ -3554,7 +3564,11 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 		/* Boundaries and Limits */
 		fs->volbase = bsect;
 		fs->database = bsect + ld_32(fs->win + BPB_DataOfsEx);
+#if FF_EXFAT_TWO_FATS
+		fs->fatbase = bsect + ld_32(fs->win + BPB_FatOfsEx) + af * fs->fsize;	/* The active FAT (libbaremetal) */
+#else
 		fs->fatbase = bsect + ld_32(fs->win + BPB_FatOfsEx);
+#endif
 		if (maxlba < (QWORD)fs->database + ncl * fs->csize) return FR_NO_FILESYSTEM;	/* (Volume size must not be smaller than the size required) */
 		fs->dirbase = ld_32(fs->win + BPB_RootClusEx);
 
@@ -3566,7 +3580,11 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 				if (move_window(fs, clst2sect(fs, (DWORD)fs->dirbase) + so) != FR_OK) return FR_DISK_ERR;
 				so++;
 			}
+#if FF_EXFAT_TWO_FATS
+			if (fs->win[i] == ET_BITMAP && (fs->win[i + 1] & 1) == af) break;	/* Is it the bitmap entry of the active FAT? (libbaremetal) */
+#else
 			if (fs->win[i] == ET_BITMAP) break;		/* Is it a bitmap entry? */
+#endif
 			i = (i + SZDIRE) % SS(fs);	/* Next entry */
 		}
 		bcl = ld_32(fs->win + i + 20);				/* Bitmap cluster */

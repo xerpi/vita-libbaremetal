@@ -249,6 +249,14 @@
 /  Note that enabling exFAT discards ANSI C (C89) compatibility. */
 
 
+#define FF_EXFAT_TWO_FATS	1
+/* This option switches support for exFAT volumes with two FATs. (0:Disable or 1:Enable)
+/  The exFAT specification allows two FATs and two allocation bitmaps, and the
+/  ActiveFat bit of the volume flags selects the pair in use. When enabled, only
+/  the active FAT and allocation bitmap are read and written, and the other pair
+/  is left alone. When disabled, such volumes are rejected. (libbaremetal) */
+
+
 #define FF_FS_NORTC		0
 #define FF_NORTC_MON	1
 #define FF_NORTC_MDAY	1
