@@ -12,6 +12,10 @@
 
 /* The D/CX bit and the 8 bits of a command or parameter */
 #define SPI_DBI_WORD_BITS 9
+#define SPI_DBI_SLOT_MASK 0x1FF
+
+/* The command word and the empty slot after it */
+#define SPI_DBI_READ_SKIP_SLOTS 2
 
 /* One display frame, the unit of the command list delay entries */
 #define SPI_DBI_FRAME_US 16000
@@ -23,8 +27,8 @@ struct spi_dbi_cmd {
 	uint8_t data[];
 };
 
-/* Parameter slots for spi_dbi_command_read() */
-static const uint8_t spi_dbi_zeros[SPI_DBI_READ_MAX];
+/* Parameter slots for the reads, one more than the longest reply */
+static const uint8_t spi_dbi_zeros[SPI_DBI_READ_MAX + 1];
 
 /*
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
@@ -149,6 +153,63 @@ int spi_dbi_command_read(enum spi_bus bus, uint8_t cmd, uint8_t *buffer,
 		return -1;
 
 	return spi_dbi_read(bus, buffer, size, SPI_DBI_WORD_BITS);
+}
+
+/*
+ * Read the bytes the panel sent during the last spi_dbi_send(), one byte in
+ * each 9 bit slot after its first bit, skipping the first skip_slots slots.
+ */
+static int spi_dbi_read_slots(enum spi_bus bus, uint8_t *buffer, size_t size,
+			      uint32_t skip_slots)
+{
+	int ret = 0;
+	size_t readcnt = 0;
+	uint32_t tmp_bits = 0;
+	uint32_t tmp = 0;
+	uint32_t word;
+
+	pervasive_spi_clock_enable(bus);
+
+	while (readcnt < size) {
+		if (!spi_rx_pop(bus, &word)) {
+			ret = -1;
+			break;
+		}
+
+		tmp |= word << tmp_bits;
+		tmp_bits += 16;
+
+		while (tmp_bits >= SPI_DBI_WORD_BITS && readcnt < size) {
+			const uint32_t slot = tmp & SPI_DBI_SLOT_MASK;
+
+			tmp >>= SPI_DBI_WORD_BITS;
+			tmp_bits -= SPI_DBI_WORD_BITS;
+			if (skip_slots)
+				skip_slots--;
+			else
+				buffer[readcnt++] = bitrev8(slot >> 1);
+		}
+	}
+
+	pervasive_spi_clock_disable(bus);
+
+	return ret;
+}
+
+/*
+ * The same with one more parameter slot. The slot after the command word
+ * carries no data.
+ */
+int spi_dbi_command_read_slots(enum spi_bus bus, uint8_t cmd, uint8_t *buffer,
+			       size_t size)
+{
+	if (size > SPI_DBI_READ_MAX)
+		return -1;
+
+	if (spi_dbi_send(bus, cmd, spi_dbi_zeros, size + 1) < 0)
+		return -1;
+
+	return spi_dbi_read_slots(bus, buffer, size, SPI_DBI_READ_SKIP_SLOTS);
 }
 
 int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist)
