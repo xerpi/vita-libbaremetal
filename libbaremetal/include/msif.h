@@ -33,6 +33,8 @@ enum msif_error {
 	MSIF_ERROR_WRITE_PROTECTED = -6,
 	/* The card failed the authentication, its MAC did not match */
 	MSIF_ERROR_AUTH = -7,
+	/* Not a Memory Stick PRO storage card, msif_setup() stopped */
+	MSIF_ERROR_UNSUPPORTED = -8,
 };
 
 /* What msif_get_info() reads from the card status */
@@ -85,7 +87,8 @@ enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
  * Power cycle the card through syscon, reset it, switch it to the 4 bit
  * parallel bus and authenticate it. The card stays powered afterwards, turn
  * it off with syscon_msif_set_power(false) when done. Returns MSIF_OK or a
- * negative enum msif_error, MSIF_ERROR_AUTH for a card that failed the
+ * negative enum msif_error: MSIF_ERROR_UNSUPPORTED for a card that is not
+ * Memory Stick PRO storage, MSIF_ERROR_AUTH for one that failed the
  * authentication.
  */
 int msif_setup(void);

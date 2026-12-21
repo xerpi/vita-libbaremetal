@@ -1239,18 +1239,15 @@ int msif_setup(void)
 		msif_update_config(0x300, 0xFFFF80FF);
 	}
 
-	/*
-	 * Switch to parallel 4 mode.
-	 */
+	/* Only Memory Stick PRO storage, older and I/O cards stay serial */
+	if (media != MS_MEDIA_PRO)
+		return MSIF_ERROR_UNSUPPORTED;
+
 	ret = ms_set_bus_mode(MSIF_BUS_MODE_PARALLEL_4);
 	if (ret)
 		return ret;
 
-	/* Only storage cards authenticate */
-	if (media == MS_MEDIA_LEGACY || media == MS_MEDIA_PRO)
-		return msif_auth();
-
-	return MSIF_OK;
+	return msif_auth();
 }
 
 int msif_get_info(struct msif_info *info)
