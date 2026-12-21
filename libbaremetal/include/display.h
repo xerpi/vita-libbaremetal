@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include "iftu.h"
 #include "hdmi.h"
+#include "oled.h"
+
+/* Brightness scale of display_set_brightness(), 0 turns the panel off */
+#define DISPLAY_BRIGHTNESS_MAX 0x10000
 
 enum display_type {
 	DISPLAY_TYPE_OLED,
@@ -23,6 +27,10 @@ struct display_config {
 struct display {
 	struct display_config config;
 	enum iftu_bus bus; /* The IFTU bus that feeds the display */
+	enum display_type type;
+	struct oled oled; /* The panel state with DISPLAY_TYPE_OLED */
+	uint32_t
+		brightness; /* The last one set, 0 on HDMI or without a panel */
 };
 
 /*
@@ -50,6 +58,12 @@ void display_set_framebuffer(struct display *display, uint32_t paddr,
 void display_flip(struct display *display, uint32_t paddr);
 /* Wait until the last flip is on screen, false if that takes over 100 ms */
 bool display_wait_flip(const struct display *display);
+/*
+ * The brightness of the OLED or LCD panel, up to DISPLAY_BRIGHTNESS_MAX. 0
+ * turns the panel off and any other value back on. -1 on HDMI, which has no
+ * brightness, and when the panel does not take it.
+ */
+int display_set_brightness(struct display *display, uint32_t brightness);
 /*
  * The RGB range sent over HDMI, limited (the default) or full. Full range
  * sends the framebuffer unscaled and tells the TV so. CEA-861 allows it only

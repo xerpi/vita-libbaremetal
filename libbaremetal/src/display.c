@@ -169,20 +169,18 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 	dsi_start_display(head, vic, start_mode);
 }
 
-static void display_start_oled(uint32_t vic)
+static int display_start_oled(struct display *display, uint32_t vic)
 {
-	struct oled oled;
-
 	dsi_set_panel(DSI_PANEL_OLED);
 	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
-	oled_init(&oled);
+	return oled_init(&display->oled);
 }
 
-static void display_start_lcd(uint32_t vic)
+static int display_start_lcd(uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_LCD);
 	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
-	lcd_init();
+	return lcd_init();
 }
 
 static int display_start_hdmi(uint32_t vic)
@@ -221,6 +219,8 @@ int display_init_hdmi(struct display *display, uint32_t vic)
 {
 	const int ret = display_start_hdmi(vic);
 
+	display->type = DISPLAY_TYPE_HDMI;
+	display->brightness = 0;
 	display_setup(display, IFTU_BUS_HDMI, vic);
 	return ret;
 }
@@ -229,12 +229,17 @@ int display_init(struct display *display, enum display_type type)
 {
 	const uint32_t vic = DSI_VIC_PANEL_60HZ;
 
+	display->type = type;
+
 	switch (type) {
 	case DISPLAY_TYPE_OLED:
-		display_start_oled(vic);
+		display->brightness = display_start_oled(display, vic) == 0
+					      ? OLED_BRIGHTNESS_INIT
+					      : 0;
 		break;
 	case DISPLAY_TYPE_LCD:
-		display_start_lcd(vic);
+		display->brightness =
+			display_start_lcd(vic) == 0 ? LCD_BRIGHTNESS_INIT : 0;
 		break;
 	case DISPLAY_TYPE_HDMI:
 		return display_init_hdmi(display, DSI_VIC_720P60);
@@ -281,6 +286,29 @@ bool display_wait_flip(const struct display *display)
 	return POLL_UNTIL_US(
 		iftu_plane_get_scanout_bank(display->bus, IFTU_PLANE_A) == bank,
 		DISPLAY_FLIP_TIMEOUT_US);
+}
+
+int display_set_brightness(struct display *display, uint32_t brightness)
+{
+	int ret = -1;
+
+	static_assert(DISPLAY_BRIGHTNESS_MAX == OLED_BRIGHTNESS_MAX);
+	static_assert(DISPLAY_BRIGHTNESS_MAX == LCD_BRIGHTNESS_MAX);
+
+	switch (display->type) {
+	case DISPLAY_TYPE_OLED:
+		ret = oled_set_brightness(&display->oled, brightness);
+		break;
+	case DISPLAY_TYPE_LCD:
+		ret = lcd_set_brightness(brightness);
+		break;
+	case DISPLAY_TYPE_HDMI:
+		break;
+	}
+
+	if (ret == 0)
+		display->brightness = brightness;
+	return ret;
 }
 
 void display_set_hdmi_rgb_range(enum hdmi_quantization_range range)
