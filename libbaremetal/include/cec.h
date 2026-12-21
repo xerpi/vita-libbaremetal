@@ -172,7 +172,8 @@ struct cec_event {
 /*
  * Start CEC after hdmi_connect(): read the physical address from the EDID,
  * claim a free playback address and report it. -1 when every playback
- * address is taken, the device then only receives broadcast frames.
+ * address is taken, the device then only receives broadcast frames. Call it
+ * again after a replug, the address depends on the port of the TV.
  */
 int cec_init(struct cec_device *cec, const char *osd_name);
 /* Switch the TV on and to this input, it then forwards its remote keys */
