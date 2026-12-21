@@ -96,6 +96,9 @@
 	((1 << ((lanes) + 1)) - 1) /* Clock and data lanes */
 #define DSI_REG_CONTINUOUS_CLOCK  0x838
 #define DSI_REG_CLOCK_LANE_TIMING 0x83C
+/* TC358768 TXOPTIONCNTRL: the clock lane stays in high speed between packets */
+#define DSI_CONTINUOUS_CLOCK_OFF  0
+#define DSI_CONTINUOUS_CLOCK_ON	  1
 
 /* D-PHY lanes (TC358768 D-PHY block, at +0x800) */
 #define DSI_REG_LANE_CONFIG(n) (0x900 + (n) * 4)
@@ -817,7 +820,8 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 
 	if (head == DSI_HEAD_1) {
 		write32(DSI_LANE_ENABLE(3), base + DSI_REG_LANE_ENABLE);
-		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
+		write32(DSI_CONTINUOUS_CLOCK_OFF,
+			base + DSI_REG_CONTINUOUS_CLOCK);
 		write32(1, base + DSI_REG_PHY_RESET);
 		write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 
@@ -833,7 +837,8 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 		}
 	} else {
 		write32(DSI_LANE_ENABLE(2), base + DSI_REG_LANE_ENABLE);
-		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
+		write32(DSI_CONTINUOUS_CLOCK_OFF,
+			base + DSI_REG_CONTINUOUS_CLOCK);
 		write32(1, base + DSI_REG_PHY_RESET);
 		write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 
@@ -992,7 +997,8 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 	write32(read32(base + DSI_REG_INTERRUPT_STATUS),
 		base + DSI_REG_INTERRUPT_STATUS);
 	write32(DSI_INTERRUPT_FRAME, base + DSI_REG_INTERRUPT_ENABLE);
-	write32(head ? 1 : 0, base + DSI_REG_CONTINUOUS_CLOCK);
+	write32(head ? DSI_CONTINUOUS_CLOCK_ON : DSI_CONTINUOUS_CLOCK_OFF,
+		base + DSI_REG_CONTINUOUS_CLOCK);
 	write32(DSI_VIDEO_PROGRAM_RUN, base + DSI_REG_VIDEO_PROGRAM_START);
 	write32(dsi_start_mode_control(head, start_mode),
 		base + DSI_REG_CONTROL);
