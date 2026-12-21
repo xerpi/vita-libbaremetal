@@ -260,7 +260,7 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 			     SDHCI_RESET_ALL),
 			   POLL_TRIES);
 
-		sdhci_writeb(host, 14, SDHCI_TIMEOUT_CONTROL);
+		sdhci_writeb(host, SDHCI_TIMEOUT_MAX, SDHCI_TIMEOUT_CONTROL);
 
 		sdif_wait_card_stable(host);
 

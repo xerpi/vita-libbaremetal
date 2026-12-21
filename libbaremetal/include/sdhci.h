@@ -82,6 +82,8 @@
 #define SDHCI_DIV_HI_MASK      0x300
 
 #define SDHCI_TIMEOUT_CONTROL 0x2E
+/* The longest data timeout, TMCLK times 2 to the 27 */
+#define SDHCI_TIMEOUT_MAX     0xE
 
 #define SDHCI_SOFTWARE_RESET 0x2F
 #define SDHCI_RESET_ALL	     BIT(0)
