@@ -89,6 +89,7 @@
 
 /* D-PHY (TC358768 PPI block, at +0x600) */
 #define DSI_REG_STARTCNTRL     0x804
+#define DSI_STARTCNTRL_START   1 /* Starts the PPI-TX */
 #define DSI_REG_LINEINITCNT    0x810
 #define DSI_REG_LPTXTIMECNT    0x814
 #define DSI_REG_TCLK_HEADERCNT 0x818
@@ -829,7 +830,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 		write32(DSI_LANE_ENABLE(3), base + DSI_REG_LANE_ENABLE);
 		write32(DSI_CONTINUOUS_CLOCK_OFF,
 			base + DSI_REG_CONTINUOUS_CLOCK);
-		write32(1, base + DSI_REG_STARTCNTRL);
+		write32(DSI_STARTCNTRL_START, base + DSI_REG_STARTCNTRL);
 		write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 
 		if (output == 1) {
@@ -846,7 +847,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 		write32(DSI_LANE_ENABLE(2), base + DSI_REG_LANE_ENABLE);
 		write32(DSI_CONTINUOUS_CLOCK_OFF,
 			base + DSI_REG_CONTINUOUS_CLOCK);
-		write32(1, base + DSI_REG_STARTCNTRL);
+		write32(DSI_STARTCNTRL_START, base + DSI_REG_STARTCNTRL);
 		write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 
 		program_length = dsi_build_panel_program(program, mode, output);
@@ -878,7 +879,7 @@ void dsi_stop_master(enum dsi_head head)
 	if (lanes == 3)
 		write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(3));
 	write32(0, base + DSI_REG_LANE_ENABLE);
-	write32(1, base + DSI_REG_STARTCNTRL);
+	write32(DSI_STARTCNTRL_START, base + DSI_REG_STARTCNTRL);
 	dsb();
 
 	pervasive_dsi_control_set(head);
