@@ -435,8 +435,8 @@ void hdmi_hdcp_stop(void)
 			 ADV7533_GC_AVMUTE_CLEAR);
 }
 
-/* Authenticate the TV, then encrypt the frames */
-int hdmi_hdcp_start(void)
+/* Start the HDCP handshake, hdmi_hdcp_poll() follows it */
+static void hdmi_hdcp_begin(struct hdmi_connect *connect)
 {
 	/* Stop any earlier handshake and clear the flags it left */
 	hdmi_update_bits(ADV7533_REG_HDCP_HDMI_CFG,
@@ -457,34 +457,72 @@ int hdmi_hdcp_start(void)
 				 ADV7533_HDMI_CFG_FRAME_ENCRYPTION,
 			 ADV7533_HDMI_CFG_HDCP_ENABLE);
 
-	/* Wait for the BKSV flag, a TV in standby never sends it */
-	if (!POLL_UNTIL_US(
-		    hdmi_read(ADV7533_REG_INT(1)) &
-			    (ADV7533_INT1_BKSV | ADV7533_INT1_HDCP_ERROR),
-		    HDMI_BKSV_TIMEOUT_US) ||
-	    hdmi_hdcp_failed()) {
+	connect->state = HDMI_CONNECT_BKSV;
+	connect->start_us = timer_get_us();
+}
+
+static bool hdmi_connect_timed_out(const struct hdmi_connect *connect,
+				   uint32_t timeout_us)
+{
+	return timer_get_us() - connect->start_us > timeout_us;
+}
+
+/* HDMI_CONNECT_BUSY while the handshake runs, then 0 or -1 */
+static int hdmi_hdcp_poll(struct hdmi_connect *connect)
+{
+	switch (connect->state) {
+	case HDMI_CONNECT_BKSV:
+		/* A TV in standby never sends the BKSV */
+		if (!(hdmi_read(ADV7533_REG_INT(1)) &
+		      (ADV7533_INT1_BKSV | ADV7533_INT1_HDCP_ERROR))) {
+			return hdmi_connect_timed_out(connect,
+						      HDMI_BKSV_TIMEOUT_US)
+				       ? -1
+				       : HDMI_CONNECT_BUSY;
+		}
+		if (hdmi_hdcp_failed())
+			return -1;
+
+		/* Acknowledge it, the interrupt flags are write 1 to clear */
+		hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
+		connect->state = HDMI_CONNECT_AUTH;
+		connect->start_us = timer_get_us();
+		return HDMI_CONNECT_BUSY;
+	case HDMI_CONNECT_AUTH:
+		if (!(hdmi_read(ADV7533_REG_INT(0)) &
+		      ADV7533_INT0_HDCP_AUTHENTICATED) &&
+		    !hdmi_hdcp_failed()) {
+			return hdmi_connect_timed_out(connect,
+						      HDMI_HDCP_AUTH_TIMEOUT_US)
+				       ? -1
+				       : HDMI_CONNECT_BUSY;
+		}
+		if (hdmi_hdcp_failed())
+			return -1;
+
+		hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
+
+		hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
+				 ADV7533_GC_AVMUTE_CLEAR);
+		hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG,
+			     ADV7533_HDMI_CFG_FRAME_ENCRYPTION);
+		return 0;
+	default:
 		return -1;
 	}
+}
 
-	/* Acknowledge it, the interrupt flags are write 1 to clear */
-	hdmi_write(ADV7533_REG_INT(1), ADV7533_INT1_BKSV);
+/* Authenticate the TV, then encrypt the frames */
+int hdmi_hdcp_start(void)
+{
+	struct hdmi_connect connect;
+	int ret;
 
-	if (!POLL_UNTIL_US((hdmi_read(ADV7533_REG_INT(0)) &
-			    ADV7533_INT0_HDCP_AUTHENTICATED) ||
-				   hdmi_hdcp_failed(),
-			   HDMI_HDCP_AUTH_TIMEOUT_US) ||
-	    hdmi_hdcp_failed()) {
-		return -1;
-	}
+	hdmi_hdcp_begin(&connect);
+	while ((ret = hdmi_hdcp_poll(&connect)) == HDMI_CONNECT_BUSY)
+		;
 
-	hdmi_write(ADV7533_REG_INT(0), ADV7533_INT0_HDCP_AUTHENTICATED);
-
-	hdmi_update_bits(ADV7533_REG_GC(0), ADV7533_GC_AVMUTE_MASK,
-			 ADV7533_GC_AVMUTE_CLEAR);
-	hdmi_set_bit(ADV7533_REG_HDCP_HDMI_CFG,
-		     ADV7533_HDMI_CFG_FRAME_ENCRYPTION);
-
-	return 0;
+	return ret;
 }
 
 /* A 12 bit timing, the high 8 bits first and the low 4 in the top of the next */
@@ -564,7 +602,7 @@ static uint32_t hdmi_refresh_rate(uint32_t vic, const struct dsi_timing *timing)
 	return (clock + frame / 2) / frame;
 }
 
-int hdmi_connect(uint32_t vic)
+void hdmi_connect_start(struct hdmi_connect *connect, uint32_t vic)
 {
 	constexpr uint32_t lanes = 3;
 
@@ -660,34 +698,90 @@ int hdmi_connect(uint32_t vic)
 	hdmi_cec_write(ADV7533_REG_CEC_HDMI_ENABLE, ADV7533_CEC_HDMI_ENABLE);
 
 	/* Let the TV lock onto the link before the HDCP handshake */
-	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_STATUS) &
-				   ADV7533_STATUS_RX_SENSE,
-			   HDMI_LINK_TIMEOUT_US)) {
-		return -1;
+	connect->state = HDMI_CONNECT_RX_SENSE;
+	connect->start_us = timer_get_us();
+}
+
+static int hdmi_connect_done(struct hdmi_connect *connect, int ret)
+{
+	connect->state = HDMI_CONNECT_DONE;
+	connect->ret = ret;
+	return ret;
+}
+
+int hdmi_connect_poll(struct hdmi_connect *connect)
+{
+	int ret;
+
+	switch (connect->state) {
+	case HDMI_CONNECT_RX_SENSE:
+		if (!(hdmi_read(ADV7533_REG_STATUS) &
+		      ADV7533_STATUS_RX_SENSE)) {
+			return hdmi_connect_timed_out(connect,
+						      HDMI_LINK_TIMEOUT_US)
+				       ? hdmi_connect_done(connect, -1)
+				       : HDMI_CONNECT_BUSY;
+		}
+		connect->state = HDMI_CONNECT_PLL;
+		connect->start_us = timer_get_us();
+		return HDMI_CONNECT_BUSY;
+	case HDMI_CONNECT_PLL:
+		if (!(hdmi_read(ADV7533_REG_PLL_STATUS) &
+		      ADV7533_PLL_STATUS_LOCKED)) {
+			return hdmi_connect_timed_out(connect,
+						      HDMI_LINK_TIMEOUT_US)
+				       ? hdmi_connect_done(connect, -1)
+				       : HDMI_CONNECT_BUSY;
+		}
+		connect->state = HDMI_CONNECT_SETTLE;
+		connect->start_us = timer_get_us();
+		return HDMI_CONNECT_BUSY;
+	case HDMI_CONNECT_SETTLE:
+		if (timer_get_us() - connect->start_us <
+		    HDMI_LINK_SETTLE_MS * 1000) {
+			return HDMI_CONNECT_BUSY;
+		}
+		connect->attempts = 0;
+		hdmi_hdcp_begin(connect);
+		return HDMI_CONNECT_BUSY;
+	case HDMI_CONNECT_BKSV:
+	case HDMI_CONNECT_AUTH:
+		ret = hdmi_hdcp_poll(connect);
+		if (ret != -1)
+			return ret == 0 ? hdmi_connect_done(connect, 0) : ret;
+
+		/*
+		 * The ADV7533 of retail units has a bit set in its one-time
+		 * programmable memory that keeps HDCP from being disabled: the
+		 * TV only gets a black image unless the frames are encrypted,
+		 * the test pattern of the chip included. So try the handshake
+		 * again before giving up on it.
+		 */
+		if (++connect->attempts < HDMI_HDCP_ATTEMPTS) {
+			hdmi_hdcp_begin(connect);
+			return HDMI_CONNECT_BUSY;
+		}
+
+		/* Plain frames, for a part without that bit */
+		hdmi_hdcp_stop();
+		return hdmi_connect_done(connect, -1);
+	case HDMI_CONNECT_DONE:
+		break;
 	}
 
-	if (!POLL_UNTIL_US(hdmi_read(ADV7533_REG_PLL_STATUS) &
-				   ADV7533_PLL_STATUS_LOCKED,
-			   HDMI_LINK_TIMEOUT_US)) {
-		return -1;
-	}
+	return connect->ret;
+}
 
-	mdelay(HDMI_LINK_SETTLE_MS);
+int hdmi_connect(uint32_t vic)
+{
+	struct hdmi_connect connect;
+	int ret;
 
-	/*
-	 * The ADV7533 of retail units has a bit set in its one-time
-	 * programmable memory that keeps HDCP from being disabled: the TV
-	 * only gets a black image unless the frames are encrypted, the test
-	 * pattern of the chip included. So try the handshake again before
-	 * giving up on it.
-	 */
-	for (i = 0; i < HDMI_HDCP_ATTEMPTS; i++)
-		if (hdmi_hdcp_start() == 0)
-			return 0;
+	hdmi_connect_start(&connect, vic);
+	while ((ret = hdmi_connect_poll(&connect)) == HDMI_CONNECT_BUSY)
+		;
 
-	/* Plain frames, for a part without that bit */
-	hdmi_hdcp_stop();
-	return -1;
+	return ret;
 }
 
 void hdmi_set_spd(const char *vendor, const char *product,

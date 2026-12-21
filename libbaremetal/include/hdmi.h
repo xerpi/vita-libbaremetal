@@ -37,6 +37,30 @@ enum hdmi_aspect_ratio {
 	HDMI_ASPECT_RATIO_16_9 = 2,
 };
 
+/*
+ * hdmi_connect() in steps, for a caller that cannot wait seconds:
+ * hdmi_connect_start() sets the link up and hdmi_connect_poll() moves on
+ * without waiting, until the link and HDCP are up or it gave up
+ */
+enum hdmi_connect_state {
+	HDMI_CONNECT_RX_SENSE, /* The TV loading the TMDS lines */
+	HDMI_CONNECT_PLL,      /* The PLL locking */
+	HDMI_CONNECT_SETTLE,   /* The TV locking onto the link */
+	HDMI_CONNECT_BKSV,     /* The TV answering the HDCP handshake */
+	HDMI_CONNECT_AUTH,     /* The HDCP authentication */
+	HDMI_CONNECT_DONE,
+};
+
+struct hdmi_connect {
+	enum hdmi_connect_state state;
+	uint32_t start_us; /* When the state began */
+	int attempts;	   /* HDCP handshakes that failed */
+	int ret;	   /* What hdmi_connect() returns, once done */
+};
+
+/* hdmi_connect_poll() until the connect is done */
+#define HDMI_CONNECT_BUSY 1
+
 /* The size of an EDID block, see hdmi_read_edid_block() */
 #define HDMI_EDID_BLOCK_SIZE 128
 
@@ -93,6 +117,9 @@ int hdmi_read_edid_block(uint32_t block, uint8_t *buf);
  * gets a black image.
  */
 int hdmi_connect(uint32_t vic);
+void hdmi_connect_start(struct hdmi_connect *connect, uint32_t vic);
+/* HDMI_CONNECT_BUSY, then what hdmi_connect() returns */
+int hdmi_connect_poll(struct hdmi_connect *connect);
 /*
  * Regenerate the sync in the ADV7533 from a timing that matches the one of
  * the DSI stream, or with nullptr take it from the stream.
