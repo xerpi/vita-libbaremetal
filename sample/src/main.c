@@ -60,7 +60,7 @@ static void sample_init_hw(void)
 	pervasive_i2c_clock_enable(1);
 	pervasive_i2c_reset_disable(1);
 
-	uart_init(SAMPLE_LOG_UART_BUS, 115200);
+	uart_init(SAMPLE_LOG_UART_BUS, SAMPLE_LOG_UART_BAUD);
 	sample_log_init();
 
 	LOG("Baremetal payload started!\n");

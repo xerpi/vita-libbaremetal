@@ -12,7 +12,8 @@
  */
 extern struct log sample_log;
 
-#define SAMPLE_LOG_UART_BUS 0
+#define SAMPLE_LOG_UART_BUS  0
+#define SAMPLE_LOG_UART_BAUD 115200
 
 /* After uart_init() on UART 0 */
 void sample_log_init(void);
