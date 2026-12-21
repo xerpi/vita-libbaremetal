@@ -129,13 +129,6 @@
 #define SD_SWITCH_GROUP1_SUPPORT  13
 #define SD_SWITCH_GROUP1_SELECTED 16
 
-struct mmc_cmd {
-	uint16_t cmdidx;
-	uint32_t resp_type;
-	uint32_t cmdarg;
-	uint32_t response[4];
-};
-
 /* EXT_CSD: its size and the byte offsets of the fields */
 #define MMC_EXT_CSD_SIZE      512
 #define MMC_EXT_CSD_BUS_WIDTH 183
@@ -207,6 +200,13 @@ struct mmc_cmd {
 #define SDIO_CISTPL_NULL   0x00 /* No size byte */
 #define SDIO_CISTPL_MANFID 0x20 /* Manufacturer and card ids, 2 bytes each */
 #define SDIO_CISTPL_END	   0xFF
+
+struct mmc_cmd {
+	uint16_t cmdidx;
+	uint32_t resp_type;
+	uint32_t cmdarg;
+	uint32_t response[4];
+};
 
 struct mmc_data {
 	union {
