@@ -7,6 +7,7 @@
 #include "sysroot.h"
 #include "timer.h"
 #include "utils.h"
+#include "smc.h"
 
 #define SDIF_EMMC_BASE	   ((void *)0xE0B00000)
 #define SDIF_GC_BASE	   ((void *)0xE0C00000)

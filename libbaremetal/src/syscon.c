@@ -4,6 +4,7 @@
 #include "spi.h"
 #include "gpio.h"
 #include "utils.h"
+#include "smc.h"
 #include "libc.h"
 #include "timer.h"
 #include "sysroot.h"

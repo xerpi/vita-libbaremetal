@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "cdram.h"
-#include "utils.h"
+#include "smc.h"
 
 void cdram_enable(void)
 {
