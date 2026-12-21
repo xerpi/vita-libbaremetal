@@ -29,8 +29,7 @@ void sample_log_usb_stats(char *buf, size_t size);
 /* The last line the host sent to the USB serial port, for the screen */
 const char *sample_log_usb_input(void);
 
-#define LOG(...)   log_printf(&sample_log, __VA_ARGS__)
-#define LOG_HEX(x) LOG("0x%08X\n", x)
+#define LOG(...) log_printf(&sample_log, __VA_ARGS__)
 
 static inline void LOG_BUFFER(const char *name, const void *buff, int size)
 {
