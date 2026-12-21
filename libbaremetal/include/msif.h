@@ -43,7 +43,28 @@ struct msif_info {
 	uint32_t unk34;
 };
 
+/* What msif_detect_poll() saw on the memory card slot */
+enum msif_detect_state {
+	MSIF_CARD_EMPTY,
+	MSIF_CARD_DEBOUNCE, /* A card came, waiting for it to settle */
+	MSIF_CARD_INSERTED, /* It stayed, msif_setup() can bring it up */
+};
+
+struct msif_detect {
+	enum msif_detect_state state;
+	uint32_t since_us; /* timer_get_us() when the state began */
+	uint32_t inserts;  /* Cards that stayed through the debounce */
+};
+
 void msif_init(void);
+/* Start following the card detect, a card already in counts as inserted */
+void msif_detect_init(struct msif_detect *detect);
+/*
+ * Follow the card detect without waiting. A card that goes, even one put
+ * back between two polls, brings the slot back to empty at once. The caller
+ * then turns it off with syscon_msif_set_power(false).
+ */
+enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
 /*
  * Power cycle the card through syscon, reset it, switch it to the 4 bit
  * parallel bus and authenticate it. The card stays powered afterwards, turn

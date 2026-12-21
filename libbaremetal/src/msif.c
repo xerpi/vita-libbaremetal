@@ -76,8 +76,10 @@
 #define MSIF_SEQ_CANCEL_TIMEOUT_US 1000000
 
 /* Card power off and settle times for the power cycle in msif_setup() */
-#define MSIF_POWER_OFF_MS 10
-#define MSIF_POWER_ON_MS  10
+#define MSIF_POWER_OFF_MS	10
+#define MSIF_POWER_ON_MS	10
+/* How long a new card has to stay, like the SD slots */
+#define MSIF_DETECT_DEBOUNCE_MS 200
 
 /*
  * Sequencer instruction encoders. Branch offsets count 16 bit words from
@@ -1467,4 +1469,50 @@ int msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size)
 		return ret;
 
 	return ms_reg_int_wait(MS_INT_REG_CED);
+}
+
+static void msif_detect_set_state(struct msif_detect *detect,
+				  enum msif_detect_state state)
+{
+	detect->state = state;
+	detect->since_us = timer_get_us();
+}
+
+void msif_detect_init(struct msif_detect *detect)
+{
+	/* Forget the inserts and removals from before */
+	pervasive_msif_clear_interrupt();
+	detect->inserts = 0;
+	msif_detect_set_state(detect,
+			      pervasive_removable_memory_get_card_insert_state()
+				      ? MSIF_CARD_INSERTED
+				      : MSIF_CARD_EMPTY);
+}
+
+enum msif_detect_state msif_detect_poll(struct msif_detect *detect)
+{
+	const uint32_t pending = pervasive_msif_clear_interrupt();
+	const bool present = pervasive_removable_memory_get_card_insert_state();
+
+	switch (detect->state) {
+	case MSIF_CARD_EMPTY:
+		if (present)
+			msif_detect_set_state(detect, MSIF_CARD_DEBOUNCE);
+		break;
+	case MSIF_CARD_DEBOUNCE:
+		if (!present) {
+			msif_detect_set_state(detect, MSIF_CARD_EMPTY);
+		} else if (timer_get_us() - detect->since_us >=
+			   MSIF_DETECT_DEBOUNCE_MS * 1000) {
+			detect->inserts++;
+			msif_detect_set_state(detect, MSIF_CARD_INSERTED);
+		}
+		break;
+	case MSIF_CARD_INSERTED:
+		if (!present || (pending & PERVASIVE_MSIF_CARD_REMOVED))
+			msif_detect_set_state(detect, MSIF_CARD_EMPTY);
+		break;
+	}
+
+	return detect->state;
 }

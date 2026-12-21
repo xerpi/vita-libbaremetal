@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "utils.h"
 
 /* The SoC revision is in these bits of pervasive_get_soc_revision() */
 #define PERVASIVE_SOC_REVISION_MASK 0x1FF00
@@ -13,6 +14,10 @@
 /* What pervasive_usb_set_mode() takes: which controller drives the PHY */
 #define PERVASIVE_USB_MODE_HOST	  0
 #define PERVASIVE_USB_MODE_DEVICE 1
+
+/* The pending bits pervasive_msif_clear_interrupt() returns */
+#define PERVASIVE_MSIF_CARD_REMOVED  BIT(0)
+#define PERVASIVE_MSIF_CARD_INSERTED BIT(1)
 
 uint32_t pervasive_get_soc_revision(void);
 
