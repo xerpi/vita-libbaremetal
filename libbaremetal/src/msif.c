@@ -249,9 +249,6 @@ enum msif_bus_mode {
 #define MS_POLL_TRIES	 16000000
 #define MS_REG_INT_TRIES 600000
 
-/* CMAC (NIST SP 800-38B) constant for 64 bit blocks */
-#define CMAC_RB_64 0x1B
-
 /* Status and ID registers */
 struct ms_status_registers {
 	uint8_t reserved;
@@ -433,14 +430,6 @@ static const uint8_t msif_master_key[MSIF_MASTER_KEY_SIZE] = {
 static void auth_get_random_data(uint8_t *buf, int size)
 {
 	memset(buf, 0, size);
-}
-
-static void des3_cbc_enc_zero_iv(void *dst, const void *src, const void *key,
-				 uint32_t size)
-{
-	uint8_t iv[DES_BLOCK_SIZE] = { 0 };
-
-	des3_cbc_encrypt(dst, src, size, key, iv);
 }
 
 /*
@@ -1105,73 +1094,6 @@ static int ms_get_media(enum ms_media *media)
 	return MSIF_OK;
 }
 
-/* Derive the CMAC subkeys K1 and K2 from L, the encrypted zero block */
-static void des3_cmac_subkeys(const uint8_t *l, uint8_t *k1, uint8_t *k2)
-{
-	uint64_t tmp;
-
-	tmp = be_u64_load(l) * 2;
-	be_u64_store(k1, tmp);
-	k1[7] = ((l[0] & 0x80) > 0) ? (k1[7] ^ CMAC_RB_64) : k1[7];
-
-	tmp = be_u64_load(k1) * 2;
-	be_u64_store(k2, tmp);
-	k2[7] = ((k1[0] & 0x80) > 0) ? (k2[7] ^ CMAC_RB_64) : k2[7];
-}
-
-/* 3DES CMAC of data. mac is left untouched when size is 8 or less. */
-static void des3_cmac(void *mac, const void *data, const void *key,
-		      uint32_t size)
-{
-	uint8_t l[8];
-	const uint8_t zero[8] = {};
-	des3_cbc_enc_zero_iv(l, zero, key, 8);
-
-	uint32_t k1[2];
-	uint32_t k2[2];
-	des3_cmac_subkeys(l, (uint8_t *)k1, (uint8_t *)k2);
-	if (size <= 8)
-		return;
-
-	const uint32_t *current_ptr = data;
-	uint32_t current_size = size;
-
-	uint32_t chain[2] = {};
-
-	while (current_size > 8) {
-		int current_round[2];
-		current_round[0] = current_ptr[0] ^ chain[0];
-		current_round[1] = current_ptr[1] ^ chain[1];
-
-		des3_cbc_enc_zero_iv(chain, current_round, key, 8);
-
-		current_ptr = current_ptr + 2;
-		current_size = current_size - 8;
-	}
-
-	uint32_t chain_last[2];
-	uint32_t tail_data[2];
-
-	if (current_size == 8) {
-		tail_data[0] = current_ptr[0];
-		tail_data[1] = current_ptr[1];
-		chain_last[0] = chain[0] ^ k1[0];
-		chain_last[1] = chain[1] ^ k1[1];
-	} else {
-		tail_data[0] = current_ptr[0];
-		tail_data[1] = current_ptr[1];
-		memset(((char *)tail_data) + current_size, 0, 8 - current_size);
-		chain_last[0] = chain[0] ^ k2[0];
-		chain_last[1] = chain[1] ^ k2[1];
-	}
-
-	uint32_t final_round[2];
-	final_round[0] = tail_data[0] ^ chain_last[0];
-	final_round[1] = tail_data[1] ^ chain_last[1];
-
-	des3_cbc_enc_zero_iv(mac, final_round, key, 8);
-}
-
 static void auth_get_param(uint32_t *param)
 {
 	*param = 0;
@@ -1236,8 +1158,8 @@ static int msif_auth(void)
 	       sizeof(mac1_data.challenge));
 	memcpy(mac1_data.session_id, session_id, sizeof(mac1_data.session_id));
 
-	char mac1[0x8] = {};
-	des3_cmac(mac1, &mac1_data, session_key, sizeof(mac1_data));
+	uint8_t mac1[DES_BLOCK_SIZE];
+	des3_cmac(mac1, &mac1_data, sizeof(mac1_data), session_key);
 
 	/* It should match the MAC in the TPC 0x49 response */
 	/* assert(memcmp(mac1, cmd49_resp.mac, 8) == 0) */
@@ -1249,8 +1171,8 @@ static int msif_auth(void)
 	memcpy(mac2_data.challenge, cmd49_resp.challenge,
 	       sizeof(mac2_data.challenge));
 
-	char mac2[0x8] = {};
-	des3_cmac(mac2, &mac2_data, session_key, sizeof(mac2_data));
+	uint8_t mac2[DES_BLOCK_SIZE];
+	des3_cmac(mac2, &mac2_data, sizeof(mac2_data), session_key);
 
 	/* TPC 0x4A: send the MAC to complete the authentication */
 	struct msif_auth_tpc_cmd4A_req cmd4A_req;

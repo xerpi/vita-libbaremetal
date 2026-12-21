@@ -16,5 +16,8 @@
 void des3_cbc_encrypt(void *dst, const void *src, size_t size,
 		      const uint8_t key[DES3_KEY_SIZE],
 		      uint8_t iv[DES_BLOCK_SIZE]);
+/* Triple DES CMAC (NIST SP 800-38B) of size bytes of data, any size */
+void des3_cmac(uint8_t mac[DES_BLOCK_SIZE], const void *data, size_t size,
+	       const uint8_t key[DES3_KEY_SIZE]);
 
 #endif

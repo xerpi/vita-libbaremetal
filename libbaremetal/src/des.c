@@ -1,7 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 #include "des.h"
+#include "libc.h"
 
-#define DES_ROUNDS 16
+#define DES_ROUNDS   16
+/* The CMAC constant of NIST SP 800-38B for 64 bit blocks */
+#define DES_CMAC_RB  0x1B
+/* The first padding bit of an incomplete last CMAC block */
+#define DES_CMAC_PAD 0x80
 
 /*
  * The tables of FIPS 46-3. Permutation entries number the input bits from
@@ -220,27 +225,83 @@ static uint64_t des_crypt_block(const uint64_t subkeys[DES_ROUNDS],
 	return des_permute(((uint64_t)r << 32) | l, 64, des_fp, 64);
 }
 
+/* The subkeys of the three keys of a triple DES key */
+struct des3_schedule {
+	uint64_t k1[DES_ROUNDS];
+	uint64_t k2[DES_ROUNDS];
+	uint64_t k3[DES_ROUNDS];
+};
+
+static void des3_key_schedule(const uint8_t key[DES3_KEY_SIZE],
+			      struct des3_schedule *schedule)
+{
+	des_key_schedule(&key[0], schedule->k1);
+	des_key_schedule(&key[8], schedule->k2);
+	des_key_schedule(&key[16], schedule->k3);
+}
+
+static uint64_t des3_encrypt_block(const struct des3_schedule *schedule,
+				   uint64_t block)
+{
+	block = des_crypt_block(schedule->k1, block, false);
+	block = des_crypt_block(schedule->k2, block, true);
+	return des_crypt_block(schedule->k3, block, false);
+}
+
 void des3_cbc_encrypt(void *dst, const void *src, size_t size,
 		      const uint8_t key[DES3_KEY_SIZE],
 		      uint8_t iv[DES_BLOCK_SIZE])
 {
-	uint64_t k1[DES_ROUNDS], k2[DES_ROUNDS], k3[DES_ROUNDS];
+	struct des3_schedule schedule;
 	const uint8_t *in = src;
 	uint8_t *out = dst;
 	uint64_t chain = des_load(iv);
 	size_t i;
 
-	des_key_schedule(&key[0], k1);
-	des_key_schedule(&key[8], k2);
-	des_key_schedule(&key[16], k3);
+	des3_key_schedule(key, &schedule);
 
 	for (i = 0; i + DES_BLOCK_SIZE <= size; i += DES_BLOCK_SIZE) {
-		chain ^= des_load(&in[i]);
-		chain = des_crypt_block(k1, chain, false);
-		chain = des_crypt_block(k2, chain, true);
-		chain = des_crypt_block(k3, chain, false);
+		chain = des3_encrypt_block(&schedule, chain ^ des_load(&in[i]));
 		des_store(&out[i], chain);
 	}
 
 	des_store(iv, chain);
+}
+
+/* A CMAC subkey: the block shifted left by one, Rb folded in on a carry */
+static uint64_t des_cmac_subkey(uint64_t block)
+{
+	return (block << 1) ^ (block >> 63 ? DES_CMAC_RB : 0);
+}
+
+void des3_cmac(uint8_t mac[DES_BLOCK_SIZE], const void *data, size_t size,
+	       const uint8_t key[DES3_KEY_SIZE])
+{
+	struct des3_schedule schedule;
+	const uint8_t *in = data;
+	uint8_t pad[DES_BLOCK_SIZE] = {};
+	uint64_t k1, k2, last, chain = 0;
+	/* Every block but the last one, which may be empty or incomplete */
+	const size_t blocks = size ? (size - 1) / DES_BLOCK_SIZE : 0;
+	const size_t rest = size - blocks * DES_BLOCK_SIZE;
+	size_t i;
+
+	des3_key_schedule(key, &schedule);
+	k1 = des_cmac_subkey(des3_encrypt_block(&schedule, 0));
+	k2 = des_cmac_subkey(k1);
+
+	for (i = 0; i < blocks; i++) {
+		chain = des3_encrypt_block(
+			&schedule, chain ^ des_load(&in[i * DES_BLOCK_SIZE]));
+	}
+
+	if (rest == DES_BLOCK_SIZE) {
+		last = des_load(&in[blocks * DES_BLOCK_SIZE]) ^ k1;
+	} else {
+		memcpy(pad, &in[blocks * DES_BLOCK_SIZE], rest);
+		pad[rest] = DES_CMAC_PAD;
+		last = des_load(pad) ^ k2;
+	}
+
+	des_store(mac, des3_encrypt_block(&schedule, chain ^ last));
 }
