@@ -37,13 +37,15 @@ struct display {
 
 /*
  * Start the head and its planes, nothing is shown until a framebuffer is set.
- * Returns -1 when HDMI started without a TV, or hdmi_connect() failed. The
- * head and the planes run anyway, hdmi_hotplug_poll() connects later.
+ * Returns -1 when the panel did not come up, HDMI started without a TV, or
+ * hdmi_connect() failed. The head and the planes run anyway, and
+ * hdmi_hotplug_poll() connects later.
  */
 int display_init(struct display *display, enum display_type type);
 /*
  * The same for HDMI in a DSI_VIC_* mode, the framebuffer then has the size of
- * the mode. display_init() starts HDMI in DSI_VIC_720P60.
+ * the mode. display_init() starts HDMI in DSI_VIC_720P60. A VIC without a
+ * mode returns -1 before anything starts.
  */
 int display_init_hdmi(struct display *display, uint32_t vic);
 /*

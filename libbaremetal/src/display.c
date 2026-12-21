@@ -214,8 +214,13 @@ static void display_setup(struct display *display, enum iftu_bus bus,
 
 int display_init_hdmi(struct display *display, uint32_t vic)
 {
-	const int ret = display_start_hdmi(vic);
+	uint32_t width, height;
+	int ret;
 
+	if (dsi_get_vic_resolution(vic, &width, &height) < 0)
+		return -1;
+
+	ret = display_start_hdmi(vic);
 	display->type = DISPLAY_TYPE_HDMI;
 	display->brightness = 0;
 	display_setup(display, IFTU_BUS_HDMI, vic);
@@ -225,27 +230,26 @@ int display_init_hdmi(struct display *display, uint32_t vic)
 int display_init(struct display *display, enum display_type type)
 {
 	uint32_t vic = DSI_VIC_OLED_60HZ;
+	int ret = 0;
 
 	display->type = type;
 
 	switch (type) {
 	case DISPLAY_TYPE_OLED:
-		display->brightness = display_start_oled(display, vic) == 0
-					      ? OLED_BRIGHTNESS_INIT
-					      : 0;
+		ret = display_start_oled(display, vic);
+		display->brightness = ret == 0 ? OLED_BRIGHTNESS_INIT : 0;
 		break;
 	case DISPLAY_TYPE_LCD:
 		vic = DSI_VIC_LCD_60HZ;
-		display->brightness = display_start_lcd(display, vic) == 0
-					      ? LCD_BRIGHTNESS_INIT
-					      : 0;
+		ret = display_start_lcd(display, vic);
+		display->brightness = ret == 0 ? LCD_BRIGHTNESS_INIT : 0;
 		break;
 	case DISPLAY_TYPE_HDMI:
 		return display_init_hdmi(display, DSI_VIC_720P60);
 	}
 
 	display_setup(display, IFTU_BUS_OLED_LCD, vic);
-	return 0;
+	return ret;
 }
 
 void display_set_framebuffer(struct display *display, uint32_t paddr,
