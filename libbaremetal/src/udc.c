@@ -97,6 +97,7 @@
 /* Endpoints 1 and 2 have room for two 1024 byte packets, the others 512 */
 #define UDC_EP_DOUBLE_MAX_SMALL 0x200
 #define UDC_EP_DOUBLE_MAX_LARGE 0x400
+#define UDC_EP_LARGE_LAST	2
 
 #define UDC_CMD_SETUP_FIN      0x1 /* Ends the status stage */
 #define UDC_CMD_SET_DATA0      0x2
@@ -1127,8 +1128,9 @@ int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
 {
 	const uint32_t n = address & USB_ENDPOINT_NUMBER_MASK;
 	const bool in = address & USB_DIR_IN;
-	const uint32_t double_max =
-		n <= 2 ? UDC_EP_DOUBLE_MAX_LARGE : UDC_EP_DOUBLE_MAX_SMALL;
+	const uint32_t double_max = n <= UDC_EP_LARGE_LAST
+					    ? UDC_EP_DOUBLE_MAX_LARGE
+					    : UDC_EP_DOUBLE_MAX_SMALL;
 	struct udc_ep *ep;
 	uint32_t status;
 
