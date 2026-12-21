@@ -7,9 +7,10 @@
 struct kbl_param;
 
 /*
- * How the board wires the multi connector to USB bus 2. Both kinds have a
+ * How the board wires the USB port of a handheld to bus 2, the multi
+ * connector or the micro USB port depending on the model. Both kinds have a
  * power pin and a host pin, the first one also a bus reset line. The PSTV
- * has none.
+ * has no such port.
  */
 enum sysroot_multi_connector {
 	SYSROOT_MULTI_CONNECTOR_NONE,

@@ -5,17 +5,21 @@
 #include "sysroot.h"
 #include "utils.h"
 
-/* The multi connector goes to this USB bus */
+/* The USB port of the handhelds goes to this bus */
 #define USB_PHY_MULTI_CONNECTOR_BUS 2
 /* High, the multi connector data lines go to the PHY */
 #define USB_PHY_SWITCH_GPIO1	    3
 
-/* PHY settings the Vita 2000 boards need in each mode */
+/*
+ * PHY settings the Vita 2000 boards need in each mode. Host mode writes 0
+ * to both, so nothing of device mode stays.
+ */
 #define USB_PHY_VITA2K_DEVICE_CONFIG0 0x80C47064
 #define USB_PHY_VITA2K_DEVICE_CONFIG1 0x18
 #define USB_PHY_VITA2K_HOST_CONFIG0   0
 #define USB_PHY_VITA2K_HOST_CONFIG1   0
 
+/* The board description of the PHY of a bus, from the model */
 static void usb_phy_get_info(int bus, struct usb_phy_info *info)
 {
 	const bool multi_connector = bus == USB_PHY_MULTI_CONNECTOR_BUS;

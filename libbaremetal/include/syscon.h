@@ -165,9 +165,9 @@ void syscon_gc_set_power(bool enable);
 void syscon_wlan_bt_set_power(bool enable);
 int syscon_motion_set_power(bool enable);
 /*
- * VBUS of the USB host ports: the accessory port of the handhelds on bus 0,
- * the multi connector on bus 2 when it works as a host,
- * and the device on bus 2 of the PSTV. See ehci.h.
+ * VBUS of the USB ports when they work as a host: the accessory port of the
+ * handhelds on bus 0, the multi connector on bus 2, and the device on bus 2
+ * of the PSTV. See usb_phy.h and ehci.h.
  */
 int syscon_acc_usb_set_power(bool enable);
 int syscon_multi_cn_usb_set_power(bool enable);

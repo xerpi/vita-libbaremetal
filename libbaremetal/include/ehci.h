@@ -9,14 +9,18 @@
 
 /*
  * USB 2.0 host controllers, EHCI 1.0 with an OHCI companion for the full
- * and low speed devices. Each bus has one root port. This driver only
- * powers a controller up and down and drives the root port, it runs no
- * schedules yet, so it moves no data. With no interrupts, ehci_port_poll()
- * has to be called often to follow the devices coming and going.
+ * and low speed devices. Every bus has one, see usb_phy.h for how it shares
+ * the PHY with the device controller. Each bus has one root port.
  *
- * Bus 2 is the multi connector of the handhelds, also used by the device
- * controller, see udc.h. On the PSTV a high speed device sits on bus 2,
- * powered by syscon_dolce_usb_set_power().
+ * This driver only powers a controller up and down and drives the root
+ * port. It runs no schedules yet, so it moves no data, and it does not
+ * drive the OHCI, so a full or low speed device is handed over and left
+ * there. With no interrupts, ehci_port_poll() has to be called often to
+ * follow the devices coming and going.
+ *
+ * The caller turns VBUS on first, see syscon_acc_usb_set_power(). On the
+ * PSTV a high speed device sits on bus 2, powered by
+ * syscon_dolce_usb_set_power().
  */
 enum ehci_bus {
 	EHCI_BUS_0,
@@ -99,11 +103,15 @@ struct ehci_info {
 };
 
 /*
- * Clock the controller, bring the PHY up in host mode, reset the controller
- * and run it with no schedules. The root port stays unpowered.
+ * Take the PHY of the bus for the host controller, clock the controller and
+ * bring the PHY up, then reset the controller and run it with no schedules.
+ * The root port stays unpowered. Do not run udc on the same bus meanwhile.
  */
 int ehci_init(struct ehci *ehci, enum ehci_bus bus);
-/* Power the ports off, halt and reset the controller, gate its clock */
+/*
+ * Power the ports off, halt and reset the controller, and park the bus,
+ * which gives the PHY back to the device controller
+ */
 void ehci_fini(struct ehci *ehci);
 void ehci_get_info(const struct ehci *ehci, struct ehci_info *info);
 

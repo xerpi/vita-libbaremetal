@@ -138,7 +138,10 @@
 #define UDC_DMA_DESC_IN		BIT(5)
 #define UDC_DMA_DESCRIPTOR_LAST 0xFFFFFFFF
 
-/* Reset and clock bits of a bus: the controller, and the part kept parked */
+/*
+ * Reset and clock bits of a bus, see pervasive_usb_clock_enable(). The PHY
+ * stays out of reset while the bus is parked.
+ */
 #define UDC_PERVASIVE_DEVICE	0xA
 #define UDC_PERVASIVE_PARKED	BIT(3)
 #define UDC_PERVASIVE_ALL	0xB
@@ -230,7 +233,10 @@ static bool udc_bus_break(const struct udc *udc)
 	return udc_read(udc, UDC_REG_STATUS) & UDC_STATUS_BREAK;
 }
 
-/* Hold the controller in reset with its clock off, off the bus */
+/*
+ * Hold both controllers in reset with their clocks off, off the bus, with
+ * the PHY on the device controller
+ */
 static void udc_park(const struct udc *udc)
 {
 	pervasive_usb_reset_enable(udc->bus, UDC_PERVASIVE_ALL);

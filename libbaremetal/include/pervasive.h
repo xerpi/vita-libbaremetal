@@ -54,16 +54,19 @@ void pervasive_sdif_clock_disable(int port);
 void pervasive_sdif_reset_disable(int port);
 void pervasive_sdif_reset_enable(int port);
 
-/* Clock gate and reset bits of the USB device controller of a bus */
+/*
+ * Clock gate and reset bits of a USB bus: bit 0 the host controller, bit 1
+ * the device controller and bit 3 the PHY they share. See usb_phy.h.
+ */
 void pervasive_usb_clock_enable(int port, uint32_t mask);
 void pervasive_usb_clock_disable(int port, uint32_t mask);
 void pervasive_usb_reset_enable(int port, uint32_t mask);
 void pervasive_usb_reset_disable(int port, uint32_t mask);
-/* Bit 0 of the USB mode register of a bus */
+/* Which controller drives the PHY of a bus, a PERVASIVE_USB_MODE_* value */
 void pervasive_usb_set_mode(int port, uint32_t value);
-/* The 2 bit port control field of a bus */
+/* The 2 bit port control field of a bus, 0 while in use and 2 while parked */
 void pervasive_usb_set_port_control(int port, uint32_t value);
-/* Two PHY settings of a bus, some boards need them in device mode, 0 in host mode */
+/* Two PHY settings of a bus, the values come from usb_phy.c */
 void pervasive_usb_set_phy_config(int port, uint32_t config0, uint32_t config1);
 /* True once the USB PHY of a bus is up */
 bool pervasive_usb_phy_ready(int port);

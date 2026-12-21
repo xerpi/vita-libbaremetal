@@ -13,9 +13,12 @@
  * then udc_poll() has to be called often: it attaches to the host when VBUS
  * comes, answers the control requests on endpoint 0 and moves the data of
  * the other endpoints.
+ *
+ * The device controller shares the PHY of its bus with the host controller,
+ * see usb_phy.h. Do not run ehci on the same bus meanwhile.
  */
 
-/* Bus 2 is the multi connector of the handhelds, bus 1 the other port */
+/* Bus 2 is the USB port of the handhelds, see usb_phy.h */
 enum udc_bus {
 	UDC_BUS_1 = 1,
 	UDC_BUS_2 = 2,

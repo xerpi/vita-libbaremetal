@@ -8,7 +8,7 @@
 /*
  * One page per bus, the EHCI registers first and the OHCI ones after. The
  * board specific parts of a bus, its data line switch and its PHY settings,
- * come from sysroot.
+ * are handled by usb_phy.c.
  */
 static volatile void *const ehci_bases[EHCI_BUS_COUNT] = {
 	[EHCI_BUS_0] = (volatile void *)0xE40E0000,
@@ -59,7 +59,7 @@ static volatile void *const ehci_bases[EHCI_BUS_COUNT] = {
 /* OHCI 1.0a section 7.1.1 */
 #define OHCI_REG_REVISION 0x00
 
-/* Reset and clock bits of a bus: the host controller and the PHY */
+/* Reset and clock bits of a bus, see pervasive_usb_clock_enable() */
 #define EHCI_PERVASIVE_HOST	 (BIT(0) | BIT(3))
 #define EHCI_PERVASIVE_PHY	 BIT(3)
 #define EHCI_PERVASIVE_ALL	 0xB
@@ -84,7 +84,10 @@ static void ehci_write(const struct ehci *ehci, uint32_t val, uint32_t reg)
 	write32(val, ehci->regs + reg);
 }
 
-/* Hold the controller in reset with its clock off, as the device side does */
+/*
+ * Hold both controllers in reset with their clocks off and give the PHY back
+ * to the device controller, the state udc_park() leaves a bus in too
+ */
 static void ehci_park(const struct ehci *ehci)
 {
 	pervasive_usb_reset_enable(ehci->bus, EHCI_PERVASIVE_ALL);
