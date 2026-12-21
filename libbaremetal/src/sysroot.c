@@ -72,12 +72,8 @@ bool sysroot_model_is_dolce(void)
 
 bool sysroot_model_is_vita2k(void)
 {
-	const uint32_t model =
-		kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
-
 	return !sysroot_model_is_dolce() &&
-	       (model == SYSCON_HARDWARE_INFO_MODEL_VITA2K ||
-		model == SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE);
+	       syscon_hardware_info_is_vita2k(kbl->hardware_info);
 }
 
 bool sysroot_model_is_diag(void)

@@ -165,12 +165,10 @@
 #define UDC_HW_BOARD1_VALUE_A 0x400000
 #define UDC_HW_BOARD1_MASK_B  0xFF0000
 #define UDC_HW_BOARD1_VALUE_B 0x300000
-#define UDC_HW_BOARD2_MASK_A  0xFD0000
-#define UDC_HW_BOARD2_VALUE_A 0x800000
 #define UDC_HW_BOARD2_MASK_B  0xFF0000
 #define UDC_HW_BOARD2_VALUE_B 0x900000
 
-/* PHY settings the first kind of board 2 needs in device mode */
+/* PHY settings the Vita 2000 boards need in device mode */
 #define UDC_BOARD2_PHY_CONFIG0 0x80C47064
 #define UDC_BOARD2_PHY_CONFIG1 0x18
 
@@ -194,7 +192,7 @@ static int udc_board(enum udc_bus bus)
 	    (hw & UDC_HW_BOARD1_MASK_B) == UDC_HW_BOARD1_VALUE_B) {
 		return 1;
 	}
-	if ((hw & UDC_HW_BOARD2_MASK_A) == UDC_HW_BOARD2_VALUE_A ||
+	if (syscon_hardware_info_is_vita2k(hw) ||
 	    (hw & UDC_HW_BOARD2_MASK_B) == UDC_HW_BOARD2_VALUE_B) {
 		return 2;
 	}
@@ -416,8 +414,7 @@ int udc_init(struct udc *udc, enum udc_bus bus, const struct udc_driver *driver)
 		gpio_port_clear(GPIO_BUS_1, UDC_GPIO1_DATA);
 	}
 	if (bus == UDC_BUS_2 &&
-	    (syscon_get_hardware_info() & UDC_HW_BOARD2_MASK_A) ==
-		    UDC_HW_BOARD2_VALUE_A) {
+	    syscon_hardware_info_is_vita2k(syscon_get_hardware_info())) {
 		pervasive_usb_set_phy_config(bus, UDC_BOARD2_PHY_CONFIG0,
 					     UDC_BOARD2_PHY_CONFIG1);
 	}

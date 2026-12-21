@@ -2,6 +2,7 @@
 #ifndef SYSCON_H
 #define SYSCON_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -54,6 +55,15 @@
 #define SYSCON_HARDWARE_INFO_MODEL_VITA2K      0x800000
 /* Later Vita 2000 boards */
 #define SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE 0x820000
+
+/* A Vita 2000 board, an early or a later one */
+static inline bool syscon_hardware_info_is_vita2k(uint32_t hardware_info)
+{
+	const uint32_t model = hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK;
+
+	return model == SYSCON_HARDWARE_INFO_MODEL_VITA2K ||
+	       model == SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
+}
 
 #define SYSCON_HARDWARE_FLAGS_SIZE 16
 
