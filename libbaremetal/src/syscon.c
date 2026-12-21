@@ -301,6 +301,33 @@ int syscon_rtc_get_time(uint64_t *time_us)
 	return 0;
 }
 
+/* Days from 0000-03-01 to 0001-01-01, where the clock counts from */
+#define SYSCON_RTC_DAYS_FROM_MARCH_0 306
+
+/*
+ * Count the days from 0000-03-01, so that the leap day ends each year, and
+ * take the date from them after Howard Hinnant's chrono algorithms
+ */
+void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date)
+{
+	const uint64_t secs = time_us / 1000000;
+	const uint32_t day_secs = secs % 86400;
+	const uint32_t days = secs / 86400 + SYSCON_RTC_DAYS_FROM_MARCH_0;
+	const uint32_t era = days / 146097;
+	const uint32_t doe = days - era * 146097;
+	const uint32_t yoe =
+		(doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	const uint32_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+	const uint32_t mp = (5 * doy + 2) / 153;
+
+	date->day = doy - (153 * mp + 2) / 5 + 1;
+	date->month = mp < 10 ? mp + 3 : mp - 9;
+	date->year = yoe + era * 400 + (date->month <= 2);
+	date->hour = day_secs / 3600;
+	date->minute = day_secs / 60 % 60;
+	date->second = day_secs % 60;
+}
+
 int syscon_rtc_set_count(uint32_t count)
 {
 	return syscon_cmd(SYSCON_CMD_RTC_SET_COUNT, &count, sizeof(count),

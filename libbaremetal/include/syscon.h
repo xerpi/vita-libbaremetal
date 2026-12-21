@@ -85,6 +85,19 @@ int syscon_rtc_get_count(uint32_t *count);
  */
 int syscon_rtc_get_time(uint64_t *time_us);
 int syscon_rtc_set_count(uint32_t count);
+
+/* A clock time as a UTC date */
+struct syscon_rtc_date {
+	uint16_t year;
+	uint8_t month; /* 1 to 12 */
+	uint8_t day;   /* 1 to 31 */
+	uint8_t hour;
+	uint8_t minute;
+	uint8_t second;
+};
+
+/* Split a time in microseconds since 0001-01-01 00:00 UTC into its date */
+void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);
 /*
  * Set the clock, in microseconds since 0001-01-01 00:00 UTC: restart the
  * counter, add what it had counted to the carry, and keep the time as the new
