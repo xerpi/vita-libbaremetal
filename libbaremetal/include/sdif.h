@@ -57,6 +57,14 @@ struct sdif_device {
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
 bool sdif_is_card_inserted(enum sdif_host host);
+/* Turn the card clock and the slot power off, sdif_init() turns them on */
+void sdif_power_off(enum sdif_host host);
+/*
+ * Make the card detect follow inserted instead of the pin, to test the
+ * insert and remove handling without touching the slot. A reset of the
+ * host, as sdif_init() does, goes back to the pin.
+ */
+void sdif_set_card_detect_test(enum sdif_host host, bool enable, bool inserted);
 /*
  * Give the device count ADMA2 descriptors for its sector transfers, after
  * sdif_init(). The table stays the caller's: it must be 4 byte aligned,

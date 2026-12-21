@@ -52,13 +52,16 @@
 #define SDHCI_CARD_STATE_STABLE	    BIT(17)
 #define SDHCI_CARD_DETECT_PIN_LEVEL BIT(18)
 
-#define SDHCI_HOST_CONTROL  0x28
-#define SDHCI_CTRL_4BITBUS  BIT(1)
-#define SDHCI_CTRL_HISPD    BIT(2)
-#define SDHCI_CTRL_8BITBUS  BIT(5)
+#define SDHCI_HOST_CONTROL    0x28
+#define SDHCI_CTRL_4BITBUS    BIT(1)
+#define SDHCI_CTRL_HISPD      BIT(2)
+#define SDHCI_CTRL_8BITBUS    BIT(5)
+/* The card detect follows CDTEST_INS instead of the pin, section 2.2.11 */
+#define SDHCI_CTRL_CDTEST_INS BIT(6)
+#define SDHCI_CTRL_CDTEST_EN  BIT(7)
 /* DMA select in bits 3 and 4 */
-#define SDHCI_CTRL_DMA_MASK (3 << 3)
-#define SDHCI_CTRL_ADMA32   (2 << 3)
+#define SDHCI_CTRL_DMA_MASK   (3 << 3)
+#define SDHCI_CTRL_ADMA32     (2 << 3)
 
 #define SDHCI_POWER_CONTROL 0x29
 #define SDHCI_POWER_ON	    BIT(0)

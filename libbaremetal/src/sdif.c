@@ -1617,3 +1617,35 @@ int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
 
 	return SDIF_ERROR_OK;
 }
+
+void sdif_power_off(enum sdif_host host)
+{
+	if (host >= SDIF_HOST__MAX)
+		return;
+
+	sdhci_writew(host,
+		     sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
+			     ~SDHCI_CLOCK_CARD_EN,
+		     SDHCI_CLOCK_CONTROL);
+	sdhci_writeb(host,
+		     sdhci_readb(host, SDHCI_POWER_CONTROL) & ~SDHCI_POWER_ON,
+		     SDHCI_POWER_CONTROL);
+	if (sdif_hosts[host].set_power)
+		sdif_hosts[host].set_power(false);
+}
+
+void sdif_set_card_detect_test(enum sdif_host host, bool enable, bool inserted)
+{
+	uint8_t ctrl;
+
+	if (host >= SDIF_HOST__MAX)
+		return;
+
+	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+	ctrl &= ~(SDHCI_CTRL_CDTEST_EN | SDHCI_CTRL_CDTEST_INS);
+	if (enable)
+		ctrl |= SDHCI_CTRL_CDTEST_EN;
+	if (enable && inserted)
+		ctrl |= SDHCI_CTRL_CDTEST_INS;
+	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+}
