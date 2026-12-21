@@ -264,7 +264,7 @@ static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
  * True if the panel is out of sleep and showing a picture, which is how the
  * boot loader usually leaves it. Then the init lists can be skipped.
  */
-static bool lcd_display_is_on(void)
+static bool lcd_left_on(void)
 {
 	uint8_t mode;
 
@@ -357,7 +357,7 @@ int lcd_init(struct lcd *lcd)
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_OLED_LCD);
 	gpio_port_set(GPIO_BUS_1, GPIO1_PORT_LCD);
 
-	already_on = lcd_display_is_on();
+	already_on = lcd_left_on();
 
 	/* Give the panel time to come out of reset */
 	if (!already_on)
