@@ -122,6 +122,7 @@ static inline uint32_t le_u32_load(const void *addr)
 	return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+/* Big endian 64 bit values in a single access, addr must be 8 byte aligned */
 static inline uint64_t be_u64_load(const void *addr)
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
