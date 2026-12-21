@@ -6,7 +6,9 @@
 #include <stdint.h>
 
 /* Brightness scale of oled_set_brightness(), 0 turns the display off */
-#define OLED_BRIGHTNESS_MAX 0x10000
+#define OLED_BRIGHTNESS_MAX  0x10000
+/* Where oled_init() starts, the second dimmest level */
+#define OLED_BRIGHTNESS_INIT 0x800
 
 struct oled_panel;
 
