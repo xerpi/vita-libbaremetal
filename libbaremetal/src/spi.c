@@ -55,6 +55,17 @@ static void spi_clear_mode(void *base)
 	dsb();
 }
 
+void spi_suspend(enum spi_bus bus)
+{
+	dsb();
+	pervasive_spi_clock_disable(bus);
+}
+
+void spi_resume(enum spi_bus bus)
+{
+	pervasive_spi_clock_enable(bus);
+}
+
 int spi_init(enum spi_bus bus)
 {
 	spi_power_on(bus);
