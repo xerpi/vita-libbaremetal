@@ -203,6 +203,19 @@
 #define MS_SYS_PAR8   0x40
 #define MS_SYS_SERIAL 0x80
 
+/* The bus modes of ms_set_bus_mode() */
+enum msif_bus_mode : uint32_t {
+	MSIF_BUS_MODE_SERIAL = 1,
+	MSIF_BUS_MODE_PARALLEL_LEGACY = 3, /* A Memory Stick before PRO */
+	MSIF_BUS_MODE_PARALLEL_4 = 4,
+	MSIF_BUS_MODE_PARALLEL_8 = 5,
+};
+
+/* The interface clock for each bus mode, see pervasive_msif_set_clock() */
+#define MSIF_CLOCK_SERIAL     (PERVASIVE_MSIF_CLOCK_FLAG | 0)
+#define MSIF_CLOCK_PARALLEL_4 (PERVASIVE_MSIF_CLOCK_FLAG | 1)
+#define MSIF_CLOCK_PARALLEL_8 (PERVASIVE_MSIF_CLOCK_FLAG | 2)
+
 /*
  * How many times to read the status and INT registers before giving up.
  * Both last about 4 s, longer than the slowest card command takes.
@@ -886,30 +899,30 @@ static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
 	return ret;
 }
 
-static void msif_set_clock_for_bus_mode(uint32_t bus_mode)
+static void msif_set_clock_for_bus_mode(enum msif_bus_mode bus_mode)
 {
 	uint32_t clock;
 
-	if (bus_mode == 1)
-		clock = 4;
-	else if (bus_mode <= 4)
-		clock = 5;
+	if (bus_mode == MSIF_BUS_MODE_SERIAL)
+		clock = MSIF_CLOCK_SERIAL;
+	else if (bus_mode <= MSIF_BUS_MODE_PARALLEL_4)
+		clock = MSIF_CLOCK_PARALLEL_4;
 	else
-		clock = 6;
+		clock = MSIF_CLOCK_PARALLEL_8;
 
 	pervasive_msif_set_clock(clock);
 }
 
-static void msif_set_bus_mode(uint32_t bus_mode)
+static void msif_set_bus_mode(enum msif_bus_mode bus_mode)
 {
 	uint16_t val;
 
 	val = read16(MSIF_BASE + MSIF_REG_SYSTEM);
 
 	val &= ~(MSIF_SYSTEM_SERIAL | MSIF_SYSTEM_PAR8);
-	if (bus_mode == 1)
+	if (bus_mode == MSIF_BUS_MODE_SERIAL)
 		val |= MSIF_SYSTEM_SERIAL;
-	else if (bus_mode == 5)
+	else if (bus_mode == MSIF_BUS_MODE_PARALLEL_8)
 		val |= MSIF_SYSTEM_PAR8;
 
 	write16(val, MSIF_BASE + MSIF_REG_SYSTEM);
@@ -917,21 +930,22 @@ static void msif_set_bus_mode(uint32_t bus_mode)
 	msif_set_clock_for_bus_mode(bus_mode);
 }
 
-static int ms_set_bus_mode(uint32_t bus_mode)
+static int ms_set_bus_mode(enum msif_bus_mode bus_mode)
 {
 	uint8_t sys_param;
 	int ret;
 
 	switch (bus_mode) {
-	case 1:
+	case MSIF_BUS_MODE_SERIAL:
 		sys_param = MS_SYS_SERIAL;
 		break;
-	case 3:
+	case MSIF_BUS_MODE_PARALLEL_LEGACY:
 		sys_param = MS_SYS_SERIAL | MS_SYS_PAM;
 		break;
-	case 4:
+	case MSIF_BUS_MODE_PARALLEL_4:
 		sys_param = MS_SYS_PAR4;
 		break;
+	case MSIF_BUS_MODE_PARALLEL_8:
 	default:
 		sys_param = MS_SYS_PAR8;
 		break;
@@ -983,7 +997,7 @@ static int msif_reset(void)
 	uint16_t tmp;
 	int ret;
 
-	msif_set_clock_for_bus_mode(1);
+	msif_set_clock_for_bus_mode(MSIF_BUS_MODE_SERIAL);
 
 	ret = msif_seq_reset();
 	if (ret)
@@ -1274,7 +1288,7 @@ int msif_setup(const uint8_t key[32])
 	/*
 	 * Switch to parallel 4 mode.
 	 */
-	ret = ms_set_bus_mode(4);
+	ret = ms_set_bus_mode(MSIF_BUS_MODE_PARALLEL_4);
 	if (ret)
 		return ret;
 
