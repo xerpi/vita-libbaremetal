@@ -43,6 +43,9 @@
 /* The SD spec gives a card 1 s to finish powering up after ACMD41 */
 #define SDIF_SD_OP_COND_TIMEOUT_MS 1000
 
+/* Most CMD3 sent for an SD card to publish an address other than 0 */
+#define SDIF_SD_RCA_TRIES 8
+
 /* The SDIO spec gives a card 1 s to finish powering up */
 #define SDIF_SDIO_OP_COND_TIMEOUT_MS 1000
 /* Most CIS tuples looked at for the manufacturer ids */
@@ -1066,6 +1069,8 @@ static int sdif_sd_send_op_cond(struct sdif_device *dev)
 			return ret;
 		if (cmd.response[0] & MMC_OCR_BUSY) {
 			dev->ocr = cmd.response[0];
+			if (!dev->version)
+				dev->version = SD_VERSION_1;
 			return 0;
 		}
 		mdelay(1);
@@ -1074,13 +1079,58 @@ static int sdif_sd_send_op_cond(struct sdif_device *dev)
 	return SDIF_ERROR_TIMEOUT;
 }
 
+/* A field of a 128 bit register held bits 127:96 first, like the CSD */
+static uint32_t sdif_reg_bits(const uint32_t reg[4], uint32_t start,
+			      uint32_t size)
+{
+	const uint32_t word = 3 - start / 32;
+	const uint32_t shift = start % 32;
+	uint32_t bits = reg[word] >> shift;
+
+	if (shift + size > 32)
+		bits |= reg[word - 1] << (32 - shift);
+
+	return size < 32 ? bits & (BIT(size) - 1) : bits;
+}
+
+/* The size of an SD card from its CSD, up to 2 TiB */
+static int sdif_sd_read_capacity(struct sdif_device *dev)
+{
+	const uint32_t *csd = dev->csd;
+	uint64_t sectors;
+
+	switch (sdif_reg_bits(csd, SD_CSD_STRUCTURE)) {
+	case SD_CSD_STRUCTURE_V1: {
+		const uint64_t blocks =
+			(uint64_t)(sdif_reg_bits(csd, SD_CSD_C_SIZE_V1) + 1)
+			<< (sdif_reg_bits(csd, SD_CSD_C_SIZE_MULT) + 2);
+
+		sectors = (blocks << sdif_reg_bits(csd, SD_CSD_READ_BL_LEN)) /
+			  SDIF_SECTOR_SIZE;
+		break;
+	}
+	case SD_CSD_STRUCTURE_V2:
+		/* In units of 512 KiB */
+		sectors = (uint64_t)(sdif_reg_bits(csd, SD_CSD_C_SIZE_V2) + 1)
+			  << 10;
+		break;
+	default:
+		return SDIF_ERROR_NOTSUPP;
+	}
+
+	dev->sectors = sectors > UINT32_MAX ? UINT32_MAX : (uint32_t)sectors;
+	return 0;
+}
+
 /*
- * Power up an SD card. A card from version 2 of the spec echoes CMD8, an
- * older card or an MMC does not, and only an SD card answers ACMD41.
+ * Power up an SD card, then identify it, take the address it publishes and
+ * select it. A card from version 2 of the spec echoes CMD8, an older card or
+ * an MMC does not, and only an SD card answers ACMD41.
  */
 static int sdif_sd_identify(struct sdif_device *dev)
 {
 	const enum sdif_host host = dev->host;
+	struct mmc_cmd cmd;
 	int ret;
 
 	ret = sdif_mmc_go_idle(host);
@@ -1093,7 +1143,58 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	if (ret && ret != SDIF_ERROR_TIMEOUT)
 		return ret;
 
-	return sdif_sd_send_op_cond(dev);
+	ret = sdif_sd_send_op_cond(dev);
+	if (ret)
+		return ret;
+
+	cmd.cmdidx = MMC_CMD_ALL_SEND_CID;
+	cmd.cmdarg = 0;
+	cmd.resp_type = MMC_RSP_R2;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+	memcpy(dev->cid, cmd.response, sizeof(dev->cid));
+
+	/* Address 0 is reserved, the card publishes another on the next CMD3 */
+	for (int i = 0; i < SDIF_SD_RCA_TRIES && !dev->rca; i++) {
+		cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
+		cmd.cmdarg = 0;
+		cmd.resp_type = MMC_RSP_R6;
+		ret = sdif_send_cmd(host, &cmd, nullptr);
+		if (ret)
+			return ret;
+		dev->rca = cmd.response[0] >> 16;
+	}
+	if (!dev->rca)
+		return SDIF_ERROR_COMM;
+
+	cmd.cmdidx = MMC_CMD_SEND_CSD;
+	cmd.cmdarg = dev->rca << 16;
+	cmd.resp_type = MMC_RSP_R2;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+	memcpy(dev->csd, cmd.response, sizeof(dev->csd));
+
+	ret = sdif_sd_read_capacity(dev);
+	if (ret)
+		return ret;
+
+	cmd.cmdidx = MMC_CMD_SELECT_CARD;
+	cmd.cmdarg = dev->rca << 16;
+	cmd.resp_type = MMC_RSP_R1;
+	ret = sdif_send_cmd(host, &cmd, nullptr);
+	if (ret)
+		return ret;
+
+	/* A standard capacity card is addressed in bytes, with blocks of 512 */
+	if (dev->ocr & SD_OCR_CCS)
+		return 0;
+
+	cmd.cmdidx = MMC_CMD_SET_BLOCKLEN;
+	cmd.cmdarg = SDIF_SECTOR_SIZE;
+	cmd.resp_type = MMC_RSP_R1;
+	return sdif_send_cmd(host, &cmd, nullptr);
 }
 
 /*

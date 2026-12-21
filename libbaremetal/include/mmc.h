@@ -20,6 +20,7 @@
 #define MMC_CMD_SEND_CSD		9
 #define MMC_CMD_STOP_TRANSMISSION	12
 #define MMC_CMD_SEND_STATUS		13
+#define MMC_CMD_SET_BLOCKLEN		16
 #define MMC_CMD_READ_SINGLE_BLOCK	17
 #define MMC_CMD_READ_MULTIPLE_BLOCK	18
 #define MMC_CMD_SEND_TUNING_BLOCK	19
@@ -77,7 +78,21 @@
 #define SD_VERSION(major, minor, change)             \
 	(SD_VERSION_SD | ((uint32_t)(major) << 16) | \
 	 ((uint32_t)(minor) << 8) | (uint32_t)(change))
+#define SD_VERSION_1 SD_VERSION(1, 0, 0)
 #define SD_VERSION_2 SD_VERSION(2, 0, 0)
+
+/*
+ * SD CSD fields as the bit they start at and their width, and the
+ * structure versions: 1 for standard capacity, 2 for high and extended
+ */
+#define SD_CSD_STRUCTURE    126, 2
+#define SD_CSD_CCC	    84, 12
+#define SD_CSD_READ_BL_LEN  80, 4
+#define SD_CSD_C_SIZE_V1    62, 12
+#define SD_CSD_C_SIZE_MULT  47, 3
+#define SD_CSD_C_SIZE_V2    48, 22
+#define SD_CSD_STRUCTURE_V1 0
+#define SD_CSD_STRUCTURE_V2 1
 
 struct mmc_cmd {
 	uint16_t cmdidx;

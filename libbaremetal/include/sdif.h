@@ -40,7 +40,7 @@ struct sdif_device {
 	uint32_t ocr;	   /* The MMC or SDIO OCR, MMC_OCR_* and more */
 	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
-	uint32_t sectors;  /* MMC user area in 512 byte sectors, else 0 */
+	uint32_t sectors;  /* MMC user area or SD card, in 512 byte sectors */
 	uint8_t card_type; /* EXT_CSD CARD_TYPE, the MMC bus speeds */
 	uint32_t clock_hz; /* The bus clock after sdif_init() */
 	uint8_t bus_width; /* And its width, 1, 4 or 8 bits */
@@ -81,15 +81,15 @@ int sdif_io_read_byte(const struct sdif_device *dev, uint8_t function,
 int sdif_io_write_byte(const struct sdif_device *dev, uint8_t function,
 		       uint32_t addr, uint8_t value);
 /*
- * Read count sectors of the MMC user area into buf, after sdif_init(). buf
+ * Read count sectors of the MMC user area or SD card into buf, after sdif_init(). buf
  * may have any alignment. A count of 0 returns SDIF_ERROR_OK, a range past
  * the end SDIF_ERROR_ARGUMENT.
  */
 int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 		      uint32_t count, void *buf);
 /*
- * Write count sectors of the MMC user area from buf, after sdif_init(), and
- * wait until the MMC has programmed them. Same rules as sdif_read_sectors().
+ * Write count sectors of the MMC user area or SD card from buf, after
+ * sdif_init(), and wait until the card has programmed them. Same rules as sdif_read_sectors().
  */
 int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
 		       uint32_t count, const void *buf);
