@@ -428,6 +428,28 @@ int syscon_motion_set_power(bool enable)
 			  nullptr, 0);
 }
 
+static int syscon_set_power(uint16_t cmd, bool enable)
+{
+	const uint8_t param = enable;
+
+	return syscon_cmd(cmd, &param, sizeof(param), nullptr, 0);
+}
+
+int syscon_acc_usb_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_ACC_USB_SET_POWER, enable);
+}
+
+int syscon_multi_cn_usb_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_MULTI_CN_USB_SET_POWER, enable);
+}
+
+int syscon_dolce_usb_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_DOLCE_USB_SET_POWER, enable);
+}
+
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state)
 {
 	const uint8_t params[2] = { state, device };

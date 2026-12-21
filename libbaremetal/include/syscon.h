@@ -41,9 +41,12 @@
 #define SYSCON_CMD_SET_HDMI_CDC_HPD	      0x886
 #define SYSCON_CMD_MOTION_SET_POWER	      0x887
 #define SYSCON_CMD_GC_SET_POWER		      0x888
+#define SYSCON_CMD_ACC_USB_SET_POWER	      0x889
 #define SYSCON_CMD_WLAN_BT_SET_POWER	      0x88A
 #define SYSCON_CMD_CTRL_DEVICE_RESET	      0x88F
 #define SYSCON_CMD_MSIF_SET_POWER	      0x89B
+#define SYSCON_CMD_MULTI_CN_USB_SET_POWER     0x89C
+#define SYSCON_CMD_DOLCE_USB_SET_POWER	      0x8C5
 
 /* Devices for syscon_ctrl_device_reset() */
 #define SYSCON_DEVICE_MOTION  0x02
@@ -161,6 +164,14 @@ void syscon_msif_set_power(bool enable);
 void syscon_gc_set_power(bool enable);
 void syscon_wlan_bt_set_power(bool enable);
 int syscon_motion_set_power(bool enable);
+/*
+ * VBUS of the USB host ports: the accessory port of the handhelds on bus 0,
+ * the multi connector on bus 2 when it works as a host,
+ * and the device on bus 2 of the PSTV. See ehci.h.
+ */
+int syscon_acc_usb_set_power(bool enable);
+int syscon_multi_cn_usb_set_power(bool enable);
+int syscon_dolce_usb_set_power(bool enable);
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 
 /*
