@@ -209,6 +209,11 @@
 #define MS_IF_MODE_PRO		0x00
 #define MS_IF_MODE_PRO_HG	0x07
 
+/* The interface clock for each bus mode, see pervasive_msif_set_clock() */
+#define MSIF_CLOCK_SERIAL     (PERVASIVE_MSIF_CLOCK_FLAG | 0)
+#define MSIF_CLOCK_PARALLEL_4 (PERVASIVE_MSIF_CLOCK_FLAG | 1)
+#define MSIF_CLOCK_PARALLEL_8 (PERVASIVE_MSIF_CLOCK_FLAG | 2)
+
 #define MS_SYS_PAM    0x08
 #define MS_SYS_PAR4   0x00
 #define MS_SYS_PAR8   0x40
@@ -224,17 +229,12 @@ enum ms_media {
 };
 
 /* The bus modes of ms_set_bus_mode() */
-enum msif_bus_mode : uint32_t {
-	MSIF_BUS_MODE_SERIAL = 1,
-	MSIF_BUS_MODE_PARALLEL_LEGACY = 3, /* A Memory Stick before PRO */
-	MSIF_BUS_MODE_PARALLEL_4 = 4,
-	MSIF_BUS_MODE_PARALLEL_8 = 5,
+enum msif_bus_mode {
+	MSIF_BUS_MODE_SERIAL,
+	MSIF_BUS_MODE_PARALLEL_LEGACY, /* 4 bits, a Memory Stick before PRO */
+	MSIF_BUS_MODE_PARALLEL_4,
+	MSIF_BUS_MODE_PARALLEL_8,
 };
-
-/* The interface clock for each bus mode, see pervasive_msif_set_clock() */
-#define MSIF_CLOCK_SERIAL     (PERVASIVE_MSIF_CLOCK_FLAG | 0)
-#define MSIF_CLOCK_PARALLEL_4 (PERVASIVE_MSIF_CLOCK_FLAG | 1)
-#define MSIF_CLOCK_PARALLEL_8 (PERVASIVE_MSIF_CLOCK_FLAG | 2)
 
 /*
  * How many times to read the status and INT registers before giving up.
@@ -915,12 +915,19 @@ static void msif_set_clock_for_bus_mode(enum msif_bus_mode bus_mode)
 {
 	uint32_t clock;
 
-	if (bus_mode == MSIF_BUS_MODE_SERIAL)
+	switch (bus_mode) {
+	case MSIF_BUS_MODE_SERIAL:
 		clock = MSIF_CLOCK_SERIAL;
-	else if (bus_mode <= MSIF_BUS_MODE_PARALLEL_4)
+		break;
+	case MSIF_BUS_MODE_PARALLEL_LEGACY:
+	case MSIF_BUS_MODE_PARALLEL_4:
 		clock = MSIF_CLOCK_PARALLEL_4;
-	else
+		break;
+	case MSIF_BUS_MODE_PARALLEL_8:
+	default:
 		clock = MSIF_CLOCK_PARALLEL_8;
+		break;
+	}
 
 	pervasive_msif_set_clock(clock);
 }
