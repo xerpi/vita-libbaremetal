@@ -51,6 +51,16 @@ size_t strlen(const char *str)
 	return s - str;
 }
 
+char *strchr(const char *s, int c)
+{
+	for (;; s++) {
+		if (*s == (char)c)
+			return (char *)s;
+		if (!*s)
+			return nullptr;
+	}
+}
+
 /* The character output of printf and vprintf. There is no console, so drop it. */
 void putchar_(char c)
 {
