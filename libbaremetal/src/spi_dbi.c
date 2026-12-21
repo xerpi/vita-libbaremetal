@@ -23,13 +23,13 @@ struct spi_dbi_cmd {
 	uint8_t data[];
 };
 
+/* Parameter slots for spi_dbi_command_read() */
+static const uint8_t spi_dbi_zeros[SPI_DBI_READ_MAX];
+
 /*
  * Append a 9 bit word to the bit buffer and push every complete 16 bit
  * half word to the TX FIFO.
  */
-/* Parameter slots for spi_dbi_command_read() */
-static const uint8_t spi_dbi_zeros[SPI_DBI_READ_MAX];
-
 static inline bool spi_dbi_push_word(enum spi_bus bus, uint32_t *tmpbuff,
 				     uint32_t *tmpbuff_size, uint32_t word)
 {
