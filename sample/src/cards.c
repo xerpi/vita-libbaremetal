@@ -1,0 +1,285 @@
+/* SPDX-License-Identifier: MIT */
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+#include <baremetal/msif.h>
+#include <baremetal/pervasive.h>
+#include <baremetal/syscon.h>
+#include <baremetal/timer.h>
+#include <baremetal/utils.h>
+#include "cards.h"
+#include "sample_log.h"
+#include "screen.h"
+
+static const uint8_t msif_key[32] = {
+	0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5, 0x2F, 0x4F, 0xA2, 0x8B,
+	0x27, 0xE3, 0x2F, 0xCD, 0xD7, 0xE0, 0x04, 0x8D, 0x44, 0x3D, 0x63,
+	0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55, 0x41, 0xD9, 0x2E, 0xC4,
+};
+
+/* Sectors read through the FIFO and by DMA to compare the two */
+#define MSIF_TEST_SECTORS 64
+#define EMMC_TEST_SECTORS 64
+
+static alignas(MSIF_DMA_ALIGN) uint8_t
+	msif_fifo_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
+static alignas(MSIF_DMA_ALIGN) uint8_t
+	msif_dma_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
+
+/* ADMA2 descriptors for the eMMC, 32 move up to 4096 sectors per command */
+static alignas(SDHCI_ADMA2_ALIGN) struct sdhci_adma2_desc emmc_dma_desc[32];
+
+static alignas(SDHCI_ADMA2_ALIGN) uint8_t
+	emmc_fifo_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
+static alignas(SDHCI_ADMA2_ALIGN) uint8_t
+	emmc_dma_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
+
+/* Read the first sectors through the FIFO and with DMA, then compare */
+static void msif_test_dma(void)
+{
+	uint32_t start, fifo_us, dma_us;
+	bool same;
+	int ret;
+
+	start = timer_get_us();
+	for (int i = 0; i < MSIF_TEST_SECTORS; i++)
+		msif_read_sector(i, &msif_fifo_buf[i * MS_SECTOR_SIZE]);
+	fifo_us = timer_get_us() - start;
+
+	start = timer_get_us();
+	ret = msif_read_sectors(0, MSIF_TEST_SECTORS, msif_dma_buf);
+	dma_us = timer_get_us() - start;
+
+	if (ret) {
+		LOG("MS DMA read of %d sectors failed: %d\n", MSIF_TEST_SECTORS,
+		    ret);
+		return;
+	}
+
+	same = !memcmp(msif_fifo_buf, msif_dma_buf, sizeof(msif_dma_buf));
+
+	LOG("MS DMA read of %d sectors %s\n", MSIF_TEST_SECTORS,
+	    same ? "matches the FIFO read" : "differs from the FIFO read");
+	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
+}
+
+/*
+ * Authenticate an inserted memory card, read its first sector, compare the
+ * FIFO and DMA reads and list its partitions
+ */
+static struct ms_result ms_test(void)
+{
+	struct ms_result res = {};
+	uint8_t sector[MS_SECTOR_SIZE];
+	int ret;
+
+	if (!pervasive_removable_memory_get_card_insert_state() ||
+	    msif_key[0] == 0) {
+		return res;
+	}
+
+	msif_init();
+	syscon_msif_set_power(true);
+	res.powered = true;
+
+	ret = msif_setup(msif_key);
+	if (ret == MSIF_OK)
+		ret = msif_read_sector(0, sector);
+	if (ret != MSIF_OK) {
+		res.parts.ret = ret;
+		LOG("MS setup or first read failed: %d\n", ret);
+		return res;
+	}
+
+	LOG("MS auth done!\n");
+	LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
+	msif_test_dma();
+
+	/* The size is not known here, the table has it */
+	struct fat_disk disk;
+
+	fat_disk_msif(&disk, 0, UINT32_MAX);
+	disk.write = nullptr;
+	res.parts = volumes_list("Memory card", &disk);
+
+	return res;
+}
+
+/*
+ * Set up the eMMC, give it the ADMA2 descriptors and read its first sector.
+ * Then read the first sectors through the FIFO and by DMA, compare, and list
+ * its partitions.
+ */
+static struct emmc_result emmc_test(void)
+{
+	struct emmc_result res = {};
+	struct sdif_device emmc;
+	uint8_t sector[SDIF_SECTOR_SIZE];
+
+	res.ret = sdif_init(&emmc, SDIF_HOST_EMMC);
+	if (!res.ret) {
+		res.ret = sdif_set_dma_descriptors(&emmc, emmc_dma_desc,
+						   ARRAY_SIZE(emmc_dma_desc));
+	}
+	if (!res.ret)
+		res.ret = sdif_read_sectors(&emmc, 0, 1, sector);
+	if (res.ret) {
+		LOG("eMMC setup or first read failed: %d\n", res.ret);
+		return res;
+	}
+
+	res.sectors = emmc.sectors;
+	res.clock_hz = emmc.clock_hz;
+	res.bus_width = emmc.bus_width;
+	LOG("eMMC: %" PRIu32 " sectors, %" PRIu32 " Hz %u bit bus\n",
+	    emmc.sectors, emmc.clock_hz, emmc.bus_width);
+	LOG_BUFFER("eMMC sector 0:", sector, SDIF_SECTOR_SIZE);
+
+	sdif_set_dma(&emmc, false);
+	uint32_t start = timer_get_us();
+	const int fifo_ret =
+		sdif_read_sectors(&emmc, 0, EMMC_TEST_SECTORS, emmc_fifo_buf);
+	const uint32_t fifo_us = timer_get_us() - start;
+
+	sdif_set_dma(&emmc, true);
+	start = timer_get_us();
+	const int dma_ret =
+		sdif_read_sectors(&emmc, 0, EMMC_TEST_SECTORS, emmc_dma_buf);
+	const uint32_t dma_us = timer_get_us() - start;
+
+	res.ret = fifo_ret ? fifo_ret : dma_ret;
+	if (res.ret) {
+		LOG("eMMC read of %d sectors failed: %d\n", EMMC_TEST_SECTORS,
+		    res.ret);
+		return res;
+	}
+
+	res.same = !memcmp(emmc_fifo_buf, emmc_dma_buf, sizeof(emmc_dma_buf));
+	LOG("eMMC DMA read of %d sectors %s\n", EMMC_TEST_SECTORS,
+	    res.same ? "matches the FIFO read" : "differs from the FIFO read");
+	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
+
+	const struct fat_disk disk = volumes_sdif_disk(&emmc);
+
+	res.parts = volumes_list("eMMC", &disk);
+
+	return res;
+}
+
+/*
+ * Bring up the card in the game card slot and list its partitions. Game
+ * cards are MMC, and their data needs an authentication this sample does not
+ * do, so their reads fail. An SD card in an adapter reads like any other.
+ */
+static struct card_result gc_test(void)
+{
+	struct card_result res = {};
+
+	res.ret = sdif_init(&res.dev, SDIF_HOST_GC);
+	res.inserted = sdif_is_card_inserted(SDIF_HOST_GC);
+	if (!res.inserted) {
+		LOG("Game card: none\n");
+	} else if (res.ret) {
+		LOG("Game card init failed: %d\n", res.ret);
+	} else {
+		LOG("Game card: %s, %" PRIu32 " sectors, %" PRIu32
+		    " Hz %u bit bus\n",
+		    res.dev.version ? "SD" : "MMC", res.dev.sectors,
+		    res.dev.clock_hz, res.dev.bus_width);
+		const struct fat_disk disk = volumes_sdif_disk(&res.dev);
+
+		res.parts = volumes_list("Game card", &disk);
+	}
+
+	return res;
+}
+
+/* Power up the WLAN/BT chip and identify it, an SDIO card */
+static struct card_result wlan_test(void)
+{
+	struct card_result res = {};
+
+	res.ret = sdif_init(&res.dev, SDIF_HOST_WLAN_BT);
+	res.inserted = sdif_is_card_inserted(SDIF_HOST_WLAN_BT);
+	if (res.ret) {
+		LOG("WLAN/BT init failed: %d\n", res.ret);
+		return res;
+	}
+
+	LOG("WLAN/BT: vendor 0x%04X card 0x%04X, %u functions, %" PRIu32
+	    " Hz %u bit bus\n",
+	    res.dev.vendor, res.dev.device, res.dev.functions, res.dev.clock_hz,
+	    res.dev.bus_width);
+
+	return res;
+}
+
+void cards_probe(struct cards *cards)
+{
+	cards->ms = ms_test();
+	cards->emmc = emmc_test();
+	cards->gc = gc_test();
+	cards->wlan = wlan_test();
+}
+
+void cards_draw_info(const struct cards *cards)
+{
+	const struct emmc_result *emmc = &cards->emmc;
+	const struct card_result *gc = &cards->gc;
+	const struct card_result *wlan = &cards->wlan;
+
+	if (emmc->ret) {
+		screen_info(LINE_EMMC, "eMMC", "failed: %d", emmc->ret);
+	} else {
+		screen_info(LINE_EMMC, "eMMC",
+			    "%" PRIu32 " MiB, %" PRIu32
+			    " MHz %u bit, DMA %s FIFO",
+			    emmc->sectors / 2048, emmc->clock_hz / 1000000,
+			    emmc->bus_width,
+			    emmc->same ? "matches" : "differs from");
+	}
+
+	char game_card[TEXT_COLS];
+
+	if (!gc->inserted) {
+		snprintf(game_card, sizeof(game_card), "none");
+	} else if (gc->ret) {
+		snprintf(game_card, sizeof(game_card), "failed: %d", gc->ret);
+	} else {
+		snprintf(game_card, sizeof(game_card),
+			 "%s %" PRIu32 " MiB, %" PRIu32 " MHz %u bit",
+			 gc->dev.version ? "SD" : "MMC", gc->dev.sectors / 2048,
+			 gc->dev.clock_hz / 1000000, gc->dev.bus_width);
+	}
+	screen_info(LINE_CARDS, "Cards", "memory %s, game %s",
+		    pervasive_removable_memory_get_card_insert_state() ? "in"
+								       : "out",
+		    game_card);
+
+	char emmc_parts[TEXT_COLS], ms_parts[TEXT_COLS], gc_parts[TEXT_COLS];
+
+	volumes_format(emmc_parts, sizeof(emmc_parts), &emmc->parts,
+		       !emmc->ret);
+	volumes_format(ms_parts, sizeof(ms_parts), &cards->ms.parts,
+		       cards->ms.powered);
+	volumes_format(gc_parts, sizeof(gc_parts), &gc->parts,
+		       gc->inserted && !gc->ret);
+	screen_info(LINE_PARTS, "Parts", "eMMC %s, memory %s, game %s",
+		    emmc_parts, ms_parts, gc_parts);
+
+	if (wlan->ret) {
+		screen_info(LINE_WLAN, "WLAN/BT", "failed: %d", wlan->ret);
+	} else {
+		screen_info(LINE_WLAN, "WLAN/BT",
+			    "%04X:%04X, %u functions, %" PRIu32 " MHz %u bit",
+			    wlan->dev.vendor, wlan->dev.device,
+			    wlan->dev.functions, wlan->dev.clock_hz / 1000000,
+			    wlan->dev.bus_width);
+	}
+}
+
+void cards_fini(const struct cards *cards)
+{
+	if (cards->ms.powered)
+		syscon_msif_set_power(false);
+}
