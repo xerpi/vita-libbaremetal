@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "sysroot.h"
+#include "usb_phy.h"
 
 /*
  * USB 2.0 device controller, driven by polling. udc_init() sets up a bus,
@@ -268,8 +270,9 @@ struct udc_stats {
 struct udc {
 	enum udc_bus bus;
 	volatile void *base;
-	/* How the multi connector is wired, 0 when VBUS comes straight in */
-	int board;
+	/* How the multi connector is wired, none when VBUS comes straight in */
+	enum sysroot_multi_connector board;
+	struct usb_phy phy;
 	const struct udc_driver *driver;
 	enum udc_state state;
 	enum udc_speed speed;

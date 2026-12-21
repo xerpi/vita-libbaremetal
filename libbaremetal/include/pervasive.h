@@ -10,6 +10,10 @@
 #define PERVASIVE_SOC_REVISION_0    0x00000
 #define PERVASIVE_SOC_REVISION_1    0x00100
 
+/* What pervasive_usb_set_mode() takes: which controller drives the PHY */
+#define PERVASIVE_USB_MODE_HOST	  0
+#define PERVASIVE_USB_MODE_DEVICE 1
+
 uint32_t pervasive_get_soc_revision(void);
 
 void pervasive_uart_clock_enable(int port);
