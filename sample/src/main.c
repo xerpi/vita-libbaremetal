@@ -35,6 +35,8 @@ static const uint8_t msif_key[32] = {
 /* The UART the log goes out on, and the line on it that exits */
 #define SAMPLE_LOG_UART_BUS 0
 #define SAMPLE_UART_EXIT    "exit"
+/* Followed by the Unix time in seconds, sets the clock */
+#define SAMPLE_UART_TIME    "time "
 /* One pass of the main loop */
 #define SAMPLE_FRAME_US	    16000
 
@@ -323,7 +325,7 @@ struct sample_state {
 	uint8_t cec_history[CEC_HISTORY];
 	int cec_keys;
 	/* The line coming in on the UART, cut at its size */
-	char uart_line[8];
+	char uart_line[24];
 	size_t uart_len;
 };
 
@@ -579,11 +581,6 @@ static void draw_cec(struct cec_device *cec, struct sample_state *st)
 	draw_text(st, LINE_REMOTE_LAST, "%s", history);
 }
 
-/*
- * A line of SAMPLE_UART_EXIT on the UART exits as holding Power does, for a
- * console nobody is at. A whole line, so that noise on an unconnected RX pin
- * does not exit.
- */
 /* The date and time from the syscon clock, in UTC */
 static void draw_clock(struct sample_state *st)
 {
@@ -618,11 +615,42 @@ static void draw_clock(struct sample_state *st)
 		  day_secs % 60, count);
 }
 
+/* Set the clock from a line of SAMPLE_UART_TIME and the Unix time */
+static void sample_uart_set_time(const char *digits, size_t len)
+{
+	uint64_t secs = 0;
+
+	/* Twelve digits reach far past what the base can hold */
+	if (!len || len > 12) {
+		LOG("Bad time on the UART line\n");
+		return;
+	}
+	for (size_t i = 0; i < len; i++) {
+		if (digits[i] < '0' || digits[i] > '9') {
+			LOG("Bad time on the UART line\n");
+			return;
+		}
+		secs = secs * 10 + (digits[i] - '0');
+	}
+
+	if (syscon_rtc_set_time(secs * 1000000 + SYSCON_RTC_UNIX_EPOCH_US) < 0)
+		LOG("Setting the clock failed\n");
+	else
+		LOG("Clock set to %llu\n", (unsigned long long)secs);
+}
+
+/*
+ * A line of SAMPLE_UART_EXIT on the UART exits as holding Power does, for a
+ * console nobody is at. A whole line, so that noise on an unconnected RX pin
+ * does not exit. A line of SAMPLE_UART_TIME sets the clock.
+ */
 static bool sample_uart_exit(struct sample_state *st)
 {
+	const size_t time_len = strlen(SAMPLE_UART_TIME);
+
 	while (uart_read_fifo_data_available(SAMPLE_LOG_UART_BUS)) {
 		const char c = uart_read(SAMPLE_LOG_UART_BUS);
-		bool exit;
+		const size_t len = st->uart_len;
 
 		if (c != '\r' && c != '\n') {
 			if (st->uart_len < sizeof(st->uart_line))
@@ -630,13 +658,16 @@ static bool sample_uart_exit(struct sample_state *st)
 			continue;
 		}
 
-		exit = st->uart_len == strlen(SAMPLE_UART_EXIT) &&
-		       memcmp(st->uart_line, SAMPLE_UART_EXIT, st->uart_len) ==
-			       0;
 		st->uart_len = 0;
-		if (exit) {
+		if (len == strlen(SAMPLE_UART_EXIT) &&
+		    memcmp(st->uart_line, SAMPLE_UART_EXIT, len) == 0) {
 			LOG("Exit line on the UART\n");
 			return true;
+		}
+		if (len >= time_len &&
+		    memcmp(st->uart_line, SAMPLE_UART_TIME, time_len) == 0) {
+			sample_uart_set_time(&st->uart_line[time_len],
+					     len - time_len);
 		}
 	}
 	return false;
