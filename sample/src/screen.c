@@ -28,7 +28,7 @@ void screen_label(const struct screen *screen, int line, const char *label)
 void screen_info(const struct screen *screen, int line, const char *label,
 		 const char *fmt, ...)
 {
-	char buf[TEXT_COLS];
+	char buf[VALUE_COLS + 1];
 	va_list args;
 
 	va_start(args, fmt);
@@ -48,7 +48,7 @@ void screen_clear_info(const struct screen *screen, int line)
 void screen_text(struct screen *screen, int line, const char *fmt, ...)
 {
 	char *old = screen->text[line];
-	char buf[TEXT_COLS];
+	char buf[VALUE_COLS + 1];
 	int len, old_len;
 	va_list args;
 

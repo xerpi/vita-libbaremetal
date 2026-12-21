@@ -38,7 +38,7 @@ void usb_host_init(struct usb_host *host)
 
 void usb_host_draw_label(const struct screen *screen)
 {
-	screen_label(screen, LINE_USB_HOST, "Host");
+	screen_label(screen, LINE_USB_HOST, "USB Host");
 }
 
 void usb_host_poll(struct screen *screen, struct usb_host *host)

@@ -54,8 +54,10 @@ enum screen_line {
 #define TEXT_W	     (SCREEN_WIDTH - 2 * TEXT_X)
 #define TEXT_COLS    64
 /* A grey label, then the value from this column */
-#define LABEL_COLS   8
+#define LABEL_COLS   9
 #define VALUE_X	     (TEXT_X + LABEL_COLS * 16)
+/* As many value characters as fit before the right edge */
+#define VALUE_COLS   (TEXT_W / 16 - LABEL_COLS)
 /* The top of the boxes under the text */
 #define BOX_Y	     LINE(TEXT_LINES + 1)
 

@@ -93,6 +93,8 @@ static void sample_init_display(struct sample_state *st)
 	if (st->screen.fb.width > SCREEN_WIDTH) {
 		st->screen.fb.addr += 4 * (HDMI_MARGIN_Y * st->screen.fb.pitch +
 					   HDMI_MARGIN_X);
+		st->screen.fb.width -= 2 * HDMI_MARGIN_X;
+		st->screen.fb.height -= 2 * HDMI_MARGIN_Y;
 	}
 }
 
@@ -130,7 +132,7 @@ static void sample_draw_layout(const struct sample_state *st,
 	if (st->handheld) {
 		input_draw_handheld_layout(screen);
 		screen_label(screen, LINE_USB, "USB");
-		screen_label(screen, LINE_USB_INPUT, "Input");
+		screen_label(screen, LINE_USB_INPUT, "UART RX");
 	} else {
 		usb_host_draw_label(screen);
 	}

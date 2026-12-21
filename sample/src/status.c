@@ -53,13 +53,15 @@ static void describe_battery(char *text, size_t size)
 		temperature = battery.temperature;
 		if (temperature < 0)
 			temperature = -temperature;
+		/* Short enough for the screen, volts and tenths of degrees */
 		snprintf(text, size,
-			 "%u%% %s, %u/%u mAh %u mV %d mA %s%d.%02d C",
+			 "%u%% %s %u/%u mAh %u.%02u V %d mA %s%d.%d C",
 			 battery.percent, battery_state(&battery),
 			 battery.remain_mah, battery.full_mah,
-			 battery.voltage_mv, battery.current_ma,
+			 battery.voltage_mv / 1000,
+			 battery.voltage_mv % 1000 / 10, battery.current_ma,
 			 battery.temperature < 0 ? "-" : "", temperature / 100,
-			 temperature % 100);
+			 temperature % 100 / 10);
 	}
 }
 
