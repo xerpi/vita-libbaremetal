@@ -59,7 +59,7 @@ static int fat_msif_read(const void *ctx, uint32_t sector, uint32_t count,
 			return ret;
 		sector += n;
 		count -= n;
-		ptr += n * MS_SECTOR_SIZE;
+		ptr += n * MSIF_SECTOR_SIZE;
 	}
 	return 0;
 }
@@ -80,7 +80,7 @@ static int fat_msif_write(const void *ctx, uint32_t sector, uint32_t count,
 			return ret;
 		sector += n;
 		count -= n;
-		ptr += n * MS_SECTOR_SIZE;
+		ptr += n * MSIF_SECTOR_SIZE;
 	}
 	return 0;
 }

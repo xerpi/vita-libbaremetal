@@ -22,9 +22,9 @@ static const uint8_t msif_key[32] = {
 #define EMMC_TEST_SECTORS 64
 
 static alignas(MSIF_DMA_ALIGN) uint8_t
-	msif_fifo_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
+	msif_fifo_buf[MSIF_TEST_SECTORS * MSIF_SECTOR_SIZE];
 static alignas(MSIF_DMA_ALIGN) uint8_t
-	msif_dma_buf[MSIF_TEST_SECTORS * MS_SECTOR_SIZE];
+	msif_dma_buf[MSIF_TEST_SECTORS * MSIF_SECTOR_SIZE];
 
 /* ADMA2 descriptors for the eMMC, 32 move up to 4096 sectors per command */
 static alignas(SDHCI_ADMA2_ALIGN) struct sdhci_adma2_desc emmc_dma_desc[32];
@@ -43,7 +43,7 @@ static void msif_test_dma(void)
 
 	start = timer_get_us();
 	for (int i = 0; i < MSIF_TEST_SECTORS; i++)
-		msif_read_sector(i, &msif_fifo_buf[i * MS_SECTOR_SIZE]);
+		msif_read_sector(i, &msif_fifo_buf[i * MSIF_SECTOR_SIZE]);
 	fifo_us = timer_get_us() - start;
 
 	start = timer_get_us();
@@ -70,7 +70,7 @@ static void msif_test_dma(void)
 static struct ms_result ms_test(void)
 {
 	struct ms_result res = {};
-	uint8_t sector[MS_SECTOR_SIZE];
+	uint8_t sector[MSIF_SECTOR_SIZE];
 	int ret;
 
 	if (!pervasive_msif_card_inserted() || msif_key[0] == 0)
@@ -90,7 +90,7 @@ static struct ms_result ms_test(void)
 	}
 
 	LOG("MS auth done!\n");
-	LOG_BUFFER("MBR:", sector, MS_SECTOR_SIZE);
+	LOG_BUFFER("MBR:", sector, MSIF_SECTOR_SIZE);
 	msif_test_dma();
 
 	/* The size is not known here, the table has it */

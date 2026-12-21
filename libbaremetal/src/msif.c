@@ -147,7 +147,7 @@
 #define MSIF_DMA_CHUNK_SIZE  0x20000
 #define MSIF_DMA_MAX_SECTORS 0xFFFF
 #define MSIF_DMA_DESCRIPTORS \
-	(MSIF_DMA_MAX_SECTORS * MS_SECTOR_SIZE / MSIF_DMA_CHUNK_SIZE + 1)
+	(MSIF_DMA_MAX_SECTORS * MSIF_SECTOR_SIZE / MSIF_DMA_CHUNK_SIZE + 1)
 
 #define MSIF_STATUS_TIMEOUT   0x0100
 #define MSIF_STATUS_CRC_ERROR 0x0200
@@ -320,7 +320,7 @@ static const uint16_t msif_seq_read_program[] = {
 	/* 8 */  MSIF_SEQ_BNE(28 - 8),
 	/* 9 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_TESTED, MS_INT_REG_CED | MS_INT_REG_BREQ),
 	/* 12 */ MSIF_SEQ_BEQ(56 - 12),
-	/* 13 */ MSIF_SEQ_DMA_READ(MS_TPC_READ_LONG_DATA, MS_SECTOR_SIZE),
+	/* 13 */ MSIF_SEQ_DMA_READ(MS_TPC_READ_LONG_DATA, MSIF_SECTOR_SIZE),
 	/* 15 */ MSIF_SEQ_WAIT(0x08),
 	/* 16 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_INT, MS_INT_REG_ERR),
 	/* 19 */ MSIF_SEQ_BNE(35 - 19),
@@ -358,7 +358,7 @@ static const uint16_t msif_seq_write_program[] = {
 	/* 8 */  MSIF_SEQ_BNE(28 - 8),
 	/* 9 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_TESTED, MS_INT_REG_CED | MS_INT_REG_BREQ),
 	/* 12 */ MSIF_SEQ_BEQ(49 - 12),
-	/* 13 */ MSIF_SEQ_DMA_WRITE(MS_TPC_WRITE_LONG_DATA, MS_SECTOR_SIZE),
+	/* 13 */ MSIF_SEQ_DMA_WRITE(MS_TPC_WRITE_LONG_DATA, MSIF_SECTOR_SIZE),
 	/* 15 */ MSIF_SEQ_WAIT(0x0B),
 	/* 16 */ MSIF_SEQ_DEC(MSIF_SEQ_REG_COUNT, 0),
 	/* 18 */ MSIF_SEQ_BNE(5 - 18),		/* Next sector */
@@ -690,7 +690,7 @@ static int ms_read_long_data(uint8_t cmd, uint32_t address, void *buff)
 	if (ret)
 		return ret;
 
-	ret = ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	ret = ms_tpc_read(MS_TPC_READ_LONG_DATA, buff, MSIF_SECTOR_SIZE, true);
 	if (ret)
 		return ret;
 
@@ -705,7 +705,8 @@ static int ms_write_long_data(uint8_t cmd, uint32_t address, const void *buff)
 	if (ret)
 		return ret;
 
-	ret = ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MS_SECTOR_SIZE, true);
+	ret = ms_tpc_write(MS_TPC_WRITE_LONG_DATA, buff, MSIF_SECTOR_SIZE,
+			   true);
 	if (ret)
 		return ret;
 
@@ -878,7 +879,7 @@ static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
 
 	msif_seq_load(program, program_size);
 	msif_seq_set_command(control, cmd, sector, count);
-	msif_dma_set(buff, count * MS_SECTOR_SIZE);
+	msif_dma_set(buff, count * MSIF_SECTOR_SIZE);
 	ret = msif_seq_run();
 	msif_dma_clear();
 
@@ -1359,8 +1360,8 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	}
 
 	for (uint32_t i = 0; i < count; i++) {
-		const int ret =
-			msif_read_sector(sector + i, ptr + i * MS_SECTOR_SIZE);
+		const int ret = msif_read_sector(sector + i,
+						 ptr + i * MSIF_SECTOR_SIZE);
 
 		if (ret)
 			return ret;
@@ -1405,7 +1406,7 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 
 	for (uint32_t i = 0; i < count; i++) {
 		ret = ms_write_long_data(MSPRO_CMD_WRITE_DATA, sector + i,
-					 ptr + i * MS_SECTOR_SIZE);
+					 ptr + i * MSIF_SECTOR_SIZE);
 		if (ret)
 			return ret;
 	}

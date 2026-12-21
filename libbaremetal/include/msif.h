@@ -5,9 +5,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define MS_SECTOR_SIZE 512
+#define MSIF_SECTOR_SIZE 512
 /* Buffer alignment of the DMA sector transfers */
-#define MSIF_DMA_ALIGN 64
+#define MSIF_DMA_ALIGN	 64
 
 /* The values the msif functions return as an int, the errors are negative */
 enum msif_error {
