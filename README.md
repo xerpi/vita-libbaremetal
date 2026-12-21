@@ -57,5 +57,5 @@ The `printf` family in `libbaremetal/external/printf` is
 License, see [its LICENSE](libbaremetal/external/printf/LICENSE).
 
 The FAT and exFAT file system in `libbaremetal/external/fatfs` is
-[FatFs](https://elm-chan.org/fsw/ff/) R0.16 by ChaN, under its BSD style
+[FatFs](https://elm-chan.org/fsw/ff/) R0.16 with its patch 2 by ChaN, under its BSD style
 license, see [its LICENSE](libbaremetal/external/fatfs/LICENSE.txt).
