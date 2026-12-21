@@ -68,15 +68,17 @@
 /* Program engine */
 #define DSI_REG_DSI_CONFW \
 	0x500 /* Configuration words, also the video program queue */
-#define DSI_REG_DSI_RESET 0x504
-#define DSI_REG_VIDEO_PROGRAM_START \
-	0x508 /* Write all ones to run the video program */
-#define DSI_REG_DSI_INT_CLR	0x50C
-#define DSI_REG_COMMAND_PROGRAM 0x510
-#define DSI_REG_PROGRAM_RESET \
-	0x514 /* Write all ones to drop the queued program words */
-#define DSI_REG_DSI_START    0x518
-#define DSI_REG_COMMAND_MODE 0x51C
+#define DSI_REG_DSI_RESET	    0x504
+#define DSI_REG_VIDEO_PROGRAM_START 0x508
+#define DSI_REG_DSI_INT_CLR	    0x50C
+#define DSI_REG_COMMAND_PROGRAM	    0x510
+#define DSI_REG_PROGRAM_RESET	    0x514
+#define DSI_REG_DSI_START	    0x518
+#define DSI_REG_COMMAND_MODE	    0x51C
+
+/* Written to run the video program, and to drop the queued program words */
+#define DSI_VIDEO_PROGRAM_RUN 0xFFFFFFFF
+#define DSI_PROGRAM_RESET_ALL 0xFFFFFFFF
 
 /* D-PHY (TC358768 PPI block, at +0x600) */
 #define DSI_REG_PHY_RESET      0x804
@@ -817,7 +819,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 		write32(DSI_LANE_ENABLE(3), base + DSI_REG_LANE_ENABLE);
 		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
 		write32(1, base + DSI_REG_PHY_RESET);
-		write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
+		write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 
 		if (output == 1) {
 			program_length =
@@ -833,7 +835,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 		write32(DSI_LANE_ENABLE(2), base + DSI_REG_LANE_ENABLE);
 		write32(0, base + DSI_REG_CONTINUOUS_CLOCK);
 		write32(1, base + DSI_REG_PHY_RESET);
-		write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
+		write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 
 		program_length = dsi_build_panel_program(program, mode, output);
 	}
@@ -857,7 +859,7 @@ void dsi_stop_master(enum dsi_head head)
 	POLL_UNTIL_US((read32(base + DSI_REG_PENDING) & DSI_PENDING_MASK) == 0,
 		      DSI_STOP_TIMEOUT_US);
 
-	write32(0xFFFFFFFF, base + DSI_REG_PROGRAM_RESET);
+	write32(DSI_PROGRAM_RESET_ALL, base + DSI_REG_PROGRAM_RESET);
 	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(0));
 	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(1));
 	write32(DSI_LANE_POWER_OFF, base + DSI_REG_LANE_POWER(2));
@@ -991,7 +993,7 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 		base + DSI_REG_INTERRUPT_STATUS);
 	write32(DSI_INTERRUPT_FRAME, base + DSI_REG_INTERRUPT_ENABLE);
 	write32(head ? 1 : 0, base + DSI_REG_CONTINUOUS_CLOCK);
-	write32(0xFFFFFFFF, base + DSI_REG_VIDEO_PROGRAM_START);
+	write32(DSI_VIDEO_PROGRAM_RUN, base + DSI_REG_VIDEO_PROGRAM_START);
 	write32(dsi_start_mode_control(head, start_mode),
 		base + DSI_REG_CONTROL);
 
