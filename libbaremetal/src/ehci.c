@@ -59,12 +59,8 @@ static volatile void *const ehci_bases[EHCI_BUS_COUNT] = {
 /* OHCI 1.0a section 7.1.1 */
 #define OHCI_REG_REVISION 0x00
 
-/* Reset and clock bits of a bus, see pervasive_usb_clock_enable() */
-#define EHCI_PERVASIVE_HOST	 (BIT(0) | BIT(3))
-#define EHCI_PERVASIVE_PHY	 BIT(3)
-#define EHCI_PERVASIVE_ALL	 0xB
-#define EHCI_PORT_CONTROL_ON	 0
-#define EHCI_PORT_CONTROL_PARKED 2
+/* The clock and reset bits ehci_init() turns on, the controller and the PHY */
+#define EHCI_PERVASIVE_HOST (PERVASIVE_USB_HOST | PERVASIVE_USB_PHY)
 
 #define EHCI_PHY_TIMEOUT_MS    10
 #define EHCI_HALT_TIMEOUT_MS   2 /* 16 microframes, section 2.3.1 */
@@ -90,11 +86,12 @@ static void ehci_write(const struct ehci *ehci, uint32_t val, uint32_t reg)
  */
 static void ehci_park(const struct ehci *ehci)
 {
-	pervasive_usb_reset_enable(ehci->bus, EHCI_PERVASIVE_ALL);
-	pervasive_usb_clock_disable(ehci->bus, EHCI_PERVASIVE_ALL);
+	pervasive_usb_reset_enable(ehci->bus, PERVASIVE_USB_ALL);
+	pervasive_usb_clock_disable(ehci->bus, PERVASIVE_USB_ALL);
 	usb_phy_set_mode(&ehci->phy, USB_PHY_MODE_DEVICE);
-	pervasive_usb_reset_disable(ehci->bus, EHCI_PERVASIVE_PHY);
-	pervasive_usb_set_port_control(ehci->bus, EHCI_PORT_CONTROL_PARKED);
+	pervasive_usb_reset_disable(ehci->bus, PERVASIVE_USB_PHY);
+	pervasive_usb_set_port_control(ehci->bus,
+				       PERVASIVE_USB_PORT_CONTROL_PARKED);
 }
 
 static int ehci_halt_and_reset(const struct ehci *ehci)
@@ -131,10 +128,10 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 
 	usb_phy_init(&ehci->phy, bus, USB_PHY_MODE_HOST);
 
-	pervasive_usb_reset_enable(bus, EHCI_PERVASIVE_PHY);
-	pervasive_usb_set_port_control(bus, EHCI_PORT_CONTROL_ON);
-	pervasive_usb_reset_enable(bus, EHCI_PERVASIVE_ALL);
-	pervasive_usb_clock_disable(bus, EHCI_PERVASIVE_ALL);
+	pervasive_usb_reset_enable(bus, PERVASIVE_USB_PHY);
+	pervasive_usb_set_port_control(bus, PERVASIVE_USB_PORT_CONTROL_ON);
+	pervasive_usb_reset_enable(bus, PERVASIVE_USB_ALL);
+	pervasive_usb_clock_disable(bus, PERVASIVE_USB_ALL);
 	usb_phy_set_mode(&ehci->phy, USB_PHY_MODE_HOST);
 	pervasive_usb_clock_enable(bus, EHCI_PERVASIVE_HOST);
 	pervasive_usb_reset_disable(bus, EHCI_PERVASIVE_HOST);

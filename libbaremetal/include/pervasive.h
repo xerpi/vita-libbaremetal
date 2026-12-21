@@ -11,9 +11,20 @@
 #define PERVASIVE_SOC_REVISION_0    0x00000
 #define PERVASIVE_SOC_REVISION_1    0x00100
 
+/* Clock gate and reset bits of a USB bus, see usb_phy.h */
+#define PERVASIVE_USB_HOST   BIT(0) /* The host controller */
+#define PERVASIVE_USB_DEVICE BIT(1) /* The device controller */
+#define PERVASIVE_USB_PHY    BIT(3) /* The PHY both controllers share */
+#define PERVASIVE_USB_ALL \
+	(PERVASIVE_USB_HOST | PERVASIVE_USB_DEVICE | PERVASIVE_USB_PHY)
+
 /* What pervasive_usb_set_mode() takes: which controller drives the PHY */
 #define PERVASIVE_USB_MODE_HOST	  0
 #define PERVASIVE_USB_MODE_DEVICE 1
+
+/* What pervasive_usb_set_port_control() takes */
+#define PERVASIVE_USB_PORT_CONTROL_ON	  0 /* A controller uses the bus */
+#define PERVASIVE_USB_PORT_CONTROL_PARKED 2
 
 /* The pending bits pervasive_msif_clear_interrupt() returns */
 #define PERVASIVE_MSIF_CARD_REMOVED  BIT(0)
@@ -54,17 +65,14 @@ void pervasive_sdif_clock_disable(int port);
 void pervasive_sdif_reset_disable(int port);
 void pervasive_sdif_reset_enable(int port);
 
-/*
- * Clock gate and reset bits of a USB bus: bit 0 the host controller, bit 1
- * the device controller and bit 3 the PHY they share. See usb_phy.h.
- */
+/* Clock gate and reset bits of a USB bus, PERVASIVE_USB_* masks */
 void pervasive_usb_clock_enable(int port, uint32_t mask);
 void pervasive_usb_clock_disable(int port, uint32_t mask);
 void pervasive_usb_reset_enable(int port, uint32_t mask);
 void pervasive_usb_reset_disable(int port, uint32_t mask);
 /* Which controller drives the PHY of a bus, a PERVASIVE_USB_MODE_* value */
 void pervasive_usb_set_mode(int port, uint32_t value);
-/* The 2 bit port control field of a bus, 0 while in use and 2 while parked */
+/* The 2 bit port control field of a bus, PERVASIVE_USB_PORT_CONTROL_* */
 void pervasive_usb_set_port_control(int port, uint32_t value);
 /* Two PHY settings of a bus, the values come from usb_phy.c */
 void pervasive_usb_set_phy_config(int port, uint32_t config0, uint32_t config1);

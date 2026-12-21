@@ -138,15 +138,8 @@
 #define UDC_DMA_DESC_IN		BIT(5)
 #define UDC_DMA_DESCRIPTOR_LAST 0xFFFFFFFF
 
-/*
- * Reset and clock bits of a bus, see pervasive_usb_clock_enable(). The PHY
- * stays out of reset while the bus is parked.
- */
-#define UDC_PERVASIVE_DEVICE	0xA
-#define UDC_PERVASIVE_PARKED	BIT(3)
-#define UDC_PERVASIVE_ALL	0xB
-#define UDC_PORT_CONTROL_ON	0
-#define UDC_PORT_CONTROL_PARKED 2
+/* The clock and reset bits udc_attach() turns on, the controller and the PHY */
+#define UDC_PERVASIVE_DEVICE (PERVASIVE_USB_DEVICE | PERVASIVE_USB_PHY)
 
 #define UDC_PHY_TIMEOUT_MS 10
 #define UDC_DETACH_MS	   10
@@ -239,11 +232,12 @@ static bool udc_bus_break(const struct udc *udc)
  */
 static void udc_park(const struct udc *udc)
 {
-	pervasive_usb_reset_enable(udc->bus, UDC_PERVASIVE_ALL);
-	pervasive_usb_clock_disable(udc->bus, UDC_PERVASIVE_ALL);
+	pervasive_usb_reset_enable(udc->bus, PERVASIVE_USB_ALL);
+	pervasive_usb_clock_disable(udc->bus, PERVASIVE_USB_ALL);
 	usb_phy_set_mode(&udc->phy, USB_PHY_MODE_DEVICE);
-	pervasive_usb_reset_disable(udc->bus, UDC_PERVASIVE_PARKED);
-	pervasive_usb_set_port_control(udc->bus, UDC_PORT_CONTROL_PARKED);
+	pervasive_usb_reset_disable(udc->bus, PERVASIVE_USB_PHY);
+	pervasive_usb_set_port_control(udc->bus,
+				       PERVASIVE_USB_PORT_CONTROL_PARKED);
 }
 
 static bool udc_power_pin(void)
@@ -322,8 +316,8 @@ static void udc_detach(struct udc *udc, enum udc_state state)
 /* Clock the controller, bring the PHY up and go on the bus */
 static int udc_attach(struct udc *udc)
 {
-	pervasive_usb_reset_enable(udc->bus, UDC_PERVASIVE_PARKED);
-	pervasive_usb_set_port_control(udc->bus, UDC_PORT_CONTROL_ON);
+	pervasive_usb_reset_enable(udc->bus, PERVASIVE_USB_PHY);
+	pervasive_usb_set_port_control(udc->bus, PERVASIVE_USB_PORT_CONTROL_ON);
 	pervasive_usb_clock_enable(udc->bus, UDC_PERVASIVE_DEVICE);
 	pervasive_usb_reset_disable(udc->bus, UDC_PERVASIVE_DEVICE);
 
