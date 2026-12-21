@@ -39,8 +39,9 @@
 #define PERVASIVE_SDIF_MODE_SHIFT(port)	   (8 * (port))
 #define PERVASIVE_SDIF_MODE_FIELD	   7
 
-/* Bit 16 of the msif clock, set by PERVASIVE_MSIF_CLOCK_FLAG */
-#define PERVASIVE_BASECLK_MSIF_FLAG BIT(16)
+/* The msif clock register: the bus mode clock, and the faster source */
+#define PERVASIVE_BASECLK_MSIF_CLOCK_MASK 0x3
+#define PERVASIVE_BASECLK_MSIF_FAST	  BIT(16)
 
 #define PERVASIVE_USB_PORT_CONTROL_SHIFT(port) (2 * (port))
 #define PERVASIVE_USB_PORT_CONTROL_FIELD       3
@@ -520,17 +521,17 @@ void pervasive_msif_set_clock(uint32_t clock)
 {
 	uint32_t val;
 
-	if ((clock & ~PERVASIVE_MSIF_CLOCK_FLAG) >
-	    PERVASIVE_MSIF_CLOCK_SELECT_MAX) {
+	if ((clock & ~PERVASIVE_MSIF_CLOCK_FAST) >
+	    PERVASIVE_MSIF_CLOCK_PARALLEL_8) {
 		return;
 	}
 
-	if (clock & PERVASIVE_MSIF_CLOCK_FLAG)
-		val = PERVASIVE_BASECLK_MSIF_FLAG;
+	if (clock & PERVASIVE_MSIF_CLOCK_FAST)
+		val = PERVASIVE_BASECLK_MSIF_FAST;
 	else
 		val = 0;
 
-	write32((clock & PERVASIVE_MSIF_CLOCK_SELECT_MASK) | val,
+	write32((clock & PERVASIVE_BASECLK_MSIF_CLOCK_MASK) | val,
 		PERVASIVE_BASECLK_BASE + PERVASIVE_BASECLK_REG_MSIF);
 	dmb();
 }

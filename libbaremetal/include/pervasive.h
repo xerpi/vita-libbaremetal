@@ -30,13 +30,15 @@
 #define PERVASIVE_USB_PORT_CONTROL_PARKED 2
 
 /*
- * What pervasive_msif_set_clock() takes: a clock select from 0 to
- * PERVASIVE_MSIF_CLOCK_SELECT_MAX, and a flag that sets bit 16 of the clock
- * register
+ * What pervasive_msif_set_clock() takes: the clock for one memory card bus
+ * mode, each one twice the one before, and PERVASIVE_MSIF_CLOCK_FAST. That
+ * runs the clock 1.5 times faster, the bus modes need it for their full
+ * rate.
  */
-#define PERVASIVE_MSIF_CLOCK_SELECT_MASK 0x3
-#define PERVASIVE_MSIF_CLOCK_SELECT_MAX	 2
-#define PERVASIVE_MSIF_CLOCK_FLAG	 BIT(2)
+#define PERVASIVE_MSIF_CLOCK_SERIAL	0
+#define PERVASIVE_MSIF_CLOCK_PARALLEL_4 1
+#define PERVASIVE_MSIF_CLOCK_PARALLEL_8 2
+#define PERVASIVE_MSIF_CLOCK_FAST	BIT(2)
 
 /* The pending bits pervasive_msif_clear_interrupt() returns */
 #define PERVASIVE_MSIF_CARD_REMOVED  BIT(0)

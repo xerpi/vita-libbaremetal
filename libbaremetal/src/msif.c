@@ -212,10 +212,13 @@
 #define MS_IF_MODE_PRO		0x00
 #define MS_IF_MODE_PRO_HG	0x07
 
-/* The interface clock for each bus mode, see pervasive_msif_set_clock() */
-#define MSIF_CLOCK_SERIAL     (PERVASIVE_MSIF_CLOCK_FLAG | 0)
-#define MSIF_CLOCK_PARALLEL_4 (PERVASIVE_MSIF_CLOCK_FLAG | 1)
-#define MSIF_CLOCK_PARALLEL_8 (PERVASIVE_MSIF_CLOCK_FLAG | 2)
+/* The interface clock for each bus mode, at its full rate */
+#define MSIF_CLOCK_SERIAL \
+	(PERVASIVE_MSIF_CLOCK_FAST | PERVASIVE_MSIF_CLOCK_SERIAL)
+#define MSIF_CLOCK_PARALLEL_4 \
+	(PERVASIVE_MSIF_CLOCK_FAST | PERVASIVE_MSIF_CLOCK_PARALLEL_4)
+#define MSIF_CLOCK_PARALLEL_8 \
+	(PERVASIVE_MSIF_CLOCK_FAST | PERVASIVE_MSIF_CLOCK_PARALLEL_8)
 
 #define MS_SYS_PAM    0x08
 #define MS_SYS_PAR4   0x00
@@ -1264,7 +1267,7 @@ void msif_init(struct msif_device *dev)
 	};
 
 	pervasive_msif_reset_enable();
-	pervasive_msif_set_clock(4);
+	pervasive_msif_set_clock(MSIF_CLOCK_SERIAL);
 	pervasive_msif_reset_disable();
 	pervasive_msif_clock_enable();
 }
