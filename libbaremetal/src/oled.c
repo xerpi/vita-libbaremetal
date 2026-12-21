@@ -84,7 +84,7 @@ static const uint8_t oled_init_default_cmdlist[] = {
 	SPI_DBI_CMD_END,
 };
 
-/* Sent after the init lists, before the color space mode and gamma */
+/* Sent each time the display comes on, before the color space mode */
 static const uint8_t oled_init_late_cmdlist[] = {
 	0xB5, 0x15, 0xFF, 0xEF, 0x35, 0x42, 0x0D, 0xD7, 0xFF, 0x07, 0xFF, 0xFF, 0xFD, 0, 1, 0xFF, 5, 0x12, 0x0F, 0xFF, 0xFF, 0xFF, 0xFF,
 	0xB4, 1, 0x15,
@@ -293,17 +293,24 @@ int oled_init(struct oled *oled)
 		return -1;
 	oled->panel = oled_panel_for(oled->revision);
 
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled->panel->init_cmdlist);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_late_cmdlist);
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
-			      oled_color_space_mode_0_cmdlist);
-	oled_write_gamma(oled, oled_level(OLED_BRIGHTNESS_INIT));
-	/* Display on once the panel is set up, as Linux does */
-	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
-	oled->on = true;
+	if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_cmdlist) < 0 ||
+	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled->panel->init_cmdlist) <
+		    0) {
+		return -1;
+	}
 
-	return 0;
+	/* Display on once the panel is set up, as Linux does */
+	return oled_set_brightness(oled, OLED_BRIGHTNESS_INIT);
+}
+
+/* Coming back on, the late list and the color space mode go first */
+static int oled_write_wake(const struct oled *oled)
+{
+	if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_late_cmdlist) < 0)
+		return -1;
+
+	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
+				     oled_color_space_mode_0_cmdlist);
 }
 
 int oled_set_brightness(struct oled *oled, uint32_t brightness)
@@ -319,6 +326,9 @@ int oled_set_brightness(struct oled *oled, uint32_t brightness)
 		return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
 					     oled_disp_off_cmdlist);
 	}
+
+	if (!oled->on && oled_write_wake(oled) < 0)
+		return -1;
 
 	level = oled_level(brightness);
 	ret = oled_write_gamma(oled, level);
