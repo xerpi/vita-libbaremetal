@@ -31,6 +31,33 @@ static alignas(SDHCI_ADMA2_ALIGN) uint8_t
 static alignas(SDHCI_ADMA2_ALIGN) uint8_t
 	emmc_dma_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
 
+/* What a card brought up by sdif_init() says about itself */
+static void cards_log_registers(const char *name, const struct sdif_device *dev)
+{
+	struct sdif_cid cid;
+
+	sdif_get_cid(dev, &cid);
+	LOG("%s CID: manufacturer 0x%02X, OEM 0x%04X, name '%s', revision "
+	    "%u.%u, serial 0x%08" PRIX32 ", made %u-%02u\n",
+	    name, cid.manufacturer, cid.oem, cid.name, cid.revision >> 4,
+	    cid.revision & 0xF, cid.serial, cid.year, cid.month);
+	LOG("%s registers: OCR 0x%08" PRIX32 ", CID %08" PRIX32 "%08" PRIX32
+	    "%08" PRIX32 "%08" PRIX32 ", CSD %08" PRIX32 "%08" PRIX32
+	    "%08" PRIX32 "%08" PRIX32 "\n",
+	    name, dev->ocr, dev->cid[0], dev->cid[1], dev->cid[2], dev->cid[3],
+	    dev->csd[0], dev->csd[1], dev->csd[2], dev->csd[3]);
+	if (dev->version & SD_VERSION_SD) {
+		LOG("%s: SD %" PRIu32 ".%02" PRIu32 ", SCR", name,
+		    (dev->version >> 16) & 0xFF, (dev->version >> 8) & 0xFF);
+		for (int i = 0; i < SD_SCR_SIZE; i++)
+			LOG(" %02X", dev->scr[i]);
+		LOG("\n");
+	} else {
+		LOG("%s: MMC, EXT_CSD_REV %u, card type 0x%02X\n", name,
+		    dev->ext_csd_rev, dev->card_type);
+	}
+}
+
 /* Read the first sectors through the FIFO and with DMA, then compare */
 static void msif_test_dma(const struct msif_device *dev)
 {
@@ -132,6 +159,7 @@ static struct emmc_result emmc_test(void)
 	res.bus_width = emmc.bus_width;
 	LOG("eMMC: %" PRIu32 " sectors, %" PRIu32 " Hz %u bit bus\n",
 	    emmc.sectors, emmc.clock_hz, emmc.bus_width);
+	cards_log_registers("eMMC", &emmc);
 	LOG_BUFFER("eMMC sector 0:", sector, SDIF_SECTOR_SIZE);
 
 	sdif_set_dma(&emmc, false);
@@ -185,6 +213,7 @@ static struct card_result gc_test(void)
 		    " Hz %u bit bus\n",
 		    res.dev.version ? "SD" : "MMC", res.dev.sectors,
 		    res.dev.clock_hz, res.dev.bus_width);
+		cards_log_registers("Game card", &res.dev);
 		const struct fat_disk disk = volumes_sdif_disk(&res.dev);
 
 		res.parts = volumes_list("Game card", &disk);
