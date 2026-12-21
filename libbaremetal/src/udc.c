@@ -226,20 +226,6 @@ static bool udc_bus_break(const struct udc *udc)
 	return udc_read(udc, UDC_REG_STATUS) & UDC_STATUS_BREAK;
 }
 
-/*
- * Hold both controllers in reset with their clocks off, off the bus, with
- * the PHY on the device controller
- */
-static void udc_park(const struct udc *udc)
-{
-	pervasive_usb_reset_enable(udc->bus, PERVASIVE_USB_ALL);
-	pervasive_usb_clock_disable(udc->bus, PERVASIVE_USB_ALL);
-	usb_phy_set_mode(&udc->phy, USB_PHY_MODE_DEVICE);
-	pervasive_usb_reset_disable(udc->bus, PERVASIVE_USB_PHY);
-	pervasive_usb_set_port_control(udc->bus,
-				       PERVASIVE_USB_PORT_CONTROL_PARKED);
-}
-
 static bool udc_power_pin(void)
 {
 	return gpio_port_read(GPIO_BUS_0, UDC_GPIO_POWER) == 0;
@@ -305,7 +291,7 @@ static void udc_detach(struct udc *udc, enum udc_state state)
 	if (udc->board == SYSROOT_MULTI_CONNECTOR_KIND1)
 		gpio_port_clear(GPIO_BUS_0, UDC_GPIO_BUS_RESET);
 	usb_phy_connect(&udc->phy, false);
-	udc_park(udc);
+	usb_phy_park(&udc->phy);
 	udc->state = state;
 	udc->speed = UDC_SPEED_UNKNOWN;
 	udc->suspended = false;
@@ -326,7 +312,7 @@ static int udc_attach(struct udc *udc)
 	if (!POLL_UNTIL_MS(pervasive_usb_phy_ready(udc->bus),
 			   UDC_PHY_TIMEOUT_MS)) {
 		udc->stats.phy_errors++;
-		udc_park(udc);
+		usb_phy_park(&udc->phy);
 		return UDC_ERROR_PHY;
 	}
 
@@ -388,7 +374,7 @@ int udc_init(struct udc *udc, enum udc_bus bus, const struct udc_driver *driver)
 	usb_phy_init(&udc->phy, bus, USB_PHY_MODE_DEVICE);
 
 	/* Off the bus first, so that the host sees whatever ran before go */
-	udc_park(udc);
+	usb_phy_park(&udc->phy);
 	mdelay(UDC_DETACH_MS);
 	udc->state = UDC_STATE_DETACHED;
 

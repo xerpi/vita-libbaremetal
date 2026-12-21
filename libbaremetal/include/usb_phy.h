@@ -72,6 +72,12 @@ void usb_phy_init(struct usb_phy *phy, int bus, enum usb_phy_mode mode);
  */
 void usb_phy_set_mode(const struct usb_phy *phy, enum usb_phy_mode mode);
 /*
+ * Park the bus: both controllers in reset with their clocks off, the PHY out
+ * of reset and back on the device controller. The state udc and ehci leave
+ * a bus in when they take it down.
+ */
+void usb_phy_park(const struct usb_phy *phy);
+/*
  * Close the switch once the PHY is ready, which puts the device or the host
  * on the connector, or open it again. Nothing to do without a switch.
  */

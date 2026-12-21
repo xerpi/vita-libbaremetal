@@ -80,6 +80,16 @@ void usb_phy_set_mode(const struct usb_phy *phy, enum usb_phy_mode mode)
 						 : PERVASIVE_USB_MODE_DEVICE);
 }
 
+void usb_phy_park(const struct usb_phy *phy)
+{
+	pervasive_usb_reset_enable(phy->bus, PERVASIVE_USB_ALL);
+	pervasive_usb_clock_disable(phy->bus, PERVASIVE_USB_ALL);
+	usb_phy_set_mode(phy, USB_PHY_MODE_DEVICE);
+	pervasive_usb_reset_disable(phy->bus, PERVASIVE_USB_PHY);
+	pervasive_usb_set_port_control(phy->bus,
+				       PERVASIVE_USB_PORT_CONTROL_PARKED);
+}
+
 void usb_phy_connect(const struct usb_phy *phy, bool connect)
 {
 	const struct usb_phy_info *info = &phy->info;

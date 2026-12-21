@@ -80,20 +80,6 @@ static void ehci_write(const struct ehci *ehci, uint32_t val, uint32_t reg)
 	write32(val, ehci->regs + reg);
 }
 
-/*
- * Hold both controllers in reset with their clocks off and give the PHY back
- * to the device controller, the state udc_park() leaves a bus in too
- */
-static void ehci_park(const struct ehci *ehci)
-{
-	pervasive_usb_reset_enable(ehci->bus, PERVASIVE_USB_ALL);
-	pervasive_usb_clock_disable(ehci->bus, PERVASIVE_USB_ALL);
-	usb_phy_set_mode(&ehci->phy, USB_PHY_MODE_DEVICE);
-	pervasive_usb_reset_disable(ehci->bus, PERVASIVE_USB_PHY);
-	pervasive_usb_set_port_control(ehci->bus,
-				       PERVASIVE_USB_PORT_CONTROL_PARKED);
-}
-
 static int ehci_halt_and_reset(const struct ehci *ehci)
 {
 	ehci_write(ehci, 0, EHCI_REG_USBINTR);
@@ -136,7 +122,7 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 	pervasive_usb_clock_enable(bus, EHCI_PERVASIVE_HOST);
 	pervasive_usb_reset_disable(bus, EHCI_PERVASIVE_HOST);
 	if (!POLL_UNTIL_MS(pervasive_usb_phy_ready(bus), EHCI_PHY_TIMEOUT_MS)) {
-		ehci_park(ehci);
+		usb_phy_park(&ehci->phy);
 		return EHCI_ERROR_PHY;
 	}
 	usb_phy_connect(&ehci->phy, true);
@@ -151,7 +137,7 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 	ret = ehci_halt_and_reset(ehci);
 	if (ret < 0) {
 		usb_phy_connect(&ehci->phy, false);
-		ehci_park(ehci);
+		usb_phy_park(&ehci->phy);
 		return ret;
 	}
 
@@ -170,7 +156,7 @@ void ehci_fini(struct ehci *ehci)
 	ehci_halt_and_reset(ehci);
 	ehci_write(ehci, 0, EHCI_REG_CONFIGFLAG);
 	usb_phy_connect(&ehci->phy, false);
-	ehci_park(ehci);
+	usb_phy_park(&ehci->phy);
 }
 
 void ehci_get_info(const struct ehci *ehci, struct ehci_info *info)
