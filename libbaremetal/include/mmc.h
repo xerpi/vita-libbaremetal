@@ -31,7 +31,12 @@
 #define SD_CMD_APP_CMD			55
 
 /* SD application commands, each sent after SD_CMD_APP_CMD */
-#define SD_CMD_APP_SEND_OP_COND 41
+#define SD_CMD_APP_SET_BUS_WIDTH 6
+#define SD_CMD_APP_SEND_OP_COND	 41
+#define SD_CMD_APP_SEND_SCR	 51
+
+/* ACMD6 argument for the 4 bit bus */
+#define SD_BUS_WIDTH_4 2
 
 /* R1 card status bit: the card takes the next command as an ACMD */
 #define SD_STATUS_APP_CMD BIT(5)
@@ -93,6 +98,18 @@
 #define SD_CSD_C_SIZE_V2    48, 22
 #define SD_CSD_STRUCTURE_V1 0
 #define SD_CSD_STRUCTURE_V2 1
+
+/*
+ * SCR, 8 bytes in the order the card sends them: the spec version, the bus
+ * widths and the commands the card supports
+ */
+#define SD_SCR_SIZE		8
+#define SD_SCR_SPEC(scr)	((scr)[0] & 0xF)
+#define SD_SCR_BUS_WIDTH_4(scr) ((scr)[1] & BIT(2))
+#define SD_SCR_SPEC3(scr)	((scr)[2] & BIT(7))
+#define SD_SCR_SPEC4(scr)	((scr)[2] & BIT(2))
+#define SD_SCR_SPECX(scr)	(((scr)[2] & 3) << 2 | (scr)[3] >> 6)
+#define SD_SCR_CMD23(scr)	((scr)[3] & BIT(1))
 
 struct mmc_cmd {
 	uint16_t cmdidx;

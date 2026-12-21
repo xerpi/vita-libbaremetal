@@ -36,10 +36,11 @@ enum sdif_host {
 struct sdif_device {
 	enum sdif_host host;
 	uint32_t voltages; /* MMC_VDD_* the host supplies */
-	uint32_t version;  /* SD_VERSION_* of an SD card */
+	uint32_t version;  /* SD_VERSION() of an SD card, from its SCR */
 	uint32_t ocr;	   /* The MMC or SDIO OCR, MMC_OCR_* and more */
 	uint32_t cid[4];   /* Card identification, CID bits 127:96 first */
 	uint32_t csd[4];   /* Card specific data, CSD bits 127:96 first */
+	uint8_t scr[SD_SCR_SIZE]; /* SD configuration, as the card sent it */
 	uint32_t sectors;  /* MMC user area or SD card, in 512 byte sectors */
 	uint8_t card_type; /* EXT_CSD CARD_TYPE, the MMC bus speeds */
 	uint32_t clock_hz; /* The bus clock after sdif_init() */

@@ -97,7 +97,7 @@ struct sdif_host_info {
 	uint8_t cards;	    /* SDIF_SLOT_* */
 	bool non_removable; /* Soldered on, the card is always there */
 	bool secure_reset;  /* The secure world finishes the reset */
-	uint8_t bus_width;  /* Data lines wired to an MMC, 4 or 8 */
+	uint8_t bus_width;  /* Data lines wired to the card, 4 or 8 */
 	/* Switches the slot supply, when it does not come with the board */
 	void (*set_power)(bool enable);
 	/* Pervasive config on SoC revision 0, handheld and PSTV */
@@ -1122,6 +1122,78 @@ static int sdif_sd_read_capacity(struct sdif_device *dev)
 	return 0;
 }
 
+/* The spec version an SD card follows, from its SCR */
+static uint32_t sdif_sd_scr_version(const uint8_t scr[SD_SCR_SIZE])
+{
+	if (SD_SCR_SPEC(scr) == 0)
+		return SD_VERSION(1, 0, 0);
+	if (SD_SCR_SPEC(scr) == 1)
+		return SD_VERSION(1, 10, 0);
+	if (SD_SCR_SPECX(scr))
+		return SD_VERSION(4 + SD_SCR_SPECX(scr), 0, 0);
+	if (SD_SCR_SPEC4(scr))
+		return SD_VERSION(4, 0, 0);
+	if (SD_SCR_SPEC3(scr))
+		return SD_VERSION(3, 0, 0);
+	return SD_VERSION_2;
+}
+
+/* ACMD51, the SCR of the selected SD card */
+static int sdif_sd_read_scr(struct sdif_device *dev)
+{
+	struct mmc_cmd cmd = {
+		.cmdidx = SD_CMD_APP_SEND_SCR,
+		.resp_type = MMC_RSP_R1,
+	};
+	const struct mmc_data data = {
+		.dest = dev->scr,
+		.flags = MMC_DATA_READ,
+		.blocks = 1,
+		.blocksize = sizeof(dev->scr),
+	};
+	const int ret = sdif_sd_app_cmd(dev, &cmd, &data);
+
+	if (ret)
+		return ret;
+
+	dev->version = sdif_sd_scr_version(dev->scr);
+	return 0;
+}
+
+/* The 4 bit bus when the slot and the card have it, at default speed */
+static int sdif_sd_set_bus(struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+	const uint16_t divider = 1;
+	int ret;
+
+	dev->bus_width = 1;
+	if (sdif_hosts[host].bus_width >= 4 && SD_SCR_BUS_WIDTH_4(dev->scr)) {
+		struct mmc_cmd cmd = {
+			.cmdidx = SD_CMD_APP_SET_BUS_WIDTH,
+			.cmdarg = SD_BUS_WIDTH_4,
+			.resp_type = MMC_RSP_R1,
+		};
+
+		ret = sdif_sd_app_cmd(dev, &cmd, nullptr);
+		if (ret)
+			return ret;
+
+		uint8_t ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
+
+		ctrl &= ~(SDHCI_CTRL_4BITBUS | SDHCI_CTRL_8BITBUS);
+		ctrl |= SDHCI_CTRL_4BITBUS;
+		sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+		dev->bus_width = 4;
+	}
+
+	/* 24 MHz, under the 25 MHz of default speed */
+	sdif_set_clock(host, divider);
+	dev->clock_hz = SDIF_BASE_CLOCK_HZ / (2 * divider);
+
+	return 0;
+}
+
 /*
  * Power up an SD card, then identify it, take the address it publishes and
  * select it. A card from version 2 of the spec echoes CMD8, an older card or
@@ -1188,13 +1260,20 @@ static int sdif_sd_identify(struct sdif_device *dev)
 		return ret;
 
 	/* A standard capacity card is addressed in bytes, with blocks of 512 */
-	if (dev->ocr & SD_OCR_CCS)
-		return 0;
+	if (!(dev->ocr & SD_OCR_CCS)) {
+		cmd.cmdidx = MMC_CMD_SET_BLOCKLEN;
+		cmd.cmdarg = SDIF_SECTOR_SIZE;
+		cmd.resp_type = MMC_RSP_R1;
+		ret = sdif_send_cmd(host, &cmd, nullptr);
+		if (ret)
+			return ret;
+	}
 
-	cmd.cmdidx = MMC_CMD_SET_BLOCKLEN;
-	cmd.cmdarg = SDIF_SECTOR_SIZE;
-	cmd.resp_type = MMC_RSP_R1;
-	return sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_sd_read_scr(dev);
+	if (ret)
+		return ret;
+
+	return sdif_sd_set_bus(dev);
 }
 
 /*
