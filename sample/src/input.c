@@ -80,34 +80,36 @@ void input_fini_handheld(void)
 	motion_fini();
 }
 
-void input_draw_motion_info(const struct input_state *input)
+void input_draw_motion_info(const struct screen *screen,
+			    const struct input_state *input)
 {
-	screen_info(LINE_SENSOR, "Motion", "%s, init %d, firmware 0x%04X",
+	screen_info(screen, LINE_SENSOR, "Motion",
+		    "%s, init %d, firmware 0x%04X",
 		    input->motion_info.direct ? "ICM-20608" : "MCU",
 		    input->motion_ret, input->motion_info.firmware_version);
 }
 
-void input_draw_handheld_layout(void)
+void input_draw_handheld_layout(const struct screen *screen)
 {
-	screen_label(LINE_STICKS, "Sticks");
-	screen_label(LINE_ACCEL, "Accel");
-	screen_label(LINE_TOUCH, "Touch");
+	screen_label(screen, LINE_STICKS, "Sticks");
+	screen_label(screen, LINE_ACCEL, "Accel");
+	screen_label(screen, LINE_TOUCH, "Touch");
 
-	screen_label_at(TOUCH_F_X, BOX_LABEL_Y, "Front");
-	screen_label_at(TOUCH_B_X, BOX_LABEL_Y, "Back");
-	screen_frame(TOUCH_F_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
-	screen_frame(TOUCH_B_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
+	screen_label_at(screen, TOUCH_F_X, BOX_LABEL_Y, "Front");
+	screen_label_at(screen, TOUCH_B_X, BOX_LABEL_Y, "Back");
+	screen_frame(screen, TOUCH_F_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
+	screen_frame(screen, TOUCH_B_X, BOX_Y, TOUCH_BOX_W, TOUCH_BOX_H, GREY);
 
-	screen_label_at(TILT_X, BOX_LABEL_Y, "Tilt");
-	screen_label_at(TURN_X, BOX_LABEL_Y, "Turn");
-	screen_frame(TILT_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
-	screen_frame(TILT_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
-	screen_frame(TURN_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
-	screen_frame(TURN_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
+	screen_label_at(screen, TILT_X, BOX_LABEL_Y, "Tilt");
+	screen_label_at(screen, TURN_X, BOX_LABEL_Y, "Turn");
+	screen_frame(screen, TILT_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
+	screen_frame(screen, TILT_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
+	screen_frame(screen, TURN_X, BOX_Y, MOTION_BOX, MOTION_BOX, GREY);
+	screen_frame(screen, TURN_Z_X, BOX_Y, MOTION_STRIP, MOTION_BOX, GREY);
 
-	screen_label_at(STICK_L_X, BOX_LABEL_Y, "Sticks");
-	screen_frame(STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
-	screen_frame(STICK_R_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
+	screen_label_at(screen, STICK_L_X, BOX_LABEL_Y, "Sticks");
+	screen_frame(screen, STICK_L_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
+	screen_frame(screen, STICK_R_X, BOX_Y, STICK_BOX, STICK_BOX, GREY);
 }
 
 void input_draw_buttons(struct screen *screen, struct input_state *input,
@@ -142,13 +144,14 @@ void input_draw_sticks(struct screen *screen, struct input_state *input,
 	screen_text(screen, LINE_STICKS, "left %3u %3u   right %3u %3u",
 		    ctrl->lx, ctrl->ly, ctrl->rx, ctrl->ry);
 
-	screen_dot(&input->sticks[0], STICK_L_X + ctrl->lx / 4,
+	screen_dot(screen, &input->sticks[0], STICK_L_X + ctrl->lx / 4,
 		   BOX_Y + ctrl->ly / 4, DOT, true, ORANGE);
-	screen_dot(&input->sticks[1], STICK_R_X + ctrl->rx / 4,
+	screen_dot(screen, &input->sticks[1], STICK_R_X + ctrl->rx / 4,
 		   BOX_Y + ctrl->ry / 4, DOT, true, CYAN);
 }
 
-static void draw_touch_points(struct dot *dots, int max, int box_x,
+static void draw_touch_points(const struct screen *screen, struct dot *dots,
+			      int max, int box_x,
 			      const struct touch_report *points, int num,
 			      int color_base)
 {
@@ -163,7 +166,7 @@ static void draw_touch_points(struct dot *dots, int max, int box_x,
 			if (y > TOUCH_BOX_H - DOT)
 				y = TOUCH_BOX_H - DOT;
 		}
-		screen_dot(&dots[i], box_x + x, BOX_Y + y, DOT, i < num,
+		screen_dot(screen, &dots[i], box_x + x, BOX_Y + y, DOT, i < num,
 			   touch_colors[(color_base + i) %
 					ARRAY_SIZE(touch_colors)]);
 	}
@@ -175,9 +178,9 @@ void input_draw_touch(struct screen *screen, struct input_state *input)
 
 	touch_read(TOUCH_PORT_ALL, &touch);
 
-	draw_touch_points(input->touches, TOUCH_MAX_REPORT_FRONT, TOUCH_F_X,
-			  touch.front, touch.num_front, 0);
-	draw_touch_points(&input->touches[TOUCH_MAX_REPORT_FRONT],
+	draw_touch_points(screen, input->touches, TOUCH_MAX_REPORT_FRONT,
+			  TOUCH_F_X, touch.front, touch.num_front, 0);
+	draw_touch_points(screen, &input->touches[TOUCH_MAX_REPORT_FRONT],
 			  TOUCH_MAX_REPORT_BACK, TOUCH_B_X, touch.back,
 			  touch.num_back, touch.num_front);
 
@@ -227,17 +230,18 @@ void input_draw_motion(struct screen *screen, struct input_state *input)
 		    last->gyro[0], last->gyro[1], last->gyro[2]);
 
 	/* The sensor x axis runs along the screen height, y along its width */
-	screen_dot(&input->tilt,
+	screen_dot(screen, &input->tilt,
 		   TILT_X + motion_pos(last->accel[1], ACCEL_EDGE),
 		   BOX_Y + motion_pos(-last->accel[0], ACCEL_EDGE), BALL, true,
 		   YELLOW);
-	screen_dot(&input->tilt_z, TILT_Z_X,
+	screen_dot(screen, &input->tilt_z, TILT_Z_X,
 		   BOX_Y + motion_pos(last->accel[2], ACCEL_EDGE), BALL, true,
 		   YELLOW);
-	screen_dot(&input->turn, TURN_X + motion_pos(last->gyro[0], GYRO_EDGE),
+	screen_dot(screen, &input->turn,
+		   TURN_X + motion_pos(last->gyro[0], GYRO_EDGE),
 		   BOX_Y + motion_pos(last->gyro[1], GYRO_EDGE), BALL, true,
 		   PINK);
-	screen_dot(&input->turn_z, TURN_Z_X,
+	screen_dot(screen, &input->turn_z, TURN_Z_X,
 		   BOX_Y + motion_pos(last->gyro[2], GYRO_EDGE), BALL, true,
 		   PINK);
 }

@@ -27,9 +27,10 @@ struct input_state {
 void input_init_handheld(struct input_state *input);
 void input_fini_handheld(void);
 /* The motion sensor line of the fixed info */
-void input_draw_motion_info(const struct input_state *input);
+void input_draw_motion_info(const struct screen *screen,
+			    const struct input_state *input);
 /* The labels and boxes of the stick, touch and motion readings */
-void input_draw_handheld_layout(void);
+void input_draw_handheld_layout(const struct screen *screen);
 
 /* The held buttons by name, on two lines, and the new presses in the log */
 void input_draw_buttons(struct screen *screen, struct input_state *input,

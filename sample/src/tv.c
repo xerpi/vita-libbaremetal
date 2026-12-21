@@ -35,29 +35,29 @@ void tv_start_cec(struct tv_state *tv)
 		tv->cec_ret = start_cec(tv);
 }
 
-void tv_draw_info(const struct tv_state *tv)
+void tv_draw_info(const struct screen *screen, const struct tv_state *tv)
 {
 	const struct cec_device *cec = &tv->cec;
 
 	/* Clear what an earlier state left */
-	screen_clear_info(LINE_SENSOR);
+	screen_clear_info(screen, LINE_SENSOR);
 
 	if (tv->cec_on) {
-		screen_info(LINE_SENSOR, "CEC",
+		screen_info(screen, LINE_SENSOR, "CEC",
 			    "address %u, physical %u.%u.%u.%u", cec->log_addr,
 			    cec->phys_addr >> 12, (cec->phys_addr >> 8) & 0xF,
 			    (cec->phys_addr >> 4) & 0xF, cec->phys_addr & 0xF);
-		screen_label(LINE_REMOTE, "Remote");
-		screen_label(LINE_REMOTE_LAST, "Last");
+		screen_label(screen, LINE_REMOTE, "Remote");
+		screen_label(screen, LINE_REMOTE_LAST, "Last");
 	} else {
-		screen_info(LINE_SENSOR, "CEC", "off, %s",
+		screen_info(screen, LINE_SENSOR, "CEC", "off, %s",
 			    tv->cec_ret == -1 && hdmi_get_hpd_state()
 				    ? "no free address"
 				    : "no TV plugged in");
 	}
 }
 
-void tv_follow_hotplug(struct tv_state *tv)
+void tv_follow_hotplug(const struct screen *screen, struct tv_state *tv)
 {
 	switch (hdmi_hotplug_poll(&tv->hotplug)) {
 	case HDMI_HOTPLUG_UNPLUGGED:
@@ -75,7 +75,7 @@ void tv_follow_hotplug(struct tv_state *tv)
 
 	/* The TV may sit on another port now, start again for its address */
 	tv->cec_ret = start_cec(tv);
-	tv_draw_info(tv);
+	tv_draw_info(screen, tv);
 }
 
 /* Read what the TV sent: key presses and releases, and standby requests */

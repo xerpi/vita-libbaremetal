@@ -5,10 +5,12 @@
 #include <stdint.h>
 #include "draw.h"
 
-void font_draw_char(int x, int y, uint32_t color, char c);
-void font_draw_string(int x, int y, uint32_t color, const char *s);
-[[gnu::format(printf, 4, 5)]] void font_draw_stringf(int x, int y,
-						     uint32_t color,
-						     const char *s, ...);
+void font_draw_char(const struct display_config *fb, int x, int y,
+		    uint32_t color, char c);
+void font_draw_string(const struct display_config *fb, int x, int y,
+		      uint32_t color, const char *s);
+[[gnu::format(printf, 5, 6)]] void font_draw_stringf(
+	const struct display_config *fb, int x, int y, uint32_t color,
+	const char *s, ...);
 
 #endif

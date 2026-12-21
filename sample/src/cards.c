@@ -222,16 +222,16 @@ void cards_probe(struct cards *cards)
 	sdif_detect_init(&cards->gc_detect, SDIF_HOST_GC);
 }
 
-void cards_draw_info(const struct cards *cards)
+void cards_draw_info(const struct screen *screen, const struct cards *cards)
 {
 	const struct emmc_result *emmc = &cards->emmc;
 	const struct card_result *gc = &cards->gc;
 	const struct card_result *wlan = &cards->wlan;
 
 	if (emmc->ret) {
-		screen_info(LINE_EMMC, "eMMC", "failed: %d", emmc->ret);
+		screen_info(screen, LINE_EMMC, "eMMC", "failed: %d", emmc->ret);
 	} else {
-		screen_info(LINE_EMMC, "eMMC",
+		screen_info(screen, LINE_EMMC, "eMMC",
 			    "%" PRIu32 " MiB, %" PRIu32
 			    " MHz %u bit, DMA %s FIFO",
 			    emmc->sectors / SECTORS_PER_MIB,
@@ -252,7 +252,7 @@ void cards_draw_info(const struct cards *cards)
 			 gc->dev.sectors / SECTORS_PER_MIB,
 			 gc->dev.clock_hz / HZ_PER_MHZ, gc->dev.bus_width);
 	}
-	screen_info(LINE_CARDS, "Cards", "memory %s, game %s",
+	screen_info(screen, LINE_CARDS, "Cards", "memory %s, game %s",
 		    cards->ms_detect.state == MSIF_CARD_INSERTED ? "in" : "out",
 		    game_card);
 
@@ -264,14 +264,15 @@ void cards_draw_info(const struct cards *cards)
 		       cards->ms.powered);
 	volumes_format(gc_parts, sizeof(gc_parts), &gc->parts,
 		       gc->inserted && !gc->ret);
-	screen_info(LINE_PARTS, "Parts", "eMMC %s, memory %s, game %s",
+	screen_info(screen, LINE_PARTS, "Parts", "eMMC %s, memory %s, game %s",
 		    emmc_parts, ms_parts, gc_parts);
 
 	if (wlan->ret) {
-		screen_info(LINE_WLAN, "WLAN/BT", "failed: %d", wlan->ret);
+		screen_info(screen, LINE_WLAN, "WLAN/BT", "failed: %d",
+			    wlan->ret);
 	} else {
 		screen_info(
-			LINE_WLAN, "WLAN/BT",
+			screen, LINE_WLAN, "WLAN/BT",
 			"%04X:%04X, %u functions, %" PRIu32 " MHz %u bit",
 			wlan->dev.vendor, wlan->dev.device, wlan->dev.functions,
 			wlan->dev.clock_hz / HZ_PER_MHZ, wlan->dev.bus_width);
@@ -321,7 +322,7 @@ static bool cards_poll_gc(struct cards *cards)
 	return state != SDIF_CARD_DEBOUNCE;
 }
 
-void cards_poll(struct cards *cards)
+void cards_poll(const struct screen *screen, struct cards *cards)
 {
 	const bool ms = cards_poll_ms(cards);
 	const bool gc = cards_poll_gc(cards);
@@ -330,8 +331,8 @@ void cards_poll(struct cards *cards)
 		return;
 
 	for (int line = LINE_EMMC; line <= LINE_WLAN; line++)
-		screen_clear_info(line);
-	cards_draw_info(cards);
+		screen_clear_info(screen, line);
+	cards_draw_info(screen, cards);
 }
 
 void cards_fini(const struct cards *cards)

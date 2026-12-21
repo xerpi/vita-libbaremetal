@@ -30,12 +30,12 @@ void tv_init(struct tv_state *tv);
  */
 void tv_start_cec(struct tv_state *tv);
 /* The CEC line of the fixed info, and the labels of the remote keys */
-void tv_draw_info(const struct tv_state *tv);
+void tv_draw_info(const struct screen *screen, const struct tv_state *tv);
 /*
  * Start HDMI again when a TV comes back. It then shows another input, so
  * become the one it shows again.
  */
-void tv_follow_hotplug(struct tv_state *tv);
+void tv_follow_hotplug(const struct screen *screen, struct tv_state *tv);
 /* Remote keys the TV forwards over CEC, the held one and the last ones */
 void tv_draw_remote(struct screen *screen, struct tv_state *tv);
 

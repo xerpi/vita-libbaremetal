@@ -19,7 +19,7 @@ struct usb_host {
 
 /* Power the bus and the device up, the port poll takes it from there */
 void usb_host_init(struct usb_host *host);
-void usb_host_draw_label(void);
+void usb_host_draw_label(const struct screen *screen);
 /* Follow the port, the line and the log show each change */
 void usb_host_poll(struct screen *screen, struct usb_host *host);
 /* Power the port, the controller and the device down */

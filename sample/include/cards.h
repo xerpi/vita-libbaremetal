@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <baremetal/msif.h>
 #include <baremetal/sdif.h>
+#include "screen.h"
 #include "volumes.h"
 
 /* What the memory card bring-up found */
@@ -47,12 +48,12 @@ struct cards {
  */
 void cards_probe(struct cards *cards);
 /* Their lines of the fixed info */
-void cards_draw_info(const struct cards *cards);
+void cards_draw_info(const struct screen *screen, const struct cards *cards);
 /*
  * Follow the memory card and the game card slots. A card that goes is
  * powered down, a new one is brought up, and their lines are drawn again.
  */
-void cards_poll(struct cards *cards);
+void cards_poll(const struct screen *screen, struct cards *cards);
 /*
  * Power the memory card down, so that the system software finds it
  * unauthenticated after the reset

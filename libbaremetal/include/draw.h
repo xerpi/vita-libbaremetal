@@ -22,18 +22,17 @@
 #define BLACK  RGBA8(0, 0, 0, 255)
 
 /*
- * The framebuffer the draw and font functions write to, with the pitch and
- * size of the display. 0, the default, draws into the framebuffer shown.
+ * The draw and font functions write into fb->addr, with its pitch, and keep
+ * to its width and height. The display config is such a framebuffer.
  */
-void draw_set_framebuffer(uint32_t addr);
+void draw_pixel(const struct display_config *fb, int x, int y, uint32_t color);
+void draw_rectangle(const struct display_config *fb, int x, int y, int w, int h,
+		    uint32_t color);
 
-void draw_pixel(int x, int y, uint32_t color);
-void draw_rectangle(int x, int y, int w, int h, uint32_t color);
-
-static inline void draw_fill_screen(uint32_t color)
+static inline void draw_fill_screen(const struct display_config *fb,
+				    uint32_t color)
 {
-	const struct display_config *config = display_get_current_config();
-	draw_rectangle(0, 0, config->width, config->height, color);
+	draw_rectangle(fb, 0, 0, fb->width, fb->height, color);
 }
 
 #endif

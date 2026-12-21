@@ -81,49 +81,52 @@ static void sample_init_display(struct sample_state *st)
 	else
 		display_init(DISPLAY_TYPE_OLED);
 	display_set_framebuffer(CDRAM_BASE, 0);
+
+	/* Clear it all, then draw clear of the edges a TV crops */
+	st->screen.fb = *display_get_current_config();
+	draw_fill_screen(&st->screen.fb, BLACK);
+	if (st->screen.fb.width > SCREEN_WIDTH) {
+		st->screen.fb.addr += 4 * (HDMI_MARGIN_Y * st->screen.fb.pitch +
+					   HDMI_MARGIN_X);
+	}
 }
 
 /* The fixed info at the top and the labels of the live lines */
 static void sample_draw_layout(const struct sample_state *st,
 			       const struct kbl_param *kbl_param)
 {
-	const struct display_config *config = display_get_current_config();
+	const struct screen *screen = &st->screen;
 
-	draw_fill_screen(BLACK);
-	if (config->width > SCREEN_WIDTH) {
-		draw_set_framebuffer(
-			config->addr +
-			4 * (HDMI_MARGIN_Y * config->pitch + HDMI_MARGIN_X));
-	}
-
-	font_draw_string(TEXT_X, LINE(LINE_TITLE), WHITE,
+	font_draw_string(&screen->fb, TEXT_X, LINE(LINE_TITLE), WHITE,
 			 "Hello world from baremetal!  Hold Power to exit");
-	screen_info(
-		LINE_MODEL, "Model", "company 0x%04X product 0x%04X sub 0x%04X",
-		kbl_param->pscode.company_code, kbl_param->pscode.product_code,
-		kbl_param->pscode.product_sub_code);
-	screen_info(LINE_BOARD, "Board",
+	screen_info(screen, LINE_MODEL, "Model",
+		    "company 0x%04X product 0x%04X sub 0x%04X",
+		    kbl_param->pscode.company_code,
+		    kbl_param->pscode.product_code,
+		    kbl_param->pscode.product_sub_code);
+	screen_info(screen, LINE_BOARD, "Board",
 		    "hw 0x%08" PRIX32 "  syscon 0x%08" PRIX32
 		    "  factory 0x%04X",
 		    kbl_param->hardware_info, syscon_get_hardware_info(),
 		    kbl_param->pscode.factory_code);
-	cards_draw_info(&st->cards);
+	cards_draw_info(screen, &st->cards);
 	if (st->handheld)
-		input_draw_motion_info(&st->input);
+		input_draw_motion_info(screen, &st->input);
 	else
-		tv_draw_info(&st->tv);
+		tv_draw_info(screen, &st->tv);
 
-	draw_rectangle(TEXT_X, LINE(LINE_RULE) + 8, TEXT_W, 2, GREY);
+	draw_rectangle(&screen->fb, TEXT_X, LINE(LINE_RULE) + 8, TEXT_W, 2,
+		       GREY);
 
-	screen_label(LINE_CLOCK, "Clock");
-	screen_label(LINE_BATTERY, "Battery");
-	screen_label(LINE_BUTTONS, "Buttons");
+	screen_label(screen, LINE_CLOCK, "Clock");
+	screen_label(screen, LINE_BATTERY, "Battery");
+	screen_label(screen, LINE_BUTTONS, "Buttons");
 	if (st->handheld) {
-		input_draw_handheld_layout();
-		screen_label(LINE_USB, "USB");
-		screen_label(LINE_USB_INPUT, "Input");
+		input_draw_handheld_layout(screen);
+		screen_label(screen, LINE_USB, "USB");
+		screen_label(screen, LINE_USB_INPUT, "Input");
 	} else {
-		usb_host_draw_label();
+		usb_host_draw_label(screen);
 	}
 }
 
@@ -149,7 +152,7 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 		status_draw_clock(&st->screen);
 	if (frame % SAMPLE_BATTERY_FRAMES == 0)
 		status_draw_battery(&st->screen);
-	cards_poll(&st->cards);
+	cards_poll(&st->screen, &st->cards);
 	if (!st->handheld)
 		usb_host_poll(&st->screen, &st->usb_host);
 	input_draw_buttons(&st->screen, &st->input, ctrl.buttons);
@@ -159,7 +162,7 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 		input_draw_motion(&st->screen, &st->input);
 		input_draw_touch(&st->screen, &st->input);
 	} else {
-		tv_follow_hotplug(&st->tv);
+		tv_follow_hotplug(&st->screen, &st->tv);
 	}
 	if (st->tv.cec_on)
 		tv_draw_remote(&st->screen, &st->tv);

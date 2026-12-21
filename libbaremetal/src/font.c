@@ -2,14 +2,14 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "font.h"
-#include "display.h"
 
 #define GLYPH_SIZE 16
 #define BG_COLOR   BLACK
 
 extern uint8_t msx_font[];
 
-void font_draw_char(int x, int y, uint32_t color, char c)
+void font_draw_char(const struct display_config *fb, int x, int y,
+		    uint32_t color, char c)
 {
 	int i, j;
 	const uint8_t *glyph = &msx_font[c * 8];
@@ -24,15 +24,15 @@ void font_draw_char(int x, int y, uint32_t color, char c)
 			if (*glyph & (128 >> j))
 				c = color;
 
-			draw_rectangle(x + 2 * j, y + 2 * i, 2, 2, c);
+			draw_rectangle(fb, x + 2 * j, y + 2 * i, 2, 2, c);
 		}
 		glyph++;
 	}
 }
 
-void font_draw_string(int x, int y, uint32_t color, const char *s)
+void font_draw_string(const struct display_config *fb, int x, int y,
+		      uint32_t color, const char *s)
 {
-	const struct display_config *config = display_get_current_config();
 	const int start_x = x;
 
 	while (*s) {
@@ -42,21 +42,22 @@ void font_draw_string(int x, int y, uint32_t color, const char *s)
 		} else if (*s == '\t') {
 			x += 4 * GLYPH_SIZE;
 		} else {
-			font_draw_char(x, y, color, *s);
+			font_draw_char(fb, x, y, color, *s);
 			x += GLYPH_SIZE;
 		}
 
-		if (x + GLYPH_SIZE >= config->width)
+		if (x + GLYPH_SIZE >= fb->width)
 			x = start_x;
 
-		if (y + GLYPH_SIZE >= config->height)
+		if (y + GLYPH_SIZE >= fb->height)
 			y = 0;
 
 		s++;
 	}
 }
 
-void font_draw_stringf(int x, int y, uint32_t color, const char *s, ...)
+void font_draw_stringf(const struct display_config *fb, int x, int y,
+		       uint32_t color, const char *s, ...)
 {
 	char buf[256];
 	va_list argptr;
@@ -65,5 +66,5 @@ void font_draw_stringf(int x, int y, uint32_t color, const char *s, ...)
 	vsnprintf(buf, sizeof(buf), s, argptr);
 	va_end(argptr);
 
-	font_draw_string(x, y, color, buf);
+	font_draw_string(fb, x, y, color, buf);
 }
