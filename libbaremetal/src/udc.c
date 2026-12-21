@@ -566,8 +566,10 @@ static int udc_feature(struct udc *udc, bool set)
 			udc->remote_wakeup = set;
 			return 0;
 		}
+		/* Test J to test packet, force enable is for hub ports */
 		if (set && setup->value == USB_FEATURE_TEST_MODE &&
-		    (setup->index >> 8) >= 1 && (setup->index >> 8) <= 4) {
+		    (setup->index >> 8) >= USB_TEST_J &&
+		    (setup->index >> 8) <= USB_TEST_PACKET) {
 			udc->test_mode = setup->index >> 8;
 			return 0;
 		}
