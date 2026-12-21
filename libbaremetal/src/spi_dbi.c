@@ -52,7 +52,7 @@ static inline bool spi_dbi_push_word(enum spi_bus bus, uint32_t *tmpbuff,
 
 /*
  * Send a command and its parameters in one transfer. The RX FIFO keeps what
- * the panel sent back meanwhile, for spi_dbi_read().
+ * the panel sent back meanwhile, for the reads.
  */
 static int spi_dbi_send(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
 			size_t size)
@@ -85,7 +85,7 @@ static int spi_dbi_send(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
 }
 
 /*
- * Read the bytes the panel sent during the last spi_dbi_write(), skipping
+ * Read the bytes the panel sent during the last spi_dbi_send(), skipping
  * the first dummy_bits bits.
  */
 static int spi_dbi_read(enum spi_bus bus, uint8_t *buffer, size_t size,
