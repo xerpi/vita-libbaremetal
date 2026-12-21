@@ -168,9 +168,11 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 
 static void display_start_oled(uint32_t vic)
 {
+	struct oled oled;
+
 	dsi_set_panel(DSI_PANEL_OLED);
 	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
-	oled_init();
+	oled_init(&oled);
 }
 
 static void display_start_lcd(uint32_t vic)

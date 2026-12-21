@@ -125,8 +125,6 @@ static const uint8_t oled_elvss[OLED_BRIGHTNESS_LEVELS] = {
 };
 /* clang-format on */
 
-static bool oled_on;
-
 /* Gamma of the level, latched by the second SET_GAMMA, then the ELVSS */
 static int oled_write_gamma(uint32_t level)
 {
@@ -142,8 +140,10 @@ static int oled_write_gamma(uint32_t level)
 			       oled_elvss[level]);
 }
 
-int oled_init(void)
+int oled_init(struct oled *oled)
 {
+	*oled = (struct oled){};
+
 	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_CLOCK_DIV_OLED);
 	pervasive_spi_clock_disable(SPI_BUS_OLED_LCD);
 
@@ -162,12 +162,12 @@ int oled_init(void)
 	oled_write_gamma(0);
 	/* Display on once the panel is set up, as Linux does */
 	spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
-	oled_on = true;
+	oled->on = true;
 
 	return 0;
 }
 
-int oled_set_brightness(uint32_t brightness)
+int oled_set_brightness(struct oled *oled, uint32_t brightness)
 {
 	uint32_t level;
 	int ret;
@@ -176,16 +176,16 @@ int oled_set_brightness(uint32_t brightness)
 		return -1;
 
 	if (brightness == 0) {
-		oled_on = false;
+		oled->on = false;
 		return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
 					     oled_disp_off_cmdlist);
 	}
 
 	level = brightness * OLED_BRIGHTNESS_LEVELS / (OLED_BRIGHTNESS_MAX + 1);
 	ret = oled_write_gamma(level);
-	if (ret < 0 || oled_on)
+	if (ret < 0 || oled->on)
 		return ret;
 
-	oled_on = true;
+	oled->on = true;
 	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
 }
