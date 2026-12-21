@@ -31,8 +31,8 @@ struct display {
 	enum display_type type;
 	struct oled oled; /* The panel state with DISPLAY_TYPE_OLED */
 	struct lcd lcd;	  /* The panel state with DISPLAY_TYPE_LCD */
-	uint32_t
-		brightness; /* The last one set, 0 on HDMI or without a panel */
+	/* The last brightness set, 0 on HDMI or without a panel */
+	uint32_t brightness;
 };
 
 /*
