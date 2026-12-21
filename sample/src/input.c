@@ -63,9 +63,9 @@ static const struct {
 void input_init_handheld(struct input_state *input)
 {
 	touch_init();
-	touch_configure(TOUCH_PORT_FRONT | TOUCH_PORT_BACK,
-			TOUCH_MAX_REPORT_FRONT, TOUCH_MAX_REPORT_BACK);
-	touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0xFF, 0xFF);
+	touch_configure(TOUCH_PORT_ALL, TOUCH_MAX_REPORT_FRONT,
+			TOUCH_MAX_REPORT_BACK);
+	touch_set_force_level(TOUCH_PORT_ALL, 0xFF, 0xFF);
 
 	input->motion_ret = motion_init();
 	if (input->motion_ret == 0)
@@ -173,7 +173,7 @@ void input_draw_touch(struct screen *screen, struct input_state *input)
 {
 	struct touch_data touch;
 
-	touch_read(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, &touch);
+	touch_read(TOUCH_PORT_ALL, &touch);
 
 	draw_touch_points(input->touches, TOUCH_MAX_REPORT_FRONT, TOUCH_F_X,
 			  touch.front, touch.num_front, 0);

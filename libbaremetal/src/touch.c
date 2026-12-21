@@ -160,7 +160,7 @@ void touch_init(void)
 		g_back.report_cfg = TOUCH_BACK_REPORT_CFG;
 
 	if (baryon_version > TOUCH_BARYON_FW_VERSION)
-		touch_set_force_level(TOUCH_PORT_FRONT | TOUCH_PORT_BACK, 0, 0);
+		touch_set_force_level(TOUCH_PORT_ALL, 0, 0);
 }
 
 void touch_get_panel_info(int port, struct touch_panel_info *info)
@@ -174,7 +174,7 @@ void touch_configure(int port_mask, uint8_t max_report_front,
 	uint8_t params[4];
 	uint8_t front_cfg, back_cfg;
 
-	port_mask &= 3;
+	port_mask &= TOUCH_PORT_ALL;
 
 	/* With both ports on only the back one gets its report config */
 	front_cfg = port_mask == TOUCH_PORT_FRONT ? g_front.report_cfg : 0;
@@ -216,10 +216,11 @@ void touch_read(int port_mask, struct touch_data *data)
 	const struct touch_raw_report *back;
 	uint8_t ports;
 
-	if ((port_mask & 3) == 3)
+	/* SYSCON_CMD_TOUCH_READ itself reads both ports */
+	if ((port_mask & TOUCH_PORT_ALL) == TOUCH_PORT_ALL)
 		ports = 0;
 	else
-		ports = port_mask & 3;
+		ports = port_mask & TOUCH_PORT_ALL;
 
 	syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, raw, sizeof(raw));
 
