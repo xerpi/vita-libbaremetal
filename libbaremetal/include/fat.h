@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include "ff.h"
+#include "msif.h"
 #include "sdif.h"
 
 /*
@@ -26,7 +27,8 @@ struct fat_disk {
 void fat_disk_sdif(struct fat_disk *disk, const struct sdif_device *dev,
 		   uint32_t start, uint32_t sectors);
 /* A disk on the memory card, after msif_setup() */
-void fat_disk_msif(struct fat_disk *disk, uint32_t start, uint32_t sectors);
+void fat_disk_msif(struct fat_disk *disk, const struct msif_device *dev,
+		   uint32_t start, uint32_t sectors);
 
 /*
  * Make disk the drive number drive, "0:" to "3:" in FatFs paths, so that

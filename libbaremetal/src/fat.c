@@ -48,12 +48,11 @@ static int fat_msif_read(const void *ctx, uint32_t sector, uint32_t count,
 {
 	uint8_t *ptr = buf;
 
-	(void)ctx;
 	while (count) {
 		const uint32_t n = count < FAT_MSIF_MAX_SECTORS
 					   ? count
 					   : FAT_MSIF_MAX_SECTORS;
-		const int ret = msif_read_sectors(sector, n, ptr);
+		const int ret = msif_read_sectors(ctx, sector, n, ptr);
 
 		if (ret)
 			return ret;
@@ -69,12 +68,11 @@ static int fat_msif_write(const void *ctx, uint32_t sector, uint32_t count,
 {
 	const uint8_t *ptr = buf;
 
-	(void)ctx;
 	while (count) {
 		const uint32_t n = count < FAT_MSIF_MAX_SECTORS
 					   ? count
 					   : FAT_MSIF_MAX_SECTORS;
-		const int ret = msif_write_sectors(sector, n, ptr);
+		const int ret = msif_write_sectors(ctx, sector, n, ptr);
 
 		if (ret)
 			return ret;
@@ -85,11 +83,13 @@ static int fat_msif_write(const void *ctx, uint32_t sector, uint32_t count,
 	return 0;
 }
 
-void fat_disk_msif(struct fat_disk *disk, uint32_t start, uint32_t sectors)
+void fat_disk_msif(struct fat_disk *disk, const struct msif_device *dev,
+		   uint32_t start, uint32_t sectors)
 {
 	*disk = (struct fat_disk){
 		.read = fat_msif_read,
 		.write = fat_msif_write,
+		.ctx = dev,
 		.start = start,
 		.sectors = sectors,
 	};

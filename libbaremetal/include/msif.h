@@ -44,7 +44,13 @@ struct msif_detect {
 	uint32_t inserts;  /* Cards that stayed through the debounce */
 };
 
-void msif_init(void);
+/* The memory card interface, msif_init() fills it in */
+struct msif_device {
+	bool dma; /* Sector transfers by DMA, see msif_set_dma() */
+};
+
+/* Reset the interface and start its clock, DMA is on by default */
+void msif_init(struct msif_device *dev);
 /* Start following the card detect, a card already in counts as inserted */
 void msif_detect_init(struct msif_detect *detect);
 /*
@@ -74,7 +80,7 @@ int msif_read_sector(uint32_t sector, void *buff);
 int msif_write_sector(uint32_t sector, const void *buff);
 /*
  * Read count sectors, at most 65535, into buff, with the sequencer and DMA
- * unless msif_set_dma_enabled() turned that off.
+ * unless msif_set_dma() turned that off.
  * Call after msif_setup(), which leaves the card on a parallel bus, and from
  * one core at a time. A buff that is not MSIF_DMA_ALIGN aligned goes
  * through the FIFO, one sector at a time. A count of 0 returns MSIF_OK
@@ -84,18 +90,20 @@ int msif_write_sector(uint32_t sector, const void *buff);
  * sectors may have moved, and msif_setup() should run again before the next
  * transfer.
  */
-int msif_read_sectors(uint32_t sector, uint32_t count, void *buff);
+int msif_read_sectors(const struct msif_device *dev, uint32_t sector,
+		      uint32_t count, void *buff);
 /*
  * The same for a write from buff. A write protected card gets
  * MSIF_ERROR_WRITE_PROTECTED before any data moves, msif_write_sector()
  * checks the same. A failed write may have changed some of the sectors.
  */
-int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff);
+int msif_write_sectors(const struct msif_device *dev, uint32_t sector,
+		       uint32_t count, const void *buff);
 /*
  * DMA for msif_read_sectors() and msif_write_sectors(), on by default. When
  * off they go through the FIFO, one sector at a time.
  */
-void msif_set_dma_enabled(bool enabled);
+void msif_set_dma(struct msif_device *dev, bool enabled);
 int msif_read_atrb(uint32_t address, void *buff);
 /* size is 32, 64, 128 or 256, else MSIF_ERROR_ARGUMENT */
 int msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);

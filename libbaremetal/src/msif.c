@@ -401,8 +401,6 @@ static const uint16_t msif_seq_write_program[] = {
 /* clang-format on */
 
 static alignas(64) struct msif_dma_desc msif_dma_descs[MSIF_DMA_DESCRIPTORS];
-/* The sector transfers use DMA, else the FIFO one sector at a time */
-static bool msif_dma_enabled = true;
 
 static void auth_get_random_data(uint8_t *buf, int size)
 {
@@ -1233,8 +1231,12 @@ static int msif_auth(const uint8_t key[32], uint32_t auth_val)
 				     sizeof(cmd4A_req));
 }
 
-void msif_init(void)
+void msif_init(struct msif_device *dev)
 {
+	*dev = (struct msif_device){
+		.dma = true,
+	};
+
 	pervasive_msif_reset_enable();
 	pervasive_msif_set_clock(4);
 	pervasive_msif_reset_disable();
@@ -1331,17 +1333,18 @@ static bool msif_sectors_valid(uint32_t sector, uint32_t count,
 }
 
 /* By DMA when it is on and buff is aligned for it, else through the FIFO */
-static bool msif_use_dma(const void *buff)
+static bool msif_use_dma(const struct msif_device *dev, const void *buff)
 {
-	return msif_dma_enabled && !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
+	return dev->dma && !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
 }
 
-void msif_set_dma_enabled(bool enabled)
+void msif_set_dma(struct msif_device *dev, bool enabled)
 {
-	msif_dma_enabled = enabled;
+	dev->dma = enabled;
 }
 
-int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
+int msif_read_sectors(const struct msif_device *dev, uint32_t sector,
+		      uint32_t count, void *buff)
 {
 	uint8_t *ptr = buff;
 
@@ -1350,7 +1353,7 @@ int msif_read_sectors(uint32_t sector, uint32_t count, void *buff)
 	if (!msif_sectors_valid(sector, count, buff))
 		return MSIF_ERROR_ARGUMENT;
 
-	if (msif_use_dma(buff)) {
+	if (msif_use_dma(dev, buff)) {
 		return msif_seq_transfer(msif_seq_read_program,
 					 ARRAY_SIZE(msif_seq_read_program),
 					 MSIF_SEQ_CONTROL_READ,
@@ -1381,7 +1384,8 @@ static int ms_check_writable(void)
 	return info.write_protected ? MSIF_ERROR_WRITE_PROTECTED : MSIF_OK;
 }
 
-int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
+int msif_write_sectors(const struct msif_device *dev, uint32_t sector,
+		       uint32_t count, const void *buff)
 {
 	const uint8_t *ptr = buff;
 	int ret;
@@ -1395,7 +1399,7 @@ int msif_write_sectors(uint32_t sector, uint32_t count, const void *buff)
 	if (ret)
 		return ret;
 
-	if (msif_use_dma(buff)) {
+	if (msif_use_dma(dev, buff)) {
 		return msif_seq_transfer(msif_seq_write_program,
 					 ARRAY_SIZE(msif_seq_write_program),
 					 MSIF_SEQ_CONTROL_WRITE,

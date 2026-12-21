@@ -35,7 +35,7 @@ static alignas(SDHCI_ADMA2_ALIGN) uint8_t
 	emmc_dma_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
 
 /* Read the first sectors through the FIFO and with DMA, then compare */
-static void msif_test_dma(void)
+static void msif_test_dma(const struct msif_device *dev)
 {
 	uint32_t start, fifo_us, dma_us;
 	bool same;
@@ -47,7 +47,7 @@ static void msif_test_dma(void)
 	fifo_us = timer_get_us() - start;
 
 	start = timer_get_us();
-	ret = msif_read_sectors(0, MSIF_TEST_SECTORS, msif_dma_buf);
+	ret = msif_read_sectors(dev, 0, MSIF_TEST_SECTORS, msif_dma_buf);
 	dma_us = timer_get_us() - start;
 
 	if (ret) {
@@ -70,13 +70,14 @@ static void msif_test_dma(void)
 static struct ms_result ms_test(void)
 {
 	struct ms_result res = {};
+	struct msif_device ms;
 	uint8_t sector[MSIF_SECTOR_SIZE];
 	int ret;
 
 	if (!pervasive_msif_card_inserted() || msif_key[0] == 0)
 		return res;
 
-	msif_init();
+	msif_init(&ms);
 	syscon_msif_set_power(true);
 	res.powered = true;
 
@@ -91,12 +92,12 @@ static struct ms_result ms_test(void)
 
 	LOG("MS auth done!\n");
 	LOG_BUFFER("MBR:", sector, MSIF_SECTOR_SIZE);
-	msif_test_dma();
+	msif_test_dma(&ms);
 
 	/* The size is not known here, the table has it */
 	struct fat_disk disk;
 
-	fat_disk_msif(&disk, 0, UINT32_MAX);
+	fat_disk_msif(&disk, &ms, 0, UINT32_MAX);
 	disk.write = nullptr;
 	res.parts = volumes_list("Memory card", &disk);
 
