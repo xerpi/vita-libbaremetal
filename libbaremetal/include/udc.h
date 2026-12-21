@@ -89,6 +89,9 @@ enum udc_bus {
 #define USB_FEATURE_DEVICE_REMOTE_WAKEUP 1
 #define USB_FEATURE_TEST_MODE		 2
 
+/* The language of the string descriptors, English (United States) */
+#define USB_LANGID_EN_US 0x0409
+
 /* GET_STATUS replies */
 #define USB_STATUS_SELF_POWERED	 0x0001
 #define USB_STATUS_REMOTE_WAKEUP 0x0002

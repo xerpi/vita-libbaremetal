@@ -462,11 +462,11 @@ static int udc_get_string(struct udc *udc, uint8_t index)
 	size_t len;
 
 	if (index == 0) {
-		/* English (United States) only */
+		/* The one language the strings are in */
 		udc->ep0_buf[0] = 4;
 		udc->ep0_buf[1] = USB_DT_STRING;
-		udc->ep0_buf[2] = 0x09;
-		udc->ep0_buf[3] = 0x04;
+		udc->ep0_buf[2] = USB_LANGID_EN_US & 0xFF;
+		udc->ep0_buf[3] = USB_LANGID_EN_US >> 8;
 		return 4;
 	}
 	if (index > udc->driver->string_count)
