@@ -2,7 +2,7 @@
 TARGET	= baremetal-sample
 SRCDIR	= src
 INCDIR	= include
-OBJS	= start.o main.o sample_log.o screen.o cards.o volumes.o input.o tv.o uart_cmd.o status.o
+OBJS	= start.o main.o sample_log.o screen.o cards.o volumes.o input.o tv.o uart_cmd.o status.o usb_host.o
 
 ifneq ($(shell command -v arm-none-eabi-gcc),)
 CROSS_COMPILE ?= arm-none-eabi-

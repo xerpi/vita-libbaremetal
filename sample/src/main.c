@@ -21,6 +21,7 @@
 #include "status.h"
 #include "tv.h"
 #include "uart_cmd.h"
+#include "usb_host.h"
 
 /* One pass of the main loop */
 #define SAMPLE_FRAME_US	      16000
@@ -44,6 +45,7 @@ struct sample_state {
 	struct input_state input;
 	struct tv_state tv;
 	struct uart_cmd uart;
+	struct usb_host usb_host;
 	bool handheld;
 };
 
@@ -120,6 +122,8 @@ static void sample_draw_layout(const struct sample_state *st,
 		input_draw_handheld_layout();
 		screen_label(LINE_USB, "USB");
 		screen_label(LINE_USB_INPUT, "Input");
+	} else {
+		usb_host_draw_label();
 	}
 }
 
@@ -145,6 +149,8 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 		status_draw_clock(&st->screen);
 	if (frame % SAMPLE_BATTERY_FRAMES == 0)
 		status_draw_battery(&st->screen);
+	if (!st->handheld)
+		usb_host_poll(&st->screen, &st->usb_host);
 	input_draw_buttons(&st->screen, &st->input, ctrl.buttons);
 
 	if (st->handheld) {
@@ -201,10 +207,12 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	ctrl_set_analog_sampling(true);
 
-	if (st.handheld)
+	if (st.handheld) {
 		input_init_handheld(&st.input);
-	else
+	} else {
 		tv_start_cec(&st.tv);
+		usb_host_init(&st.usb_host);
+	}
 
 	status_log_battery();
 
@@ -226,6 +234,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	if (st.handheld)
 		input_fini_handheld();
+	else
+		usb_host_fini(&st.usb_host);
 	cards_fini(&cards);
 
 	syscon_cold_reset();

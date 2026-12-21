@@ -39,6 +39,8 @@ enum screen_line {
 	 */
 	LINE_REMOTE = LINE_STICKS,
 	LINE_REMOTE_LAST = LINE_ACCEL,
+	/* No touch either, but a USB host controller with a device */
+	LINE_USB_HOST = LINE_TOUCH,
 };
 
 /*
