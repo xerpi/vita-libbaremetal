@@ -67,8 +67,8 @@ struct usb_phy {
  */
 void usb_phy_init(struct usb_phy *phy, int bus, enum usb_phy_mode mode);
 /*
- * Connect the PHY to the device controller or to the host controller, with
- * both held in reset. It does not change the tuning.
+ * Connect the PHY to the device controller or to the host controller. Call
+ * it with both controllers held in reset. It does not change the tuning.
  */
 void usb_phy_set_mode(const struct usb_phy *phy, enum usb_phy_mode mode);
 /*
