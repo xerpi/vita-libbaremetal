@@ -5,6 +5,10 @@
 #include <stdint.h>
 #include "utils.h"
 
+/*
+ * Every device uses 512 byte logical blocks. Block 0 is the master block,
+ * which holds the partition table.
+ */
 #define PART_SECTOR_SIZE 512
 /* Most entries a table holds: 16 in an SCE master block, 4 in a DOS MBR */
 #define PART_MAX_ENTRIES 16
