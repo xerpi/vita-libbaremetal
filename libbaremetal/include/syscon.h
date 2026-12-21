@@ -10,6 +10,7 @@
 #define SYSCON_CMD_GET_HARDWARE_FLAGS	      0x006
 #define SYSCON_CMD_RTC_GET_COUNT	      0x011
 #define SYSCON_CMD_SET_UNK_080		      0x080
+#define SYSCON_CMD_RTC_SET_COUNT	      0x081
 #define SYSCON_CMD_SCRATCHPAD_READ	      0x090
 #define SYSCON_CMD_SCRATCHPAD_WRITE	      0x091
 #define SYSCON_CMD_CTRL_READ		      0x101
@@ -52,6 +53,8 @@
  * UTC shifted right by 19 bits.
  */
 #define SYSCON_RTC_COUNT_US		500000
+/* Half seconds the counter ran before it was last restarted, 32 bits */
+#define SYSCON_SCRATCHPAD_RTC_CARRY	0x08
 #define SYSCON_SCRATCHPAD_RTC_BASE	0x10
 #define SYSCON_SCRATCHPAD_RTC_BASE_SIZE 5
 #define SYSCON_RTC_BASE_SHIFT		19
@@ -81,6 +84,13 @@ int syscon_rtc_get_count(uint32_t *count);
  * syscon does not answer or the base was never set.
  */
 int syscon_rtc_get_time(uint64_t *time_us);
+int syscon_rtc_set_count(uint32_t count);
+/*
+ * Set the clock, in microseconds since 0001-01-01 00:00 UTC: restart the
+ * counter, add what it had counted to the carry, and keep the time as the new
+ * base. The base holds 2^19 us steps, so the time is cut to about 0.5 s.
+ */
+int syscon_rtc_set_time(uint64_t time_us);
 void syscon_reset_device(int type, int mode);
 /*
  * Reset the whole device with the syscon command. Does not return when syscon

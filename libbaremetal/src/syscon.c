@@ -301,6 +301,39 @@ int syscon_rtc_get_time(uint64_t *time_us)
 	return 0;
 }
 
+int syscon_rtc_set_count(uint32_t count)
+{
+	return syscon_cmd(SYSCON_CMD_RTC_SET_COUNT, &count, sizeof(count),
+			  nullptr, 0);
+}
+
+int syscon_rtc_set_time(uint64_t time_us)
+{
+	const uint64_t base_raw = time_us >> SYSCON_RTC_BASE_SHIFT;
+	uint8_t base[SYSCON_SCRATCHPAD_RTC_BASE_SIZE];
+	uint32_t count, carry;
+
+	if (syscon_rtc_get_count(&count) < 0 ||
+	    syscon_scratchpad_read(SYSCON_SCRATCHPAD_RTC_CARRY, &carry,
+				   sizeof(carry)) < 0 ||
+	    syscon_rtc_set_count(0) < 0) {
+		return -1;
+	}
+
+	carry += count;
+	for (size_t i = 0; i < sizeof(base); i++)
+		base[i] = base_raw >> (8 * i);
+
+	if (syscon_scratchpad_write(SYSCON_SCRATCHPAD_RTC_CARRY, &carry,
+				    sizeof(carry)) < 0 ||
+	    syscon_scratchpad_write(SYSCON_SCRATCHPAD_RTC_BASE, base,
+				    sizeof(base)) < 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
 void syscon_reset_device(int type, int mode)
 {
 	smc(SMC_RESET_DEVICE, type, mode, 0, 0);
