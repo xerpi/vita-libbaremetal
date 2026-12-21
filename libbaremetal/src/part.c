@@ -77,6 +77,10 @@
 #define PART_EXT_VOLUME_NAME		0x78
 #define PART_EXT_BLOCKS_COUNT_HI	0x150
 #define PART_EXT_FEATURE_INCOMPAT_64BIT BIT(7)
+/* Blocks of 1 KiB shifted left by the log block size, up to 64 KiB */
+#define PART_EXT_BLOCK_SHIFT_MIN	10
+#define PART_EXT_BLOCK_SIZE_MIN		(1U << PART_EXT_BLOCK_SHIFT_MIN)
+#define PART_EXT_LOG_BLOCK_SIZE_MAX	6
 
 /*
  * The tables pack their fields, so read them a byte at a time, as
@@ -322,7 +326,7 @@ static int part_probe_ext(const uint8_t *buf, struct part_fs_info *info)
 	uint64_t blocks = le_u32_load(sb + PART_EXT_BLOCKS_COUNT);
 
 	if (le_u16_load(sb + PART_EXT_MAGIC_OFFSET) != PART_EXT_MAGIC ||
-	    log_block > 6) {
+	    log_block > PART_EXT_LOG_BLOCK_SIZE_MAX) {
 		return -1;
 	}
 
@@ -333,8 +337,9 @@ static int part_probe_ext(const uint8_t *buf, struct part_fs_info *info)
 	}
 
 	info->fs = PART_FS_EXT;
-	info->cluster_size = 1024U << log_block;
-	info->sectors = sectors_cap(blocks << (log_block + 1));
+	info->cluster_size = PART_EXT_BLOCK_SIZE_MIN << log_block;
+	info->sectors = sectors_cap(blocks << (PART_EXT_BLOCK_SHIFT_MIN +
+					       log_block - PART_SECTOR_SHIFT));
 	part_copy_label(info->label, sb + PART_EXT_VOLUME_NAME,
 			PART_FS_LABEL_SIZE);
 	return 0;
