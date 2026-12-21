@@ -43,6 +43,7 @@ enum hdmi_aspect_ratio {
  * without waiting, until the link and HDCP are up or it gave up
  */
 enum hdmi_connect_state {
+	HDMI_CONNECT_IDLE,     /* Not started, or dropped on an unplug */
 	HDMI_CONNECT_RX_SENSE, /* The TV loading the TMDS lines */
 	HDMI_CONNECT_PLL,      /* The PLL locking */
 	HDMI_CONNECT_SETTLE,   /* The TV locking onto the link */
@@ -74,6 +75,9 @@ struct hdmi_connect {
  * It also checks every second that the frames are still encrypted, and when
  * the handshake failed or the TV failed a link check later, connects again,
  * up to three times in a row until HDCP works again.
+ *
+ * A connect takes seconds, hdmi_hotplug_poll() steps it with
+ * hdmi_connect_poll() and reports it once it is done.
  */
 struct hdmi_hotplug {
 	uint32_t vic;
@@ -82,6 +86,7 @@ struct hdmi_hotplug {
 	uint32_t low_us;
 	uint32_t check_us; /* When HDCP was last checked */
 	int retries;	   /* Connects since HDCP last worked */
+	struct hdmi_connect connect;
 };
 
 enum hdmi_hotplug_event {
@@ -130,7 +135,7 @@ void hdmi_set_timing_generator(const struct dsi_timing *timing);
  * hdmi_connect() or instead of it when no TV was plugged in.
  */
 void hdmi_hotplug_init(struct hdmi_hotplug *hotplug, uint32_t vic);
-/* Call it often, it runs hdmi_connect() when a TV is back or HDCP failed */
+/* Call it often, it connects when a TV is back or HDCP failed, never waits */
 enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug);
 
 /* Tell the ADV7533 whether the DSI stream is interlaced, hdmi_connect() does it */

@@ -765,6 +765,8 @@ int hdmi_connect_poll(struct hdmi_connect *connect)
 		/* Plain frames, for a part without that bit */
 		hdmi_hdcp_stop();
 		return hdmi_connect_done(connect, -1);
+	case HDMI_CONNECT_IDLE:
+		return -1;
 	case HDMI_CONNECT_DONE:
 		break;
 	}
@@ -961,10 +963,26 @@ void hdmi_hotplug_init(struct hdmi_hotplug *hotplug, uint32_t vic)
 	};
 }
 
-static enum hdmi_hotplug_event hdmi_hotplug_connect(
-	struct hdmi_hotplug *hotplug)
+static void hdmi_hotplug_connect(struct hdmi_hotplug *hotplug)
 {
-	const int ret = hdmi_connect(hotplug->vic);
+	hdmi_connect_start(&hotplug->connect, hotplug->vic);
+}
+
+/* A connect was started and is not done yet */
+static bool hdmi_hotplug_connecting(const struct hdmi_hotplug *hotplug)
+{
+	const enum hdmi_connect_state state = hotplug->connect.state;
+
+	return state != HDMI_CONNECT_IDLE && state != HDMI_CONNECT_DONE;
+}
+
+/* Step the connect, the event once it is done */
+static enum hdmi_hotplug_event hdmi_hotplug_step(struct hdmi_hotplug *hotplug)
+{
+	const int ret = hdmi_connect_poll(&hotplug->connect);
+
+	if (ret == HDMI_CONNECT_BUSY)
+		return HDMI_HOTPLUG_NONE;
 
 	hotplug->check_us = timer_get_us();
 	return ret == 0 ? HDMI_HOTPLUG_CONNECTED : HDMI_HOTPLUG_CONNECT_FAILED;
@@ -985,14 +1003,19 @@ enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug)
 
 		hotplug->connected = false;
 		hotplug->low = false;
+		hotplug->connect.state = HDMI_CONNECT_IDLE;
 		return HDMI_HOTPLUG_UNPLUGGED;
 	}
 
 	hotplug->low = false;
+	if (hdmi_hotplug_connecting(hotplug))
+		return hdmi_hotplug_step(hotplug);
+
 	if (!hotplug->connected) {
 		hotplug->connected = true;
 		hotplug->retries = 0;
-		return hdmi_hotplug_connect(hotplug);
+		hdmi_hotplug_connect(hotplug);
+		return HDMI_HOTPLUG_NONE;
 	}
 
 	/*
@@ -1011,5 +1034,6 @@ enum hdmi_hotplug_event hdmi_hotplug_poll(struct hdmi_hotplug *hotplug)
 		return HDMI_HOTPLUG_NONE;
 
 	hotplug->retries++;
-	return hdmi_hotplug_connect(hotplug);
+	hdmi_hotplug_connect(hotplug);
+	return HDMI_HOTPLUG_NONE;
 }
