@@ -21,7 +21,9 @@
 
 /* The panel state lcd_init() fills, kept by the caller */
 struct lcd {
-	/* From the panel DDB, picks the init list */
+	/* From the panel DDB, the ID is 0 when the read failed */
+	uint16_t supplier_id;
+	/* Picks the init list, the newest one without a DDB */
 	uint16_t supplier_elective_data;
 	bool on;	    /* The display is on */
 	uint8_t backlight;  /* The backlight PWM duty, 0 when it is off */

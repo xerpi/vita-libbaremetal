@@ -254,10 +254,8 @@ static int lcd_read_ddb(uint16_t *supplier_id, uint16_t *supplier_elective_data)
 		return -1;
 	}
 
-	if (supplier_id)
-		*supplier_id = ddb[0] | (ddb[1] << 8);
-	if (supplier_elective_data)
-		*supplier_elective_data = ddb[2] | (ddb[3] << 8);
+	*supplier_id = ddb[0] | (ddb[1] << 8);
+	*supplier_elective_data = ddb[2] | (ddb[3] << 8);
 
 	return 0;
 }
@@ -366,7 +364,7 @@ int lcd_init(struct lcd *lcd)
 		mdelay(LCD_RESET_DELAY_MS);
 
 	/* Without a valid DDB, use the lists of the newest panels */
-	if (lcd_read_ddb(nullptr, &supplier_elective_data) < 0 ||
+	if (lcd_read_ddb(&lcd->supplier_id, &supplier_elective_data) < 0 ||
 	    supplier_elective_data == 0) {
 		supplier_elective_data = LCD_DDB_INIT_3;
 	}
