@@ -277,17 +277,39 @@ static bool lcd_display_is_on(void)
 		MIPI_DCS_POWER_MODE_SLEEP_OUT);
 }
 
+/* Set the backlight PWM duty, 0 turns the backlight off */
+static void lcd_bl_set(struct lcd *lcd, uint8_t pwm)
+{
+	if (pwm == 0) {
+		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
+		if (lcd->backlight != 0)
+			lcd_bl_write(LCD_BL_REG_ENABLE, 0);
+	} else {
+		if (lcd->backlight == 0)
+			lcd_bl_write(LCD_BL_REG_ENABLE, 1);
+		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
+	}
+
+	lcd->backlight = pwm;
+}
+
 int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
 {
-	uint32_t pwm;
+	uint8_t pwm;
 
 	if (brightness > LCD_BRIGHTNESS_MAX)
 		return -1;
 
 	if (brightness == 0) {
-		lcd->on = false;
-		return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
-					     lcd_cmd_disp_off);
+		if (lcd->on) {
+			if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
+						  lcd_cmd_disp_off) < 0) {
+				return -1;
+			}
+			lcd->on = false;
+		}
+		lcd_bl_set(lcd, 0);
+		return 0;
 	}
 
 	/* Display off also enters sleep, so wake the panel up first */
@@ -302,14 +324,7 @@ int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
 	else
 		pwm = lcd_brightness_lut[((brightness - 2) * 16) / 65534];
 
-	if (pwm == 0) {
-		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
-		lcd_bl_write(LCD_BL_REG_ENABLE, 0);
-	} else {
-		lcd_bl_write(LCD_BL_REG_ENABLE, 1);
-		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
-	}
-
+	lcd_bl_set(lcd, pwm);
 	return 0;
 }
 

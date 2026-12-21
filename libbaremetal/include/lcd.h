@@ -14,7 +14,8 @@
 struct lcd {
 	/* From the panel DDB, picks the init list */
 	uint16_t supplier_elective_data;
-	bool on; /* The display is on */
+	bool on;	   /* The display is on */
+	uint8_t backlight; /* The backlight PWM duty, 0 when it is off */
 };
 
 int lcd_init(struct lcd *lcd);
