@@ -1019,26 +1019,18 @@ static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 
 	*write_protected = !!(status.status0 & MS_STATUS0_WP);
 
-	if (status.type + 1 <= 1) {
+	/* A type of 0x00 or 0xFF: the media before Memory Stick PRO */
+	if (status.type == 0x00 || status.type == 0xFF) {
 		if (status.type != status.category) {
-			if (status.category - 1 > 0x7E)
-				type = 0;
-			else
+			if (status.category >= 0x01 && status.category <= 0x7F)
 				type = 0x40;
-		} else if ((status.type == status.class) ||
-			   (status.class - 1 <= 2)) {
-			uint32_t v15;
+		} else if (status.type == status.class ||
+			   (status.class >= 1 && status.class <= 3)) {
+			const uint32_t flags = status.type ? 0x10 : 0x2010;
 
-			if (status.type == 0) {
-				v15 = 0x2010;
-				type = 0x2011;
-			} else {
-				v15 = 0x10;
-				type = 0x11;
-			}
-
+			type = flags | 1;
 			if (status.class != 0xFF)
-				type = (1 << status.class) | v15;
+				type = (1 << status.class) | flags;
 		}
 	} else if (status.type == 1) {
 		if (status.category == 0) {
@@ -1054,13 +1046,9 @@ static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 					}
 					type = (1 << status.class) | v16;
 				}
-			} else {
-				type = 0;
 			}
 		} else if (status.category == 0x10) {
-			if (status.if_mode)
-				type = 0;
-			else
+			if (status.if_mode == 0)
 				type = 0x2080;
 
 			if (status.if_mode == 7) {
@@ -1071,8 +1059,6 @@ static int ms_get_info(uint32_t *model_name_type, uint32_t *write_protected)
 				}
 			}
 		}
-	} else {
-		type = 0;
 	}
 
 	*model_name_type = type;
