@@ -24,13 +24,15 @@
 #include "usb_host.h"
 
 /* One pass of the main loop */
-#define SAMPLE_FRAME_US	      16000
+#define SAMPLE_FRAME_US	       16000
 /* The clock counts half seconds, redraw it every this many frames */
-#define SAMPLE_CLOCK_FRAMES   10
+#define SAMPLE_CLOCK_FRAMES    10
 /* The battery changes slowly, read it about once a second */
-#define SAMPLE_BATTERY_FRAMES 60
+#define SAMPLE_BATTERY_FRAMES  60
 /* The game card LED blinks over this many frames, lit for the first half */
-#define SAMPLE_LED_FRAMES     10
+#define SAMPLE_LED_FRAMES      10
+/* L dims the panel and R brightens it, a sixteenth of the range a press */
+#define SAMPLE_BRIGHTNESS_STEP (DISPLAY_BRIGHTNESS_MAX / 16)
 
 /*
  * In a larger HDMI framebuffer, keep the layout clear of the edges a TV
@@ -142,6 +144,30 @@ static void sample_draw_usb(struct screen *screen)
 	screen_text(screen, LINE_USB_INPUT, "%s", sample_log_usb_input());
 }
 
+/* Step the panel brightness on a new press of L or R */
+static void sample_step_brightness(struct sample_state *st, uint32_t buttons)
+{
+	const uint32_t old = st->input.old_buttons;
+	const uint32_t step = SAMPLE_BRIGHTNESS_STEP;
+	uint32_t brightness = st->display.brightness;
+
+	/* 1 is the dimmest, 0 would turn the panel off */
+	if (CTRL_BUTTON_PRESSED(buttons, old, CTRL_L)) {
+		brightness = brightness > step ? brightness - step : 1;
+	} else if (CTRL_BUTTON_PRESSED(buttons, old, CTRL_R)) {
+		brightness = brightness + step < DISPLAY_BRIGHTNESS_MAX
+				     ? brightness + step
+				     : DISPLAY_BRIGHTNESS_MAX;
+	} else {
+		return;
+	}
+
+	if (display_set_brightness(&st->display, brightness) < 0)
+		LOG("Brightness 0x%" PRIX32 " failed\n", brightness);
+	else
+		LOG("Brightness 0x%" PRIX32 "\n", brightness);
+}
+
 /* Draw one frame of live readings, false once the sample should exit */
 static bool sample_frame(struct sample_state *st, unsigned int frame)
 {
@@ -156,6 +182,8 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 	cards_poll(&st->screen, &st->cards);
 	if (!st->handheld)
 		usb_host_poll(&st->screen, &st->usb_host);
+	if (st->handheld)
+		sample_step_brightness(st, ctrl.buttons);
 	input_draw_buttons(&st->screen, &st->input, ctrl.buttons);
 
 	if (st->handheld) {
