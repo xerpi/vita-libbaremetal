@@ -55,6 +55,20 @@ struct sdif_device {
 	uint32_t dma_desc_count;
 };
 
+/* What sdif_detect_poll() saw on a slot with a removable card */
+enum sdif_detect_state {
+	SDIF_CARD_EMPTY,
+	SDIF_CARD_DEBOUNCE, /* A card came, waiting for it to settle */
+	SDIF_CARD_INSERTED, /* It stayed, sdif_init() can bring it up */
+};
+
+struct sdif_detect {
+	enum sdif_host host;
+	enum sdif_detect_state state;
+	uint32_t since_us; /* timer_get_us() when the state began */
+	uint32_t inserts;  /* Cards that stayed through the debounce */
+};
+
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
 bool sdif_is_card_inserted(enum sdif_host host);
 /* Turn the card clock and the slot power off, sdif_init() turns them on */
@@ -65,6 +79,17 @@ void sdif_power_off(enum sdif_host host);
  * host, as sdif_init() does, goes back to the pin.
  */
 void sdif_set_card_detect_test(enum sdif_host host, bool enable, bool inserted);
+/*
+ * Start following the card detect of a host that sdif_init() set up. A
+ * card already in counts as inserted.
+ */
+void sdif_detect_init(struct sdif_detect *detect, enum sdif_host host);
+/*
+ * Follow the card detect without waiting. A card that goes brings the slot
+ * back to empty at once, the caller then powers it down with
+ * sdif_power_off().
+ */
+enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect);
 /*
  * Give the device count ADMA2 descriptors for its sector transfers, after
  * sdif_init(). The table stays the caller's: it must be 4 byte aligned,

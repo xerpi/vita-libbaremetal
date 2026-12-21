@@ -35,6 +35,8 @@
 
 /* Longest wait for the card detect to settle and see a card after a reset */
 #define SDIF_DETECT_TIMEOUT_MS	    100
+/* How long a new card has to stay, Linux sdhci waits as long */
+#define SDIF_DETECT_DEBOUNCE_MS	    200
 /* JESD84 gives an MMC 1 s to finish powering up */
 #define SDIF_MMC_OP_COND_TIMEOUT_MS 1000
 /* The address the host gives an MMC */
@@ -1648,4 +1650,52 @@ void sdif_set_card_detect_test(enum sdif_host host, bool enable, bool inserted)
 	if (enable && inserted)
 		ctrl |= SDHCI_CTRL_CDTEST_INS;
 	sdhci_writeb(host, ctrl, SDHCI_HOST_CONTROL);
+}
+
+static void sdif_detect_set_state(struct sdif_detect *detect,
+				  enum sdif_detect_state state)
+{
+	detect->state = state;
+	detect->since_us = timer_get_us();
+}
+
+void sdif_detect_init(struct sdif_detect *detect, enum sdif_host host)
+{
+	detect->host = host;
+	detect->inserts = 0;
+	sdif_detect_set_state(detect, sdif_is_card_inserted(host)
+					      ? SDIF_CARD_INSERTED
+					      : SDIF_CARD_EMPTY);
+}
+
+enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect)
+{
+	const uint32_t state = sdhci_readl(detect->host, SDHCI_PRESENT_STATE);
+	const bool present = state & SDHCI_CARD_PRESENT;
+
+	/* The pin is still bouncing, look again later */
+	if (!(state & SDHCI_CARD_STATE_STABLE))
+		return detect->state;
+
+	switch (detect->state) {
+	case SDIF_CARD_EMPTY:
+		if (present)
+			sdif_detect_set_state(detect, SDIF_CARD_DEBOUNCE);
+		break;
+	case SDIF_CARD_DEBOUNCE:
+		if (!present) {
+			sdif_detect_set_state(detect, SDIF_CARD_EMPTY);
+		} else if (timer_get_us() - detect->since_us >=
+			   SDIF_DETECT_DEBOUNCE_MS * 1000) {
+			detect->inserts++;
+			sdif_detect_set_state(detect, SDIF_CARD_INSERTED);
+		}
+		break;
+	case SDIF_CARD_INSERTED:
+		if (!present)
+			sdif_detect_set_state(detect, SDIF_CARD_EMPTY);
+		break;
+	}
+
+	return detect->state;
 }
