@@ -41,7 +41,7 @@
 #define OLED_MCS_GATELESS_SIGNAL_SET 0xF8
 #define OLED_MCS_SET_GAMMA	     0xF9
 
-/* Linux sends 0 here, the color space modes below use 0 and 1 */
+/* Takes an OLED_COLOR_SPACE_MODE_*, Linux sends 0 */
 #define OLED_MCS_COLOR_SPACE_MODE 0xB3
 
 /*
@@ -105,16 +105,6 @@ static const uint8_t oled_disp_off_cmdlist[] = {
 	SPI_DBI_CMD_DELAY, 1,
 	MIPI_DCS_ENTER_SLEEP_MODE, 0,
 	SPI_DBI_CMD_DELAY, 6,
-	SPI_DBI_CMD_END,
-};
-
-static const uint8_t oled_color_space_mode_0_cmdlist[] = {
-	OLED_MCS_COLOR_SPACE_MODE, 1, 0,
-	SPI_DBI_CMD_END,
-};
-
-static const uint8_t oled_color_space_mode_1_cmdlist[] = {
-	OLED_MCS_COLOR_SPACE_MODE, 1, 1,
 	SPI_DBI_CMD_END,
 };
 
@@ -309,8 +299,8 @@ static int oled_write_wake(const struct oled *oled)
 	if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_init_late_cmdlist) < 0)
 		return -1;
 
-	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
-				     oled_color_space_mode_0_cmdlist);
+	return spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_COLOR_SPACE_MODE,
+			       oled->color_space_mode);
 }
 
 int oled_set_brightness(struct oled *oled, uint32_t brightness)
@@ -337,4 +327,18 @@ int oled_set_brightness(struct oled *oled, uint32_t brightness)
 
 	oled->on = true;
 	return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, oled_disp_on_cmdlist);
+}
+
+int oled_set_color_space_mode(struct oled *oled, uint8_t mode)
+{
+	if (!oled->panel || mode > OLED_COLOR_SPACE_MODE_1)
+		return -1;
+
+	oled->color_space_mode = mode;
+	/* An off display takes it when it comes back on */
+	if (!oled->on)
+		return 0;
+
+	return spi_dbi_command(SPI_BUS_OLED_LCD, OLED_MCS_COLOR_SPACE_MODE,
+			       mode);
 }

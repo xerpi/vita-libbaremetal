@@ -10,6 +10,13 @@
 /* Where oled_init() starts, the second dimmest level */
 #define OLED_BRIGHTNESS_INIT 0x800
 
+/*
+ * The color space modes of oled_set_color_space_mode(), the panel starts in
+ * mode 0
+ */
+#define OLED_COLOR_SPACE_MODE_0 0
+#define OLED_COLOR_SPACE_MODE_1 1
+
 struct oled_panel;
 
 /* The panel state, filled by oled_init() and kept by the caller */
@@ -19,10 +26,12 @@ struct oled {
 	uint16_t revision;		/* The supplier elective data */
 	const struct oled_panel *panel; /* The tables for the revision */
 	bool on;			/* The display is on */
+	uint8_t color_space_mode;	/* OLED_COLOR_SPACE_MODE_* */
 };
 
 /* -1 when no panel answers the DDB read, nothing is sent to it then */
 int oled_init(struct oled *oled);
 int oled_set_brightness(struct oled *oled, uint32_t brightness);
+int oled_set_color_space_mode(struct oled *oled, uint8_t mode);
 
 #endif
