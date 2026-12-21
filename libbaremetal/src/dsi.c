@@ -32,6 +32,7 @@
 #define DSI_REG_V_SYNC_EVEN	    0x034
 #define DSI_REG_V_SYNC_EVEN_END	    0x038
 #define DSI_REG_TIMING_ENABLE	    0x03C
+#define DSI_TIMING_ENABLE_ON	    1
 #define DSI_REG_LINE_INTERRUPT	    0x040
 #define DSI_REG_PENDING	 0x048 /* bits[3:0]: video program words still queued */
 #define DSI_PENDING_MASK 0xF
@@ -974,7 +975,7 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 		}
 	}
 
-	write32(1, base + DSI_REG_TIMING_ENABLE);
+	write32(DSI_TIMING_ENABLE_ON, base + DSI_REG_TIMING_ENABLE);
 	write32(DSI_LINES(field + vblank - 8, vblank - 8),
 		base + DSI_REG_LINE_INTERRUPT);
 
