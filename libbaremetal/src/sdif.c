@@ -1458,7 +1458,7 @@ int sdif_io_write_byte(const struct sdif_device *dev, uint8_t function,
 	return sdif_io_write(dev, function, addr, value);
 }
 
-/* The command argument for a sector, in bytes on a byte addressed MMC */
+/* The command argument for a sector, in bytes on a byte addressed card */
 static uint32_t sdif_sector_arg(const struct sdif_device *dev, uint32_t sector)
 {
 	if (dev->ocr & MMC_OCR_ACCESS_SECTOR)
@@ -1466,15 +1466,25 @@ static uint32_t sdif_sector_arg(const struct sdif_device *dev, uint32_t sector)
 	return sector * SDIF_SECTOR_SIZE;
 }
 
-/* Up to sdif_max_blocks() sectors, CMD23 first when there are several */
+/* An MMC takes CMD23, an SD card when its SCR says so */
+static bool sdif_has_block_count(const struct sdif_device *dev)
+{
+	return !(dev->version & SD_VERSION_SD) || SD_SCR_CMD23(dev->scr);
+}
+
+/*
+ * Up to sdif_max_blocks() sectors. Several start with CMD23, or end with
+ * CMD12 on a card without it, even when the transfer failed.
+ */
 static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 				 uint32_t count, const struct mmc_data *data,
 				 uint16_t single, uint16_t multiple)
 {
+	const bool stop = count > 1 && !sdif_has_block_count(dev);
 	struct mmc_cmd cmd;
 	int ret;
 
-	if (count > 1) {
+	if (count > 1 && !stop) {
 		cmd.cmdidx = MMC_CMD_SET_BLOCK_COUNT;
 		cmd.cmdarg = count;
 		cmd.resp_type = MMC_RSP_R1;
@@ -1490,10 +1500,24 @@ static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 	if (sdif_dma_ok(dev, data->src)) {
 		sdif_adma_fill(dev->dma_desc, data->src,
 			       count * SDIF_SECTOR_SIZE);
-		return sdif_send_cmd_dma(dev->host, &cmd, data, dev->dma_desc);
+		ret = sdif_send_cmd_dma(dev->host, &cmd, data, dev->dma_desc);
+	} else {
+		ret = sdif_send_cmd(dev->host, &cmd, data);
 	}
 
-	return sdif_send_cmd(dev->host, &cmd, data);
+	if (stop) {
+		struct mmc_cmd stop_cmd = {
+			.cmdidx = MMC_CMD_STOP_TRANSMISSION,
+			.resp_type = MMC_RSP_R1B,
+		};
+		const int stop_ret =
+			sdif_send_cmd(dev->host, &stop_cmd, nullptr);
+
+		if (!ret)
+			ret = stop_ret;
+	}
+
+	return ret;
 }
 
 static bool sdif_range_ok(const struct sdif_device *dev, uint32_t sector,
@@ -1536,7 +1560,7 @@ int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 	return SDIF_ERROR_OK;
 }
 
-/* After a write, wait for the MMC to be back in transfer state */
+/* After a write, wait for the card to be back in transfer state */
 static int sdif_mmc_wait_programmed(const struct sdif_device *dev)
 {
 	const uint32_t start = timer_get_us();
