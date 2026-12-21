@@ -46,6 +46,7 @@ struct sample_state {
 	struct tv_state tv;
 	struct uart_cmd uart;
 	struct usb_host usb_host;
+	struct cards cards;
 	bool handheld;
 };
 
@@ -84,8 +85,7 @@ static void sample_init_display(struct sample_state *st)
 
 /* The fixed info at the top and the labels of the live lines */
 static void sample_draw_layout(const struct sample_state *st,
-			       const struct kbl_param *kbl_param,
-			       const struct cards *cards)
+			       const struct kbl_param *kbl_param)
 {
 	const struct display_config *config = display_get_current_config();
 
@@ -107,7 +107,7 @@ static void sample_draw_layout(const struct sample_state *st,
 		    "  factory 0x%04X",
 		    kbl_param->hardware_info, syscon_get_hardware_info(),
 		    kbl_param->pscode.factory_code);
-	cards_draw_info(cards);
+	cards_draw_info(&st->cards);
 	if (st->handheld)
 		input_draw_motion_info(&st->input);
 	else
@@ -149,6 +149,7 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 		status_draw_clock(&st->screen);
 	if (frame % SAMPLE_BATTERY_FRAMES == 0)
 		status_draw_battery(&st->screen);
+	cards_poll(&st->cards);
 	if (!st->handheld)
 		usb_host_poll(&st->screen, &st->usb_host);
 	input_draw_buttons(&st->screen, &st->input, ctrl.buttons);
@@ -185,7 +186,6 @@ static void sample_wait_frame(void)
 int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 {
 	struct sample_state st = {};
-	struct cards cards = {};
 	unsigned int frame = 0;
 
 	if (cpu_id != 0)
@@ -199,7 +199,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 	st.handheld = !sysroot_model_is_dolce();
 	sample_init_display(&st);
 
-	cards_probe(&cards);
+	cards_probe(&st.cards);
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED,
 			   GPIO_PORT_MODE_OUTPUT);
@@ -218,7 +218,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 
 	LOG("Init done!\n");
 
-	sample_draw_layout(&st, kbl_param, &cards);
+	sample_draw_layout(&st, kbl_param);
 
 	while (sample_frame(&st, frame)) {
 		if (frame++ % SAMPLE_LED_FRAMES < SAMPLE_LED_FRAMES / 2)
@@ -236,7 +236,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		input_fini_handheld();
 	else
 		usb_host_fini(&st.usb_host);
-	cards_fini(&cards);
+	cards_fini(&st.cards);
 
 	syscon_cold_reset();
 

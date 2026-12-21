@@ -3,6 +3,7 @@
 #define CARDS_H
 
 #include <stdint.h>
+#include <baremetal/msif.h>
 #include <baremetal/sdif.h>
 #include "volumes.h"
 
@@ -35,6 +36,9 @@ struct cards {
 	struct emmc_result emmc;
 	struct card_result gc;
 	struct card_result wlan;
+	/* The memory card and the game card can come and go */
+	struct msif_detect ms_detect;
+	struct sdif_detect gc_detect;
 };
 
 /*
@@ -44,6 +48,11 @@ struct cards {
 void cards_probe(struct cards *cards);
 /* Their lines of the fixed info */
 void cards_draw_info(const struct cards *cards);
+/*
+ * Follow the memory card and the game card slots. A card that goes is
+ * powered down, a new one is brought up, and their lines are drawn again.
+ */
+void cards_poll(struct cards *cards);
 /*
  * Power the memory card down, so that the system software finds it
  * unauthenticated after the reset

@@ -220,6 +220,8 @@ void cards_probe(struct cards *cards)
 	cards->emmc = emmc_test();
 	cards->gc = gc_test();
 	cards->wlan = wlan_test();
+	msif_detect_init(&cards->ms_detect);
+	sdif_detect_init(&cards->gc_detect, SDIF_HOST_GC);
 }
 
 void cards_draw_info(const struct cards *cards)
@@ -252,8 +254,7 @@ void cards_draw_info(const struct cards *cards)
 			 gc->dev.clock_hz / 1000000, gc->dev.bus_width);
 	}
 	screen_info(LINE_CARDS, "Cards", "memory %s, game %s",
-		    pervasive_removable_memory_get_card_insert_state() ? "in"
-								       : "out",
+		    cards->ms_detect.state == MSIF_CARD_INSERTED ? "in" : "out",
 		    game_card);
 
 	char emmc_parts[TEXT_COLS], ms_parts[TEXT_COLS], gc_parts[TEXT_COLS];
@@ -276,6 +277,62 @@ void cards_draw_info(const struct cards *cards)
 			    wlan->dev.functions, wlan->dev.clock_hz / 1000000,
 			    wlan->dev.bus_width);
 	}
+}
+
+/* Bring a memory card up when it came, or power it down when it went */
+static bool cards_poll_ms(struct cards *cards)
+{
+	const enum msif_detect_state last = cards->ms_detect.state;
+	const enum msif_detect_state state =
+		msif_detect_poll(&cards->ms_detect);
+
+	if (state == last)
+		return false;
+	if (state == MSIF_CARD_INSERTED) {
+		LOG("Memory card inserted\n");
+		cards->ms = ms_test();
+	} else if (last == MSIF_CARD_INSERTED) {
+		LOG("Memory card removed\n");
+		if (cards->ms.powered)
+			syscon_msif_set_power(false);
+		cards->ms = (struct ms_result){};
+	}
+
+	return state != MSIF_CARD_DEBOUNCE;
+}
+
+/* The same for the game card slot */
+static bool cards_poll_gc(struct cards *cards)
+{
+	const enum sdif_detect_state last = cards->gc_detect.state;
+	const enum sdif_detect_state state =
+		sdif_detect_poll(&cards->gc_detect);
+
+	if (state == last)
+		return false;
+	if (state == SDIF_CARD_INSERTED) {
+		LOG("Game card inserted\n");
+		cards->gc = gc_test();
+	} else if (last == SDIF_CARD_INSERTED) {
+		LOG("Game card removed\n");
+		sdif_power_off(SDIF_HOST_GC);
+		cards->gc = (struct card_result){};
+	}
+
+	return state != SDIF_CARD_DEBOUNCE;
+}
+
+void cards_poll(struct cards *cards)
+{
+	const bool ms = cards_poll_ms(cards);
+	const bool gc = cards_poll_gc(cards);
+
+	if (!ms && !gc)
+		return;
+
+	for (int line = LINE_EMMC; line <= LINE_WLAN; line++)
+		screen_clear_info(line);
+	cards_draw_info(cards);
 }
 
 void cards_fini(const struct cards *cards)
