@@ -176,11 +176,11 @@ static int display_start_oled(struct display *display, uint32_t vic)
 	return oled_init(&display->oled);
 }
 
-static int display_start_lcd(uint32_t vic)
+static int display_start_lcd(struct display *display, uint32_t vic)
 {
 	dsi_set_panel(DSI_PANEL_LCD);
 	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
-	return lcd_init();
+	return lcd_init(&display->lcd);
 }
 
 static int display_start_hdmi(uint32_t vic)
@@ -238,8 +238,9 @@ int display_init(struct display *display, enum display_type type)
 					      : 0;
 		break;
 	case DISPLAY_TYPE_LCD:
-		display->brightness =
-			display_start_lcd(vic) == 0 ? LCD_BRIGHTNESS_INIT : 0;
+		display->brightness = display_start_lcd(display, vic) == 0
+					      ? LCD_BRIGHTNESS_INIT
+					      : 0;
 		break;
 	case DISPLAY_TYPE_HDMI:
 		return display_init_hdmi(display, DSI_VIC_720P60);
@@ -300,7 +301,7 @@ int display_set_brightness(struct display *display, uint32_t brightness)
 		ret = oled_set_brightness(&display->oled, brightness);
 		break;
 	case DISPLAY_TYPE_LCD:
-		ret = lcd_set_brightness(brightness);
+		ret = lcd_set_brightness(&display->lcd, brightness);
 		break;
 	case DISPLAY_TYPE_HDMI:
 		break;

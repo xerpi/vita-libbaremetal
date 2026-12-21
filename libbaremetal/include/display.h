@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "iftu.h"
 #include "hdmi.h"
+#include "lcd.h"
 #include "oled.h"
 
 /* Brightness scale of display_set_brightness(), 0 turns the panel off */
@@ -29,6 +30,7 @@ struct display {
 	enum iftu_bus bus; /* The IFTU bus that feeds the display */
 	enum display_type type;
 	struct oled oled; /* The panel state with DISPLAY_TYPE_OLED */
+	struct lcd lcd;	  /* The panel state with DISPLAY_TYPE_LCD */
 	uint32_t
 		brightness; /* The last one set, 0 on HDMI or without a panel */
 };

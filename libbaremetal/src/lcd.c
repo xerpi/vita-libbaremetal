@@ -167,10 +167,6 @@ static const uint8_t lcd_brightness_lut[] = {
 };
 /* clang-format on */
 
-/* The DDB value lcd_init() picked the lists with, and the panel state */
-static uint16_t lcd_supplier_elective_data;
-static bool lcd_on;
-
 /* Command list variants lcd_display_on() sends */
 static constexpr bool lcd_colormode = false;
 static constexpr bool lcd_mode = false;
@@ -281,7 +277,7 @@ static bool lcd_display_is_on(void)
 		MIPI_DCS_POWER_MODE_SLEEP_OUT);
 }
 
-int lcd_set_brightness(uint32_t brightness)
+int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
 {
 	uint32_t pwm;
 
@@ -289,16 +285,16 @@ int lcd_set_brightness(uint32_t brightness)
 		return -1;
 
 	if (brightness == 0) {
-		lcd_on = false;
+		lcd->on = false;
 		return spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
 					     lcd_cmd_disp_off);
 	}
 
 	/* Display off also enters sleep, so wake the panel up first */
-	if (!lcd_on) {
-		if (lcd_display_on(lcd_supplier_elective_data) < 0)
+	if (!lcd->on) {
+		if (lcd_display_on(lcd->supplier_elective_data) < 0)
 			return -1;
-		lcd_on = true;
+		lcd->on = true;
 	}
 
 	if (brightness == 1)
@@ -317,11 +313,13 @@ int lcd_set_brightness(uint32_t brightness)
 	return 0;
 }
 
-int lcd_init(void)
+int lcd_init(struct lcd *lcd)
 {
 	uint16_t supplier_elective_data;
 	bool already_on;
 	int ret;
+
+	*lcd = (struct lcd){};
 
 	spi_init_dbi(SPI_BUS_OLED_LCD, SPI_CLOCK_DIV_LCD);
 
@@ -342,16 +340,16 @@ int lcd_init(void)
 	    supplier_elective_data == 0) {
 		supplier_elective_data = LCD_DDB_INIT_3;
 	}
-	lcd_supplier_elective_data = supplier_elective_data;
+	lcd->supplier_elective_data = supplier_elective_data;
 
 	if (!already_on) {
 		ret = lcd_display_on(supplier_elective_data);
 		if (ret < 0)
 			return ret;
 	}
-	lcd_on = true;
+	lcd->on = true;
 
 	lcd_bl_reset();
 
-	return lcd_set_brightness(LCD_BRIGHTNESS_INIT);
+	return lcd_set_brightness(lcd, LCD_BRIGHTNESS_INIT);
 }
