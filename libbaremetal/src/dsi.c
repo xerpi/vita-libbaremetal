@@ -222,6 +222,8 @@ enum dsi_mode_flags : uint32_t {
 	DSI_MODE_HBP_BLANKING = BIT(2),
 	/* The active width is two pixels narrower */
 	DSI_MODE_NARROW = BIT(3),
+	/* Head 0 drives the LCD output instead of the OLED one */
+	DSI_MODE_LCD = BIT(4),
 };
 
 struct dsi_mode {
@@ -263,13 +265,13 @@ static const struct dsi_phy_timing dsi_phy_50hz_30bpp = {0x488A, 9, 0x1F09, 5, 0
 #define HSW	DSI_MODE_HSW_BLANKING
 #define HBP	DSI_MODE_HBP_BLANKING
 #define NARROW	DSI_MODE_NARROW
+#define LCD	DSI_MODE_LCD
 
 /*                                                  flags                   pixelclk24   phy_24bpp            pixelclk30   phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
 static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled_rev0,  0,         nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
 static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled_rev0,  0,         nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
 static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled_rev0,  0,         nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
-/* Replaces the OLED modes when the panel is an LCD */
-static const struct dsi_mode dsi_mode_lcd_60hz   = {HBP,                      2'356'363, &dsi_phy_lcd,        0,         nullptr,             1120,  585,   0,   136, 4,   20,  4,  4,  33}; /* 960x544 */
+static const struct dsi_mode dsi_mode_lcd_60hz   = {LCD | HBP,                2'356'363, &dsi_phy_lcd,        0,         nullptr,             1120,  585,   0,   136, 4,   20,  4,  4,  33}; /* 960x544 */
 static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2'653'427, &dsi_phy_720p_alt,   0,         nullptr,             1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
 static const struct dsi_mode dsi_mode_480p60     = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 858,   525,   0,   16,  62,  60,  9,  6,  30}; /* 720x480 (VIC 2/3) */
 static const struct dsi_mode dsi_mode_480p60_526 = {HFP,                      1'080'000, &dsi_phy_480p_24bpp, 1'350'000, &dsi_phy_480p_30bpp, 858,   526,   0,   16,  62,  60,  10, 6,  30}; /* 720x480, 526 lines */
@@ -287,11 +289,13 @@ static const struct dsi_mode dsi_mode_1080p24    = {0,                        2'
 #undef HSW
 #undef HBP
 #undef NARROW
+#undef LCD
 
 static const struct dsi_vic_mode dsi_vic_modes[] = {
-	{DSI_VIC_PANEL_60HZ, &dsi_mode_oled_60hz},
-	{DSI_VIC_PANEL_50HZ, &dsi_mode_oled_50hz},
-	{DSI_VIC_PANEL_48HZ, &dsi_mode_oled_48hz},
+	{DSI_VIC_OLED_60HZ,  &dsi_mode_oled_60hz},
+	{DSI_VIC_OLED_50HZ,  &dsi_mode_oled_50hz},
+	{DSI_VIC_OLED_48HZ,  &dsi_mode_oled_48hz},
+	{DSI_VIC_LCD_60HZ,   &dsi_mode_lcd_60hz},
 	{DSI_VIC_720P60_ALT, &dsi_mode_720p60_alt},
 	{DSI_VIC_480P60,     &dsi_mode_480p60},
 	{DSI_VIC_480P60_526, &dsi_mode_480p60_526},
@@ -308,12 +312,6 @@ static const struct dsi_vic_mode dsi_vic_modes[] = {
 /* clang-format on */
 
 static const int dsi_lanes_for_head[] = { [DSI_HEAD_0] = 2, [DSI_HEAD_1] = 3 };
-
-/*
- * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
- * Head 1: 1 selects the program with fixed blanking packets.
- */
-static enum dsi_panel dsi_panel = DSI_PANEL_OLED;
 
 /* The fixed horizontal timing of the 30 bit three-lane modes */
 static const struct {
@@ -334,23 +332,20 @@ static void *const dsi_bases[] = {
 	[DSI_HEAD_1] = DSI1_BASE,
 };
 
-static int dsi_output_for_head(enum dsi_head head)
+/*
+ * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
+ * Head 1: 1 selects the program with fixed blanking packets.
+ */
+static int dsi_output_for_head(enum dsi_head head, const struct dsi_mode *mode)
 {
 	if (head == DSI_HEAD_0)
-		return dsi_panel == DSI_PANEL_LCD ? 1 : 0;
+		return mode->flags & DSI_MODE_LCD ? 1 : 0;
 	return 2;
 }
 
 static const struct dsi_mode *dsi_get_mode_for_vic(uint32_t vic)
 {
 	int i;
-
-	if (dsi_panel == DSI_PANEL_LCD) {
-		if (vic == DSI_VIC_PANEL_60HZ)
-			return &dsi_mode_lcd_60hz;
-		if (vic == DSI_VIC_PANEL_50HZ || vic == DSI_VIC_PANEL_48HZ)
-			return nullptr;
-	}
 
 	for (i = 0; i < ARRAY_SIZE(dsi_vic_modes); i++)
 		if (dsi_vic_modes[i].vic == vic)
@@ -712,11 +707,6 @@ static uint32_t dsi_start_mode_control(enum dsi_head head, uint32_t start_mode)
 	return dsi_start_mode_controls[start_mode - 1];
 }
 
-void dsi_set_panel(enum dsi_panel panel)
-{
-	dsi_panel = panel;
-}
-
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height)
 {
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
@@ -787,7 +777,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	void *base = dsi_bases[head];
 	const int lanes = dsi_lanes_for_head[head];
-	const int output = dsi_output_for_head(head);
+	const int output = dsi_output_for_head(head, mode);
 	uint32_t i;
 
 	pervasive_dsi_control_clear(head);

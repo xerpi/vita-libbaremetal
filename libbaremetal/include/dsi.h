@@ -12,16 +12,11 @@ enum dsi_head {
 	DSI_HEAD_HDMI = DSI_HEAD_1,
 };
 
-/* The panel on DSI_HEAD_OLED_LCD, DSI_PANEL_OLED until set */
-enum dsi_panel {
-	DSI_PANEL_OLED = 0,
-	DSI_PANEL_LCD = 1,
-};
-
-/* Panel VICs, the LCD only has DSI_VIC_PANEL_60HZ */
-#define DSI_VIC_PANEL_60HZ 0x00
-#define DSI_VIC_PANEL_50HZ 0x80
-#define DSI_VIC_PANEL_48HZ 0x20
+/* Panel VICs on DSI_HEAD_OLED_LCD, the LCD only runs at 60 Hz */
+#define DSI_VIC_OLED_60HZ 0x00
+#define DSI_VIC_OLED_50HZ 0x80
+#define DSI_VIC_OLED_48HZ 0x20
+#define DSI_VIC_LCD_60HZ  0x01
 
 /* HDMI VICs */
 #define DSI_VIC_480P60	   0x8300 /* 720x480 */
@@ -66,7 +61,6 @@ struct dsi_position {
 	bool second_field; /* In the second field of an interlaced frame */
 };
 
-void dsi_set_panel(enum dsi_panel panel);
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height);
 int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock);
 int dsi_get_vic_timing(uint32_t vic, struct dsi_timing *timing);
