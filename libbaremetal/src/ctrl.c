@@ -5,25 +5,32 @@
 #include "libc.h"
 #include "utils.h"
 
-// Packet 0x101 is 10 bytes long
-// Packet 0x104 is 14 bytes long, includes arrows pressure
+/*
+ * The SYSCON_CMD_CTRL_READ reply: the buttons, 32 bits little endian, then
+ * the sticks. Command 0x104 replies 14 bytes and adds the arrow pressure.
+ */
+#define CTRL_REPLY_SIZE	   10
+#define CTRL_REPLY_BUTTONS 0
+#define CTRL_REPLY_LX	   4
+#define CTRL_REPLY_LY	   5
+#define CTRL_REPLY_RX	   6
+#define CTRL_REPLY_RY	   7
 
 /* Reply bits that read 0 while the button is held */
 #define CTRL_BUTTONS_ACTIVE_LOW 0x04037FFF
 
 void ctrl_read(struct ctrl_data *data)
 {
-	uint8_t reply[10];
+	uint8_t reply[CTRL_REPLY_SIZE];
 
 	syscon_cmd(SYSCON_CMD_CTRL_READ, nullptr, 0, reply, sizeof(reply));
 
-	data->buttons = (reply[0] | (reply[1] << 8) | (reply[2] << 16) |
-			 (reply[3] << 24)) ^
+	data->buttons = le_u32_load(reply + CTRL_REPLY_BUTTONS) ^
 			CTRL_BUTTONS_ACTIVE_LOW;
-	data->lx = reply[4];
-	data->ly = reply[5];
-	data->rx = reply[6];
-	data->ry = reply[7];
+	data->lx = reply[CTRL_REPLY_LX];
+	data->ly = reply[CTRL_REPLY_LY];
+	data->rx = reply[CTRL_REPLY_RX];
+	data->ry = reply[CTRL_REPLY_RY];
 }
 
 void ctrl_set_analog_sampling(bool enable)
