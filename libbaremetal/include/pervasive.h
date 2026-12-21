@@ -29,6 +29,15 @@
 #define PERVASIVE_USB_PORT_CONTROL_ON	  0 /* A controller uses the bus */
 #define PERVASIVE_USB_PORT_CONTROL_PARKED 2
 
+/*
+ * What pervasive_msif_set_clock() takes: a clock select from 0 to
+ * PERVASIVE_MSIF_CLOCK_SELECT_MAX, and a flag that sets bit 16 of the clock
+ * register
+ */
+#define PERVASIVE_MSIF_CLOCK_SELECT_MASK 0x3
+#define PERVASIVE_MSIF_CLOCK_SELECT_MAX	 2
+#define PERVASIVE_MSIF_CLOCK_FLAG	 BIT(2)
+
 /* The pending bits pervasive_msif_clear_interrupt() returns */
 #define PERVASIVE_MSIF_CARD_REMOVED  BIT(0)
 #define PERVASIVE_MSIF_CARD_INSERTED BIT(1)
