@@ -11,12 +11,6 @@
 #include "sample_log.h"
 #include "screen.h"
 
-static const uint8_t msif_key[32] = {
-	0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5, 0x2F, 0x4F, 0xA2, 0x8B,
-	0x27, 0xE3, 0x2F, 0xCD, 0xD7, 0xE0, 0x04, 0x8D, 0x44, 0x3D, 0x63,
-	0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55, 0x41, 0xD9, 0x2E, 0xC4,
-};
-
 /* Sectors read through the FIFO and by DMA to compare the two */
 #define MSIF_TEST_SECTORS 64
 #define EMMC_TEST_SECTORS 64
@@ -77,7 +71,7 @@ static struct ms_result ms_test(void)
 	uint8_t sector[MSIF_SECTOR_SIZE];
 	int ret;
 
-	if (!pervasive_msif_card_inserted() || msif_key[0] == 0)
+	if (!pervasive_msif_card_inserted())
 		return res;
 
 	msif_init(&ms);
@@ -87,7 +81,7 @@ static struct ms_result ms_test(void)
 	ret = msif_set_dma_descriptors(&ms, msif_dma_desc,
 				       ARRAY_SIZE(msif_dma_desc));
 	if (ret == MSIF_OK)
-		ret = msif_setup(msif_key);
+		ret = msif_setup();
 	if (ret == MSIF_OK)
 		ret = msif_read_sector(0, sector);
 	if (ret != MSIF_OK) {

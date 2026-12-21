@@ -76,8 +76,11 @@
 #define MSIF_SEQ_CANCEL_TIMEOUT_US 1000000
 
 /* Card power off and settle times for the power cycle in msif_setup() */
-#define MSIF_POWER_OFF_MS	10
-#define MSIF_POWER_ON_MS	10
+#define MSIF_POWER_OFF_MS 10
+#define MSIF_POWER_ON_MS  10
+
+/* The AES-128 key pair the card keys come from */
+#define MSIF_MASTER_KEY_SIZE	32
 /* How long a new card has to stay, like the SD slots */
 #define MSIF_DETECT_DEBOUNCE_MS 200
 
@@ -413,6 +416,16 @@ static const uint16_t msif_seq_write_program[] = {
 	/* 51 */ MSIF_SEQ_B(1 - 51),
 };
 /* clang-format on */
+
+/*
+ * The MagicGate master key of key generation 0. A card's own key is this
+ * key encrypting its media ID.
+ */
+static const uint8_t msif_master_key[MSIF_MASTER_KEY_SIZE] = {
+	0xD4, 0x19, 0xA2, 0xEB, 0x9D, 0x61, 0xA5, 0x2F, 0x4F, 0xA2, 0x8B,
+	0x27, 0xE3, 0x2F, 0xCD, 0xD7, 0xE0, 0x04, 0x8D, 0x44, 0x3D, 0x63,
+	0xC9, 0x2C, 0x0B, 0x27, 0x13, 0x55, 0x41, 0xD9, 0x2E, 0xC4,
+};
 
 static void auth_get_random_data(uint8_t *buf, int size)
 {
@@ -1179,7 +1192,7 @@ static void auth_derive_session_key(const uint8_t key[32],
 			   iv);
 }
 
-static int msif_auth(const uint8_t key[32])
+static int msif_auth(void)
 {
 	uint8_t session_key[32];
 	int ret;
@@ -1207,7 +1220,8 @@ static int msif_auth(const uint8_t key[32])
 	if (ret)
 		return ret;
 
-	auth_derive_session_key(key, cmd49_resp.key_seed, session_key);
+	auth_derive_session_key(msif_master_key, cmd49_resp.key_seed,
+				session_key);
 
 	/* MAC the response data and the session ID */
 	struct msif_auth_mac1_data mac1_data;
@@ -1255,7 +1269,7 @@ void msif_init(struct msif_device *dev)
 	pervasive_msif_clock_enable();
 }
 
-int msif_setup(const uint8_t key[32])
+int msif_setup(void)
 {
 	uint32_t soc_revision;
 	uint32_t hw_info_masked;
@@ -1308,7 +1322,7 @@ int msif_setup(const uint8_t key[32])
 
 	/* Only storage cards authenticate */
 	if (media == MS_MEDIA_LEGACY || media == MS_MEDIA_PRO)
-		return msif_auth(key);
+		return msif_auth();
 
 	return MSIF_OK;
 }

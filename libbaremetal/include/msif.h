@@ -85,7 +85,7 @@ enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
  * it off with syscon_msif_set_power(false) when done. Returns MSIF_OK or a
  * negative enum msif_error.
  */
-int msif_setup(const uint8_t key[32]);
+int msif_setup(void);
 /*
  * Read the card status after msif_setup(). Only write_protected is filled in
  * for now, the other fields read 0. Returns MSIF_OK or a negative enum
