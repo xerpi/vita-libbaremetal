@@ -71,20 +71,13 @@
 #define PART_EXT_BLOCKS_COUNT_HI	0x150
 #define PART_EXT_FEATURE_INCOMPAT_64BIT BIT(7)
 
-/* The tables pack their fields, so read them a byte at a time */
-static uint16_t get_le16(const uint8_t *p)
+/*
+ * The tables pack their fields, so read them a byte at a time, as
+ * le_u32_load() does
+ */
+static uint64_t part_le_u64_load(const uint8_t *p)
 {
-	return p[0] | p[1] << 8;
-}
-
-static uint32_t get_le32(const uint8_t *p)
-{
-	return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
-static uint64_t get_le64(const uint8_t *p)
-{
-	return get_le32(p) | (uint64_t)get_le32(p + 4) << 32;
+	return le_u32_load(p) | (uint64_t)le_u32_load(p + 4) << 32;
 }
 
 static uint32_t sectors_cap(uint64_t sectors)
@@ -97,18 +90,18 @@ static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info);
 static void part_read_sce(const uint8_t *sector, struct part_table *table)
 {
 	table->format = PART_FORMAT_SCE;
-	table->sectors = get_le32(sector + PART_SCE_SECTORS);
+	table->sectors = le_u32_load(sector + PART_SCE_SECTORS);
 
 	for (int i = 0; i < PART_SCE_ENTRY_COUNT; i++) {
 		const uint8_t *e =
 			sector + PART_SCE_ENTRIES + i * PART_SCE_ENTRY_SIZE;
 		const struct part_entry entry = {
-			.start = get_le32(e + PART_SCE_ENTRY_START),
-			.sectors = get_le32(e + PART_SCE_ENTRY_SECTORS),
+			.start = le_u32_load(e + PART_SCE_ENTRY_START),
+			.sectors = le_u32_load(e + PART_SCE_ENTRY_SECTORS),
 			.code = e[PART_SCE_ENTRY_CODE],
 			.type = e[PART_SCE_ENTRY_TYPE],
 			.flags = e[PART_SCE_ENTRY_FLAGS],
-			.acl = get_le16(e + PART_SCE_ENTRY_ACL),
+			.acl = le_u16_load(e + PART_SCE_ENTRY_ACL),
 		};
 
 		if (entry.code != PART_CODE_EMPTY && entry.sectors)
@@ -124,8 +117,8 @@ static void part_read_dos(const uint8_t *sector, struct part_table *table)
 		const uint8_t *e =
 			sector + PART_DOS_ENTRIES + i * PART_DOS_ENTRY_SIZE;
 		const struct part_entry entry = {
-			.start = get_le32(e + PART_DOS_ENTRY_START),
-			.sectors = get_le32(e + PART_DOS_ENTRY_SECTORS),
+			.start = le_u32_load(e + PART_DOS_ENTRY_START),
+			.sectors = le_u32_load(e + PART_DOS_ENTRY_SECTORS),
 			.type = e[PART_DOS_ENTRY_TYPE],
 			.flags = e[PART_DOS_ENTRY_FLAGS],
 		};
@@ -157,7 +150,7 @@ int part_read_table(const uint8_t sector[PART_SECTOR_SIZE],
 {
 	memset(table, 0, sizeof(*table));
 
-	if (get_le16(sector + PART_SIGNATURE_OFFSET) != PART_SIGNATURE)
+	if (le_u16_load(sector + PART_SIGNATURE_OFFSET) != PART_SIGNATURE)
 		return -1;
 
 	if (!memcmp(sector, PART_SCE_MAGIC, PART_SCE_MAGIC_SIZE)) {
@@ -249,24 +242,26 @@ static int part_probe_exfat(const uint8_t *buf, struct part_fs_info *info)
 	}
 
 	info->fs = PART_FS_EXFAT;
-	info->sectors = sectors_cap(get_le64(buf + PART_EXFAT_VOLUME_LENGTH)
-				    << (sector_shift - 9));
+	info->sectors =
+		sectors_cap(part_le_u64_load(buf + PART_EXFAT_VOLUME_LENGTH)
+			    << (sector_shift - 9));
 	info->cluster_size = 1U << (sector_shift + cluster_shift);
 	return 0;
 }
 
 static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info)
 {
-	const uint16_t sector_size = get_le16(buf + PART_FAT_BYTES_PER_SECTOR);
+	const uint16_t sector_size =
+		le_u16_load(buf + PART_FAT_BYTES_PER_SECTOR);
 	const uint8_t cluster_sectors = buf[PART_FAT_SECTORS_PER_CLUSTER];
-	const uint16_t reserved = get_le16(buf + PART_FAT_RESERVED_SECTORS);
+	const uint16_t reserved = le_u16_load(buf + PART_FAT_RESERVED_SECTORS);
 	const uint8_t fats = buf[PART_FAT_NUM_FATS];
-	const uint16_t root_entries = get_le16(buf + PART_FAT_ROOT_ENTRIES);
-	uint32_t total = get_le16(buf + PART_FAT_TOTAL_SECTORS_16);
-	const bool fat32 = !get_le16(buf + PART_FAT_SECTORS_PER_FAT_16);
+	const uint16_t root_entries = le_u16_load(buf + PART_FAT_ROOT_ENTRIES);
+	uint32_t total = le_u16_load(buf + PART_FAT_TOTAL_SECTORS_16);
+	const bool fat32 = !le_u16_load(buf + PART_FAT_SECTORS_PER_FAT_16);
 	const uint32_t fat_sectors =
-		fat32 ? get_le32(buf + PART_FAT_SECTORS_PER_FAT_32)
-		      : get_le16(buf + PART_FAT_SECTORS_PER_FAT_16);
+		fat32 ? le_u32_load(buf + PART_FAT_SECTORS_PER_FAT_32)
+		      : le_u16_load(buf + PART_FAT_SECTORS_PER_FAT_16);
 
 	if ((buf[0] != PART_FAT_JUMP_SHORT && buf[0] != PART_FAT_JUMP_NEAR) ||
 	    sector_size < 512 || sector_size > 4096 ||
@@ -276,7 +271,7 @@ static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info)
 	}
 
 	if (!total)
-		total = get_le32(buf + PART_FAT_TOTAL_SECTORS_32);
+		total = le_u32_load(buf + PART_FAT_TOTAL_SECTORS_32);
 
 	const uint32_t root_sectors =
 		(root_entries * PART_FAT_DIR_ENTRY_SIZE + sector_size - 1) /
@@ -314,17 +309,17 @@ static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info)
 static int part_probe_ext(const uint8_t *buf, struct part_fs_info *info)
 {
 	const uint8_t *sb = buf + PART_EXT_SUPERBLOCK;
-	const uint32_t log_block = get_le32(sb + PART_EXT_LOG_BLOCK_SIZE);
-	uint64_t blocks = get_le32(sb + PART_EXT_BLOCKS_COUNT);
+	const uint32_t log_block = le_u32_load(sb + PART_EXT_LOG_BLOCK_SIZE);
+	uint64_t blocks = le_u32_load(sb + PART_EXT_BLOCKS_COUNT);
 
-	if (get_le16(sb + PART_EXT_MAGIC_OFFSET) != PART_EXT_MAGIC ||
+	if (le_u16_load(sb + PART_EXT_MAGIC_OFFSET) != PART_EXT_MAGIC ||
 	    log_block > 6) {
 		return -1;
 	}
 
-	if (get_le32(sb + PART_EXT_FEATURE_INCOMPAT) &
+	if (le_u32_load(sb + PART_EXT_FEATURE_INCOMPAT) &
 	    PART_EXT_FEATURE_INCOMPAT_64BIT) {
-		blocks |= (uint64_t)get_le32(sb + PART_EXT_BLOCKS_COUNT_HI)
+		blocks |= (uint64_t)le_u32_load(sb + PART_EXT_BLOCKS_COUNT_HI)
 			  << 32;
 	}
 
@@ -344,7 +339,7 @@ int part_probe_fs(const uint8_t buf[PART_FS_PROBE_SECTORS * PART_SECTOR_SIZE],
 	if (!part_probe_ext(buf, info))
 		return 0;
 
-	if (get_le16(buf + PART_SIGNATURE_OFFSET) != PART_SIGNATURE)
+	if (le_u16_load(buf + PART_SIGNATURE_OFFSET) != PART_SIGNATURE)
 		return -1;
 
 	if (!memcmp(buf + PART_EXFAT_NAME_OFFSET, PART_EXFAT_NAME,
