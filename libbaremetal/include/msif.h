@@ -26,21 +26,9 @@ enum msif_error {
 	MSIF_ERROR_WRITE_PROTECTED = -6,
 };
 
+/* What msif_get_info() reads from the card status */
 struct msif_info {
-	uint32_t unk00;
 	uint32_t write_protected;
-	uint32_t unk08;
-	uint32_t unk0C;
-	uint32_t unk10;
-	uint32_t unk14;
-	uint32_t unk18;
-	uint32_t unk1C;
-	uint32_t unk20;
-	uint32_t unk24;
-	uint32_t unk28;
-	uint32_t unk2C;
-	uint32_t unk30;
-	uint32_t unk34;
 };
 
 /* What msif_detect_poll() saw on the memory card slot */
