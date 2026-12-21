@@ -39,5 +39,10 @@ int lcd_set_brightness(struct lcd *lcd, uint32_t brightness);
  */
 int lcd_set_color_mode(struct lcd *lcd, uint8_t mode);
 int lcd_set_panel_mode(struct lcd *lcd, uint8_t mode);
+/*
+ * DCS get_power_mode: 1 when the panel shows a picture, 0 when it does not,
+ * -1 when the read fails
+ */
+int lcd_display_is_on(const struct lcd *lcd);
 
 #endif

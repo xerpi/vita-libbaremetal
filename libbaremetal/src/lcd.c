@@ -411,3 +411,15 @@ int lcd_set_panel_mode(struct lcd *lcd, uint8_t mode)
 	lcd->panel_mode = mode;
 	return 0;
 }
+
+int lcd_display_is_on(const struct lcd *lcd)
+{
+	uint8_t mode;
+
+	if (spi_dbi_command_read(SPI_BUS_OLED_LCD, MIPI_DCS_GET_POWER_MODE,
+				 &mode, sizeof(mode)) < 0) {
+		return -1;
+	}
+
+	return !!(mode & MIPI_DCS_POWER_MODE_DISPLAY);
+}
