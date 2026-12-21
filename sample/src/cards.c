@@ -26,6 +26,9 @@ static alignas(MSIF_DMA_ALIGN) uint8_t
 static alignas(MSIF_DMA_ALIGN) uint8_t
 	msif_dma_buf[MSIF_TEST_SECTORS * MSIF_SECTOR_SIZE];
 
+/* DMA descriptors for the memory card, 16 move up to 4096 sectors */
+static alignas(MSIF_DMA_ALIGN) struct msif_dma_desc msif_dma_desc[16];
+
 /* ADMA2 descriptors for the eMMC, 32 move up to 4096 sectors per command */
 static alignas(SDHCI_ADMA2_ALIGN) struct sdhci_adma2_desc emmc_dma_desc[32];
 
@@ -81,7 +84,10 @@ static struct ms_result ms_test(void)
 	syscon_msif_set_power(true);
 	res.powered = true;
 
-	ret = msif_setup(msif_key);
+	ret = msif_set_dma_descriptors(&ms, msif_dma_desc,
+				       ARRAY_SIZE(msif_dma_desc));
+	if (ret == MSIF_OK)
+		ret = msif_setup(msif_key);
 	if (ret == MSIF_OK)
 		ret = msif_read_sector(0, sector);
 	if (ret != MSIF_OK) {

@@ -144,10 +144,7 @@
 #define MSIF_DMA_CONTROL_ENABLE	  BIT(31)
 
 /* Bytes per descriptor, well inside the 16 bit word count */
-#define MSIF_DMA_CHUNK_SIZE  0x20000
-#define MSIF_DMA_MAX_SECTORS 0xFFFF
-#define MSIF_DMA_DESCRIPTORS \
-	(MSIF_DMA_MAX_SECTORS * MSIF_SECTOR_SIZE / MSIF_DMA_CHUNK_SIZE + 1)
+#define MSIF_DMA_CHUNK_SIZE (MSIF_DMA_DESC_SECTORS * MSIF_SECTOR_SIZE)
 
 #define MSIF_STATUS_TIMEOUT   0x0100
 #define MSIF_STATUS_CRC_ERROR 0x0200
@@ -276,12 +273,6 @@ struct msif_auth_tpc_cmd4A_req {
 };
 static_assert(sizeof(struct msif_auth_tpc_cmd4A_req) == 0x20);
 
-/* The channel follows next, a physical address, until NEXT is clear */
-struct msif_dma_desc {
-	uint32_t addr;
-	uint32_t next;
-	uint32_t control;
-};
 static_assert(sizeof(struct msif_dma_desc) == 12);
 
 /*
@@ -399,8 +390,6 @@ static const uint16_t msif_seq_write_program[] = {
 	/* 51 */ MSIF_SEQ_B(1 - 51),
 };
 /* clang-format on */
-
-static alignas(64) struct msif_dma_desc msif_dma_descs[MSIF_DMA_DESCRIPTORS];
 
 static void auth_get_random_data(uint8_t *buf, int size)
 {
@@ -839,10 +828,11 @@ static int msif_seq_run(void)
  * Point the sector channel at buff. The payload runs with the MMU off, so
  * buff is a physical address.
  */
-static void msif_dma_set(const void *buff, uint32_t size)
+static void msif_dma_set(const struct msif_device *dev, const void *buff,
+			 uint32_t size)
 {
 	uintptr_t addr = (uintptr_t)buff;
-	struct msif_dma_desc *desc = msif_dma_descs;
+	struct msif_dma_desc *desc = dev->dma_desc;
 
 	while (size > 0) {
 		const uint32_t chunk =
@@ -862,11 +852,11 @@ static void msif_dma_set(const void *buff, uint32_t size)
 
 	/* The first descriptor goes into the channel itself, the rest after */
 	dsb();
-	write32(msif_dma_descs[0].addr,
+	write32(dev->dma_desc[0].addr,
 		MSIF_BASE + MSIF_REG_DMA_ADDRESS(MSIF_DMA_CHANNEL_SECTORS));
-	write32(msif_dma_descs[0].next,
+	write32(dev->dma_desc[0].next,
 		MSIF_BASE + MSIF_REG_DMA_NEXT(MSIF_DMA_CHANNEL_SECTORS));
-	write32(msif_dma_descs[0].control,
+	write32(dev->dma_desc[0].control,
 		MSIF_BASE + MSIF_REG_DMA_CONTROL(MSIF_DMA_CHANNEL_SECTORS));
 }
 
@@ -877,7 +867,8 @@ static void msif_dma_clear(void)
 }
 
 /* Run program for count sectors at sector, the data moving through buff */
-static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
+static int msif_seq_transfer(const struct msif_device *dev,
+			     const uint16_t *program, uint32_t program_size,
 			     uint16_t control, uint8_t cmd, uint32_t sector,
 			     uint32_t count, const void *buff)
 {
@@ -890,7 +881,7 @@ static int msif_seq_transfer(const uint16_t *program, uint32_t program_size,
 
 	msif_seq_load(program, program_size);
 	msif_seq_set_command(control, cmd, sector, count);
-	msif_dma_set(buff, count * MSIF_SECTOR_SIZE);
+	msif_dma_set(dev, buff, count * MSIF_SECTOR_SIZE);
 	ret = msif_seq_run();
 	msif_dma_clear();
 
@@ -1328,14 +1319,62 @@ int msif_read_sector(uint32_t sector, void *buff)
 static bool msif_sectors_valid(uint32_t sector, uint32_t count,
 			       const void *buff)
 {
-	return buff && count <= MSIF_DMA_MAX_SECTORS &&
+	return buff && count <= MSIF_MAX_SECTORS &&
 	       count - 1 <= UINT32_MAX - sector;
 }
 
-/* By DMA when it is on and buff is aligned for it, else through the FIFO */
+/*
+ * By DMA when it is on, there are descriptors and buff is aligned for it,
+ * else through the FIFO
+ */
 static bool msif_use_dma(const struct msif_device *dev, const void *buff)
 {
-	return dev->dma && !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
+	return dev->dma && dev->dma_desc &&
+	       !((uintptr_t)buff & (MSIF_DMA_ALIGN - 1));
+}
+
+/*
+ * Run program over count sectors by DMA, in as many commands as the
+ * descriptors need
+ */
+static int msif_dma_transfer(const struct msif_device *dev,
+			     const uint16_t *program, uint32_t program_size,
+			     uint16_t control, uint8_t cmd, uint32_t sector,
+			     uint32_t count, const void *buff)
+{
+	const uint32_t max = dev->dma_desc_count * MSIF_DMA_DESC_SECTORS;
+	const uint8_t *ptr = buff;
+
+	while (count) {
+		const uint32_t n = count < max ? count : max;
+		const int ret = msif_seq_transfer(dev, program, program_size,
+						  control, cmd, sector, n, ptr);
+
+		if (ret)
+			return ret;
+		sector += n;
+		count -= n;
+		ptr += n * MSIF_SECTOR_SIZE;
+	}
+
+	return MSIF_OK;
+}
+
+int msif_set_dma_descriptors(struct msif_device *dev,
+			     struct msif_dma_desc *desc, uint32_t count)
+{
+	if (desc && (!count || (uintptr_t)desc % MSIF_DMA_ALIGN))
+		return MSIF_ERROR_ARGUMENT;
+
+	dev->dma_desc = desc;
+	if (!desc)
+		dev->dma_desc_count = 0;
+	else if (count < MSIF_DMA_MAX_DESCRIPTORS)
+		dev->dma_desc_count = count;
+	else
+		dev->dma_desc_count = MSIF_DMA_MAX_DESCRIPTORS;
+
+	return MSIF_OK;
 }
 
 void msif_set_dma(struct msif_device *dev, bool enabled)
@@ -1354,7 +1393,7 @@ int msif_read_sectors(const struct msif_device *dev, uint32_t sector,
 		return MSIF_ERROR_ARGUMENT;
 
 	if (msif_use_dma(dev, buff)) {
-		return msif_seq_transfer(msif_seq_read_program,
+		return msif_dma_transfer(dev, msif_seq_read_program,
 					 ARRAY_SIZE(msif_seq_read_program),
 					 MSIF_SEQ_CONTROL_READ,
 					 MSPRO_CMD_READ_DATA, sector, count,
@@ -1400,7 +1439,7 @@ int msif_write_sectors(const struct msif_device *dev, uint32_t sector,
 		return ret;
 
 	if (msif_use_dma(dev, buff)) {
-		return msif_seq_transfer(msif_seq_write_program,
+		return msif_dma_transfer(dev, msif_seq_write_program,
 					 ARRAY_SIZE(msif_seq_write_program),
 					 MSIF_SEQ_CONTROL_WRITE,
 					 MSPRO_CMD_WRITE_DATA, sector, count,

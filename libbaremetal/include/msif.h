@@ -5,9 +5,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define MSIF_SECTOR_SIZE 512
-/* Buffer alignment of the DMA sector transfers */
-#define MSIF_DMA_ALIGN	 64
+#define MSIF_SECTOR_SIZE      512
+/* Most sectors msif_read_sectors() and msif_write_sectors() move at once */
+#define MSIF_MAX_SECTORS      65535
+/* Alignment of the DMA sector buffers and of the descriptor table */
+#define MSIF_DMA_ALIGN	      64
+/* Sectors one DMA descriptor moves, 128 KiB */
+#define MSIF_DMA_DESC_SECTORS 256
+/* The descriptors that a transfer of MSIF_MAX_SECTORS uses */
+#define MSIF_DMA_MAX_DESCRIPTORS \
+	((MSIF_MAX_SECTORS + MSIF_DMA_DESC_SECTORS - 1) / MSIF_DMA_DESC_SECTORS)
 
 /* The values the msif functions return as an int, the errors are negative */
 enum msif_error {
@@ -44,9 +51,22 @@ struct msif_detect {
 	uint32_t inserts;  /* Cards that stayed through the debounce */
 };
 
+/*
+ * A DMA descriptor of the sector channel. The channel follows next, a
+ * physical address, until a descriptor without a next.
+ */
+struct msif_dma_desc {
+	uint32_t addr;
+	uint32_t next;
+	uint32_t control;
+};
+
 /* The memory card interface, msif_init() fills it in */
 struct msif_device {
 	bool dma; /* Sector transfers by DMA, see msif_set_dma() */
+	/* The caller's DMA table, see msif_set_dma_descriptors() */
+	struct msif_dma_desc *dma_desc;
+	uint32_t dma_desc_count;
 };
 
 /* Reset the interface and start its clock, DMA is on by default */
@@ -79,8 +99,8 @@ int msif_get_info(struct msif_info *info);
 int msif_read_sector(uint32_t sector, void *buff);
 int msif_write_sector(uint32_t sector, const void *buff);
 /*
- * Read count sectors, at most 65535, into buff, with the sequencer and DMA
- * unless msif_set_dma() turned that off.
+ * Read count sectors, at most MSIF_MAX_SECTORS, into buff, with the
+ * sequencer and DMA once the device has descriptors.
  * Call after msif_setup(), which leaves the card on a parallel bus, and from
  * one core at a time. A buff that is not MSIF_DMA_ALIGN aligned goes
  * through the FIFO, one sector at a time. A count of 0 returns MSIF_OK
@@ -100,8 +120,20 @@ int msif_read_sectors(const struct msif_device *dev, uint32_t sector,
 int msif_write_sectors(const struct msif_device *dev, uint32_t sector,
 		       uint32_t count, const void *buff);
 /*
- * DMA for msif_read_sectors() and msif_write_sectors(), on by default. When
- * off they go through the FIFO, one sector at a time.
+ * Give the device count DMA descriptors for its sector transfers, after
+ * msif_init(). The table stays the caller's: it must be MSIF_DMA_ALIGN
+ * aligned, reachable by the DMA and valid while the device is used, and
+ * one transfer at a time fills it. A command moves up to count *
+ * MSIF_DMA_DESC_SECTORS sectors, more than MSIF_DMA_MAX_DESCRIPTORS are not
+ * used. A null desc goes back to the FIFO. Returns MSIF_OK, or
+ * MSIF_ERROR_ARGUMENT for a table that is empty or not aligned.
+ */
+int msif_set_dma_descriptors(struct msif_device *dev,
+			     struct msif_dma_desc *desc, uint32_t count);
+/*
+ * DMA for msif_read_sectors() and msif_write_sectors() once the device has
+ * descriptors, the default. When off they go through the FIFO, one sector
+ * at a time.
  */
 void msif_set_dma(struct msif_device *dev, bool enabled);
 int msif_read_atrb(uint32_t address, void *buff);
