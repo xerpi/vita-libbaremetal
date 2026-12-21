@@ -77,12 +77,13 @@ static void sample_init_hw(void)
 /* The PSTV shows the framebuffer on HDMI, the handhelds on their panel */
 static void sample_init_display(struct sample_state *st)
 {
+	const enum display_type panel =
+		sysroot_panel_is_lcd() ? DISPLAY_TYPE_LCD : DISPLAY_TYPE_OLED;
+
 	if (!st->handheld)
 		tv_init(&st->tv, &st->display);
-	else if (sysroot_panel_is_lcd())
-		display_init(&st->display, DISPLAY_TYPE_LCD);
-	else
-		display_init(&st->display, DISPLAY_TYPE_OLED);
+	else if (display_init(&st->display, panel) < 0)
+		LOG("The panel did not come up\n");
 	display_set_framebuffer(&st->display, CDRAM_BASE, 0);
 
 	/* Clear it all, then draw clear of the edges a TV crops */
