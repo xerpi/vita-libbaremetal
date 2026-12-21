@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "hdmi.h"
+#include "cec.h"
 #include "libc.h"
 #include "utils.h"
 #include "i2c.h"
@@ -770,19 +771,19 @@ void hdmi_cec_enable(void)
 			     ADV7533_CEC_TX_RETRY_MASK,
 			     HDMI_CEC_TX_RETRIES << ADV7533_CEC_TX_RETRY_SHIFT);
 
-	hdmi_cec_set_logical_address(HDMI_CEC_ADDR_UNREGISTERED);
+	hdmi_cec_set_logical_address(CEC_LOG_ADDR_UNREGISTERED);
 }
 
 void hdmi_cec_disable(void)
 {
-	hdmi_cec_set_logical_address(HDMI_CEC_ADDR_UNREGISTERED);
+	hdmi_cec_set_logical_address(CEC_LOG_ADDR_UNREGISTERED);
 	hdmi_cec_update_bits(ADV7533_REG_CEC_CLK_DIV, ADV7533_CEC_POWER_MASK,
 			     0);
 }
 
 void hdmi_cec_set_logical_address(uint8_t addr)
 {
-	if (addr >= HDMI_CEC_ADDR_UNREGISTERED) {
+	if (addr >= CEC_LOG_ADDR_UNREGISTERED) {
 		hdmi_cec_update_bits(ADV7533_REG_CEC_LOG_ADDR_MASK,
 				     ADV7533_CEC_LOG_ADDR_MASK_ALL, 0);
 		return;

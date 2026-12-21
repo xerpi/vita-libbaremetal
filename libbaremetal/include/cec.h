@@ -11,10 +11,12 @@
  */
 
 /* Logical addresses */
-#define CEC_LOG_ADDR_TV		0
-#define CEC_LOG_ADDR_PLAYBACK_1 4
-#define CEC_LOG_ADDR_PLAYBACK_2 8
-#define CEC_LOG_ADDR_PLAYBACK_3 11
+#define CEC_LOG_ADDR_TV		  0
+#define CEC_LOG_ADDR_PLAYBACK_1	  4
+#define CEC_LOG_ADDR_PLAYBACK_2	  8
+#define CEC_LOG_ADDR_PLAYBACK_3	  11
+#define CEC_LOG_ADDR_UNREGISTERED 15
+#define CEC_LOG_ADDR_BROADCAST	  15
 
 /* No physical address, the EDID did not give one */
 #define CEC_PHYS_ADDR_INVALID 0xFFFF

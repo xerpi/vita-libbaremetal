@@ -183,7 +183,7 @@ static void cec_report_phys_addr(const struct cec_device *cec)
 		CEC_OP_PRIM_DEVTYPE_PLAYBACK,
 	};
 
-	cec_send(cec, HDMI_CEC_ADDR_BROADCAST, msg, sizeof(msg));
+	cec_send(cec, CEC_LOG_ADDR_BROADCAST, msg, sizeof(msg));
 }
 
 static void cec_active_source(const struct cec_device *cec)
@@ -194,7 +194,7 @@ static void cec_active_source(const struct cec_device *cec)
 		cec->phys_addr & 0xFF,
 	};
 
-	cec_send(cec, HDMI_CEC_ADDR_BROADCAST, msg, sizeof(msg));
+	cec_send(cec, CEC_LOG_ADDR_BROADCAST, msg, sizeof(msg));
 }
 
 static void cec_osd_name(const struct cec_device *cec, uint8_t to)
@@ -232,7 +232,7 @@ int cec_init(struct cec_device *cec, const char *osd_name)
 
 	cec->osd_name = osd_name;
 	cec->phys_addr = cec_edid_phys_addr();
-	cec->log_addr = HDMI_CEC_ADDR_UNREGISTERED;
+	cec->log_addr = CEC_LOG_ADDR_UNREGISTERED;
 	cec->active_source = false;
 	cec->last_key = CEC_OP_UI_CMD_SELECT;
 
@@ -246,7 +246,7 @@ int cec_init(struct cec_device *cec, const char *osd_name)
 			break;
 		}
 	}
-	if (cec->log_addr == HDMI_CEC_ADDR_UNREGISTERED)
+	if (cec->log_addr == CEC_LOG_ADDR_UNREGISTERED)
 		return -1;
 
 	hdmi_cec_set_logical_address(cec->log_addr);
@@ -353,7 +353,7 @@ bool cec_poll(struct cec_device *cec, struct cec_event *event)
 	}
 
 	/* Directed messages this device does not handle get an answer */
-	if (to != HDMI_CEC_ADDR_BROADCAST) {
+	if (to != CEC_LOG_ADDR_BROADCAST) {
 		cec_feature_abort(cec, from, opcode,
 				  opcode == CEC_MSG_ABORT
 					  ? CEC_OP_ABORT_REFUSED

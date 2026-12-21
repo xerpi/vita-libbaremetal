@@ -74,9 +74,7 @@ enum hdmi_hotplug_event {
  * initiator << 4 | destination, then an opcode and its operands, as in
  * HDMI CEC. See cec.h for the messages.
  */
-#define HDMI_CEC_FRAME_SIZE	   16
-#define HDMI_CEC_ADDR_BROADCAST	   0x0F
-#define HDMI_CEC_ADDR_UNREGISTERED 0x0F
+#define HDMI_CEC_FRAME_SIZE 16
 
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
@@ -149,7 +147,7 @@ void hdmi_cec_enable(void);
 void hdmi_cec_disable(void);
 /*
  * Acknowledge and receive the frames sent to addr, besides the broadcast
- * ones. HDMI_CEC_ADDR_UNREGISTERED only receives the broadcast frames.
+ * ones. CEC_LOG_ADDR_UNREGISTERED only receives the broadcast frames.
  */
 void hdmi_cec_set_logical_address(uint8_t addr);
 /*
