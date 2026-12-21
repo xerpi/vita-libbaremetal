@@ -38,6 +38,14 @@
 
 #define UART_STATUS_CLEAR_ALL 0x77F
 
+/* The setup uart_init() writes, the bits of these values have no names yet */
+#define UART_MODE_INIT	       3
+#define UART_CONTROL_INIT      1
+#define UART_FIFO_CONFIG_INIT  0x303
+#define UART_FIFO_CONTROL_INIT 0x10001
+
+#define UART_ENABLE_ON 1
+
 struct uart_baudrate {
 	uint32_t baudrate;
 	uint32_t clkgen;
@@ -92,15 +100,15 @@ int uart_init(int bus, uint32_t baudrate)
 
 	write32(value, UARTCLKGEN_BASE + UARTCLKGEN_REG(bus));
 
-	write32(3, base + UART_REG_MODE);
-	write32(1, base + UART_REG_CONTROL);
+	write32(UART_MODE_INIT, base + UART_REG_MODE);
+	write32(UART_CONTROL_INIT, base + UART_REG_CONTROL);
 	write32(0, base + UART_REG_FLOW_CONTROL);
-	write32(0x303, base + UART_REG_FIFO_CONFIG);
+	write32(UART_FIFO_CONFIG_INIT, base + UART_REG_FIFO_CONFIG);
 	write32(0, base + UART_REG_IRQ_CONFIG);
 	write32(0, base + UART_REG_IRQ_MASK);
-	write32(0x10001, base + UART_REG_FIFO_CONTROL);
+	write32(UART_FIFO_CONTROL_INIT, base + UART_REG_FIFO_CONTROL);
 
-	write32(1, base + UART_REG_ENABLE);
+	write32(UART_ENABLE_ON, base + UART_REG_ENABLE);
 
 	uart_wait_ready(bus);
 
