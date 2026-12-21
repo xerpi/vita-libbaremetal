@@ -74,6 +74,9 @@
 #define UDC_POWER_SUSPEND 2
 #define UDC_POWER_RESUME  4
 
+/* One bit per endpoint in the endpoint interrupt mask */
+#define UDC_EP_INT_MASK_ALL 0xFF
+
 #define UDC_ADDRESS_MASK       0x7F
 #define UDC_ADDRESS_DEFAULT    BIT(8)
 #define UDC_ADDRESS_ADDRESSED  BIT(9)
@@ -915,7 +918,7 @@ static void udc_handle_speed(struct udc *udc)
 	} else {
 		udc->speed = UDC_SPEED_FULL;
 	}
-	udc_write(udc, 0xFF, UDC_REG_EP_INT_MASK);
+	udc_write(udc, UDC_EP_INT_MASK_ALL, UDC_REG_EP_INT_MASK);
 }
 
 static void udc_handle_suspend_resume(struct udc *udc)
