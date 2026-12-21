@@ -23,6 +23,19 @@
 #define SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT  0x390
 #define SYSCON_CMD_TOUCH_GET_FRONT_FW_VERSION 0x3A7
 #define SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION  0x3B7
+#define SYSCON_CMD_GET_POWER_STATUS	      0x800
+/* Battery reads of syscon versions before SYSCON_BATTERY_NEW_VERSION */
+#define SYSCON_CMD_BATTERY_GET_REMAIN_CAP_OLD 0x802
+#define SYSCON_CMD_BATTERY_GET_VOLTAGE_OLD    0x803
+#define SYSCON_CMD_BATTERY_GET_TEMP_OLD	      0x8A0
+#define SYSCON_CMD_BATTERY_GET_FULL_CAP_OLD   0x8A1
+#define SYSCON_CMD_BATTERY_GET_CURRENT_OLD    0x8A2
+#define SYSCON_CMD_BATTERY_GET_REMAIN_CAP     0x900
+#define SYSCON_CMD_BATTERY_GET_VOLTAGE	      0x901
+#define SYSCON_CMD_BATTERY_GET_LIFE_PERCENT   0x902
+#define SYSCON_CMD_BATTERY_GET_TEMP	      0x981
+#define SYSCON_CMD_BATTERY_GET_FULL_CAP	      0x982
+#define SYSCON_CMD_BATTERY_GET_CURRENT	      0x983
 #define SYSCON_CMD_COLD_RESET		      0x801
 #define SYSCON_CMD_SET_HDMI_CDC_HPD	      0x886
 #define SYSCON_CMD_MOTION_SET_POWER	      0x887
@@ -43,6 +56,17 @@
 #define SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE 0x820000
 
 #define SYSCON_HARDWARE_FLAGS_SIZE 16
+
+/* Bits of the status byte that starts every reply */
+#define SYSCON_STATUS_EXTERNAL_POWER (1 << 3)
+
+/* Bits of the power status */
+#define SYSCON_POWER_STATUS_CHARGING (1 << 1)
+#define SYSCON_POWER_STATUS_AC	     (1 << 5)
+#define SYSCON_POWER_STATUS_BATTERY  (1 << 6)
+
+/* From this syscon version on, the battery reads are the 0x9xx commands */
+#define SYSCON_BATTERY_NEW_VERSION 0x70504
 
 #define SYSCON_SCRATCHPAD_SIZE	       256
 #define SYSCON_SCRATCHPAD_MAX_TRANSFER 24
@@ -65,6 +89,18 @@
 #define SYSCON_RESET_TYPE_SUSPEND    1
 #define SYSCON_RESET_TYPE_COLD_RESET 2
 #define SYSCON_RESET_TYPE_SOFT_RESET 17
+
+struct syscon_battery {
+	bool present;
+	bool charging;
+	bool external_power; /* A charger or USB power is connected */
+	uint8_t percent;
+	uint16_t remain_mah;
+	uint16_t full_mah;
+	uint16_t voltage_mv;
+	int16_t current_ma;
+	int16_t temperature; /* Hundredths of a degree Celsius */
+};
 
 int syscon_init(void);
 /*
@@ -116,5 +152,16 @@ void syscon_gc_set_power(bool enable);
 void syscon_wlan_bt_set_power(bool enable);
 int syscon_motion_set_power(bool enable);
 void syscon_ctrl_device_reset(uint8_t device, uint8_t state);
+
+/*
+ * Read the power status (SYSCON_POWER_STATUS_*) and the reply status
+ * (SYSCON_STATUS_*). Either pointer can be null.
+ */
+int syscon_get_power_status(uint32_t *power_status, uint8_t *status);
+/*
+ * Read the battery state. Without a battery, as on the PSTV, only present,
+ * charging and external_power are filled in and the rest stays zero.
+ */
+int syscon_get_battery(struct syscon_battery *battery);
 
 #endif

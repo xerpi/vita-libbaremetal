@@ -6,11 +6,13 @@
 #include "utils.h"
 #include "libc.h"
 #include "timer.h"
+#include "sysroot.h"
 
 /* Packet layout */
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
 #define SYSCON_TX_MAX_SIZE    32
 #define SYSCON_RX_HEADER_SIZE 4 /* status (16 bits), length, result */
+#define SYSCON_RX_STATUS      0
 #define SYSCON_RX_LENGTH      2 /* result, data and checksum */
 #define SYSCON_RX_RESULT      3
 #define SYSCON_RX_MAX_SIZE    128
@@ -112,8 +114,10 @@ static bool syscon_must_resend(uint16_t cmd, uint8_t result)
 	       (result == SYSCON_RESULT_BUSY || result == SYSCON_RESULT_RETRY);
 }
 
-int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
-	       void *reply, size_t reply_size)
+/* syscon_cmd(), also giving the status byte of the reply when status is set */
+static int syscon_cmd_status(uint16_t cmd, const void *params,
+			     size_t params_size, void *reply, size_t reply_size,
+			     uint8_t *status)
 {
 	uint8_t tx[SYSCON_TX_MAX_SIZE];
 	uint8_t rx[SYSCON_RX_MAX_SIZE];
@@ -164,6 +168,9 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 	if (!tries || (result & SYSCON_RESULT_ERROR))
 		return -1;
 
+	if (status)
+		*status = rx[SYSCON_RX_STATUS];
+
 	length = data_size;
 	if (length > reply_size)
 		length = reply_size;
@@ -171,6 +178,13 @@ int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
 		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], length);
 
 	return 0;
+}
+
+int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
+	       void *reply, size_t reply_size)
+{
+	return syscon_cmd_status(cmd, params, params_size, reply, reply_size,
+				 nullptr);
 }
 
 static int syscon_init_cmd(uint16_t cmd, const void *params, size_t params_size,
@@ -420,4 +434,70 @@ void syscon_ctrl_device_reset(uint8_t device, uint8_t state)
 
 	syscon_cmd(SYSCON_CMD_CTRL_DEVICE_RESET, params, sizeof(params),
 		   nullptr, 0);
+}
+
+int syscon_get_power_status(uint32_t *power_status, uint8_t *status)
+{
+	uint32_t value;
+
+	if (syscon_cmd_status(SYSCON_CMD_GET_POWER_STATUS, nullptr, 0, &value,
+			      sizeof(value), status) < 0) {
+		return -1;
+	}
+	if (power_status)
+		*power_status = value;
+
+	return 0;
+}
+
+static int syscon_read_u16(uint16_t cmd, uint16_t *value)
+{
+	return syscon_cmd(cmd, nullptr, 0, value, sizeof(*value));
+}
+
+int syscon_get_battery(struct syscon_battery *battery)
+{
+	const bool new = g_baryon_version >= SYSCON_BATTERY_NEW_VERSION;
+	uint32_t power_status;
+	uint16_t percent, current, temperature;
+	uint8_t status;
+	int ret = 0;
+
+	memset(battery, 0, sizeof(*battery));
+
+	if (syscon_get_power_status(&power_status, &status) < 0)
+		return -1;
+
+	/* Boards without a charger, like the PSTV, report a full battery */
+	battery->present = (power_status & SYSCON_POWER_STATUS_BATTERY) &&
+			   !sysroot_model_is_dolce();
+	battery->external_power = status & SYSCON_STATUS_EXTERNAL_POWER;
+	/* Only meaningful while external power is connected */
+	battery->charging = battery->external_power &&
+			    (power_status & SYSCON_POWER_STATUS_CHARGING);
+	if (!battery->present)
+		return 0;
+
+	ret |= syscon_read_u16(SYSCON_CMD_BATTERY_GET_LIFE_PERCENT, &percent);
+	ret |= syscon_read_u16(new ? SYSCON_CMD_BATTERY_GET_REMAIN_CAP
+				   : SYSCON_CMD_BATTERY_GET_REMAIN_CAP_OLD,
+			       &battery->remain_mah);
+	ret |= syscon_read_u16(new ? SYSCON_CMD_BATTERY_GET_FULL_CAP
+				   : SYSCON_CMD_BATTERY_GET_FULL_CAP_OLD,
+			       &battery->full_mah);
+	ret |= syscon_read_u16(new ? SYSCON_CMD_BATTERY_GET_VOLTAGE
+				   : SYSCON_CMD_BATTERY_GET_VOLTAGE_OLD,
+			       &battery->voltage_mv);
+	ret |= syscon_read_u16(new ? SYSCON_CMD_BATTERY_GET_CURRENT
+				   : SYSCON_CMD_BATTERY_GET_CURRENT_OLD,
+			       &current);
+	ret |= syscon_read_u16(new ? SYSCON_CMD_BATTERY_GET_TEMP
+				   : SYSCON_CMD_BATTERY_GET_TEMP_OLD,
+			       &temperature);
+
+	battery->percent = percent;
+	battery->current_ma = (int16_t)current;
+	battery->temperature = (int16_t)temperature;
+
+	return ret ? -1 : 0;
 }
