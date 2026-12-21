@@ -64,9 +64,10 @@ struct dsi_position {
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height);
 int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock);
 int dsi_get_vic_timing(uint32_t vic, struct dsi_timing *timing);
-void dsi_start_master(enum dsi_head head, uint32_t vic);
+/* -1 for a VIC without a mode, nothing is written then */
+int dsi_start_master(enum dsi_head head, uint32_t vic);
 void dsi_stop_master(enum dsi_head head);
-void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode);
+int dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode);
 /*
  * The frame interrupt is raised once per frame, in the vertical blanking. It
  * is latched until cleared, so it can be polled with the IRQ masked.

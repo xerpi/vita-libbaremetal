@@ -767,14 +767,14 @@ int dsi_get_vic_timing(uint32_t vic, struct dsi_timing *timing)
 	return 0;
 }
 
-void dsi_start_master(enum dsi_head head, uint32_t vic)
+static void dsi_start_master_mode(enum dsi_head head,
+				  const struct dsi_mode *mode)
 {
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
 	uint32_t program[64];
 	uint32_t program_length;
 	const struct dsi_phy_timing *phy;
-	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	void *base = dsi_bases[head];
 	const int lanes = dsi_lanes_for_head[head];
 	const int output = dsi_output_for_head(head, mode);
@@ -848,6 +848,17 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 	write32(DSI_COMMAND_MODE_ON, base + DSI_REG_COMMAND_MODE);
 }
 
+int dsi_start_master(enum dsi_head head, uint32_t vic)
+{
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+
+	if (!mode)
+		return -1;
+
+	dsi_start_master_mode(head, mode);
+	return 0;
+}
+
 void dsi_stop_master(enum dsi_head head)
 {
 	void *base = dsi_bases[head];
@@ -874,11 +885,12 @@ void dsi_stop_master(enum dsi_head head)
 	pervasive_dsi_control_set(head);
 }
 
-void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
+static void dsi_start_display_mode(enum dsi_head head,
+				   const struct dsi_mode *mode,
+				   uint32_t start_mode)
 {
 	constexpr uint32_t pixel_size = DSI_PIXEL_SIZE;
 
-	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
 	void *base = dsi_bases[head];
 	const int lanes = dsi_lanes_for_head[head];
 	const uint32_t htotal = mode->htotal;
@@ -1001,6 +1013,17 @@ void dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
 		base + DSI_REG_CONTROL);
 
 	dmb();
+}
+
+int dsi_start_display(enum dsi_head head, uint32_t vic, uint32_t start_mode)
+{
+	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
+
+	if (!mode)
+		return -1;
+
+	dsi_start_display_mode(head, mode, start_mode);
+	return 0;
 }
 
 void dsi_clear_frame_interrupt(enum dsi_head head)
