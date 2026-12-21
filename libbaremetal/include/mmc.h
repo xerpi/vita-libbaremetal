@@ -27,10 +27,19 @@
 #define MMC_CMD_SET_BLOCK_COUNT		23
 #define MMC_CMD_WRITE_SINGLE_BLOCK	24
 #define MMC_CMD_WRITE_MULTIPLE_BLOCK	25
+#define SD_CMD_APP_CMD			55
+
+/* SD application commands, each sent after SD_CMD_APP_CMD */
+#define SD_CMD_APP_SEND_OP_COND 41
+
+/* R1 card status bit: the card takes the next command as an ACMD */
+#define SD_STATUS_APP_CMD BIT(5)
 
 /* OCR: power up done, and sector instead of byte addressing */
 #define MMC_OCR_BUSY	      BIT(31)
 #define MMC_OCR_ACCESS_SECTOR BIT(30)
+/* The same bit on an SD card: high capacity, addressed in sectors */
+#define SD_OCR_CCS	      MMC_OCR_ACCESS_SECTOR
 
 /* OCR voltage window: bit 7 is the low voltage range, bits 15 to 23 */
 #define MMC_VDD_165_195 BIT(7)

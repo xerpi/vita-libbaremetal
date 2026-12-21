@@ -40,6 +40,9 @@
 /* The address the host gives an MMC */
 #define SDIF_MMC_RCA		    1
 
+/* The SD spec gives a card 1 s to finish powering up after ACMD41 */
+#define SDIF_SD_OP_COND_TIMEOUT_MS 1000
+
 /* The SDIO spec gives a card 1 s to finish powering up */
 #define SDIF_SDIO_OP_COND_TIMEOUT_MS 1000
 /* Most CIS tuples looked at for the manufacturer ids */
@@ -1020,24 +1023,82 @@ static int sdif_sdio_identify(struct sdif_device *dev)
 	return sdif_sdio_set_bus(dev);
 }
 
-static int sdif_init_cmd_sequence(struct sdif_device *dev)
+/*
+ * CMD55 and then cmd, an application command of the SD card at dev->rca, or
+ * of every card before it has an address
+ */
+static int sdif_sd_app_cmd(const struct sdif_device *dev, struct mmc_cmd *cmd,
+			   const struct mmc_data *data)
 {
+	struct mmc_cmd app = {
+		.cmdidx = SD_CMD_APP_CMD,
+		.cmdarg = dev->rca << 16,
+		.resp_type = MMC_RSP_R1,
+	};
+	const int ret = sdif_send_cmd(dev->host, &app, nullptr);
+
+	if (ret)
+		return ret;
+	if (!(app.response[0] & SD_STATUS_APP_CMD))
+		return SDIF_ERROR_NOTSUPP;
+
+	return sdif_send_cmd(dev->host, cmd, data);
+}
+
+/*
+ * ACMD41 until the SD card is powered up, asking for the slot voltages and,
+ * when it echoed CMD8, for high capacity. An MMC does not answer.
+ */
+static int sdif_sd_send_op_cond(struct sdif_device *dev)
+{
+	const uint32_t start = timer_get_us();
+	struct mmc_cmd cmd;
 	int ret;
 
-	ret = sdif_mmc_go_idle(dev->host);
+	do {
+		cmd.cmdidx = SD_CMD_APP_SEND_OP_COND;
+		cmd.cmdarg = dev->voltages;
+		if (dev->version == SD_VERSION_2)
+			cmd.cmdarg |= SD_OCR_CCS;
+		cmd.resp_type = MMC_RSP_R3;
+		ret = sdif_sd_app_cmd(dev, &cmd, nullptr);
+		if (ret)
+			return ret;
+		if (cmd.response[0] & MMC_OCR_BUSY) {
+			dev->ocr = cmd.response[0];
+			return 0;
+		}
+		mdelay(1);
+	} while (timer_get_us() - start < SDIF_SD_OP_COND_TIMEOUT_MS * 1000);
+
+	return SDIF_ERROR_TIMEOUT;
+}
+
+/*
+ * Power up an SD card. A card from version 2 of the spec echoes CMD8, an
+ * older card or an MMC does not, and only an SD card answers ACMD41.
+ */
+static int sdif_sd_identify(struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+	int ret;
+
+	ret = sdif_mmc_go_idle(host);
 	if (ret)
 		return ret;
+
+	sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
 
 	ret = sdif_mmc_send_if_cond(dev);
-	if (ret)
+	if (ret && ret != SDIF_ERROR_TIMEOUT)
 		return ret;
 
-	return 0;
+	return sdif_sd_send_op_cond(dev);
 }
 
 /*
  * Bring up the card in the slot, trying each kind it takes in the order
- * Linux does: SDIO cards answer CMD5, SD cards CMD8, an MMC neither.
+ * Linux does: SDIO cards answer CMD5, SD cards ACMD41, an MMC neither.
  */
 static int sdif_card_init(struct sdif_device *dev)
 {
@@ -1050,10 +1111,13 @@ static int sdif_card_init(struct sdif_device *dev)
 			return ret;
 	}
 
+	/* An MMC does not answer ACMD41, or does not take CMD55 as an SD card */
 	if (cards & SDIF_SLOT_SD) {
-		ret = sdif_init_cmd_sequence(dev);
-		if (ret != SDIF_ERROR_TIMEOUT || !(cards & SDIF_SLOT_MMC))
+		ret = sdif_sd_identify(dev);
+		if ((ret != SDIF_ERROR_TIMEOUT && ret != SDIF_ERROR_NOTSUPP) ||
+		    !(cards & SDIF_SLOT_MMC)) {
 			return ret;
+		}
 	}
 
 	return sdif_mmc_identify(dev);
