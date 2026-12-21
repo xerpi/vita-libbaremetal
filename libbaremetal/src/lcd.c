@@ -171,10 +171,6 @@ static const uint8_t lcd_brightness_lut[] = {
 };
 /* clang-format on */
 
-/* Command list variants lcd_display_on() sends */
-static constexpr bool lcd_colormode = false;
-static constexpr bool lcd_mode = false;
-
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_bl_cmd *cmd)
 {
 	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, LCD_BACKLIGHT_I2C_ADDR, cmd,
@@ -212,8 +208,20 @@ static void lcd_bl_reset(void)
 	lcd_i2c_bl_write_cmdlist(cmdlist);
 }
 
-static int lcd_display_on(uint16_t supplier_elective_data)
+static const uint8_t *lcd_color_mode_cmdlist(uint8_t mode)
 {
+	return mode == LCD_COLOR_MODE_1 ? lcd_cmd_colormode_1
+					: lcd_cmd_colormode_0;
+}
+
+static const uint8_t *lcd_panel_mode_cmdlist(uint8_t mode)
+{
+	return mode == LCD_PANEL_MODE_1 ? lcd_cmd_mode_1 : lcd_cmd_mode_0;
+}
+
+static int lcd_display_on(const struct lcd *lcd)
+{
+	const uint16_t supplier_elective_data = lcd->supplier_elective_data;
 	const uint8_t *cmdlist_init, *cmdlist_colormode, *cmdlist_mode;
 
 	if (supplier_elective_data < LCD_DDB_INIT_2)
@@ -223,15 +231,8 @@ static int lcd_display_on(uint16_t supplier_elective_data)
 	else
 		cmdlist_init = lcd_cmd_init_3;
 
-	if (lcd_colormode)
-		cmdlist_colormode = lcd_cmd_colormode_1;
-	else
-		cmdlist_colormode = lcd_cmd_colormode_0;
-
-	if (lcd_mode)
-		cmdlist_mode = lcd_cmd_mode_1;
-	else
-		cmdlist_mode = lcd_cmd_mode_0;
+	cmdlist_colormode = lcd_color_mode_cmdlist(lcd->color_mode);
+	cmdlist_mode = lcd_panel_mode_cmdlist(lcd->panel_mode);
 
 	/* The modes go in after sleep out, before display on */
 	if (spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD, cmdlist_init) < 0 ||
@@ -328,7 +329,7 @@ int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
 
 	/* Display off also enters sleep, so wake the panel up first */
 	if (!lcd->on) {
-		if (lcd_display_on(lcd->supplier_elective_data) < 0)
+		if (lcd_display_on(lcd) < 0)
 			return -1;
 		lcd->on = true;
 	}
@@ -372,7 +373,7 @@ int lcd_init(struct lcd *lcd)
 	lcd->supplier_elective_data = supplier_elective_data;
 
 	if (!already_on) {
-		ret = lcd_display_on(supplier_elective_data);
+		ret = lcd_display_on(lcd);
 		if (ret < 0)
 			return ret;
 	}
@@ -381,4 +382,34 @@ int lcd_init(struct lcd *lcd)
 	lcd_bl_reset();
 
 	return lcd_set_brightness(lcd, LCD_BRIGHTNESS_INIT);
+}
+
+int lcd_set_color_mode(struct lcd *lcd, uint8_t mode)
+{
+	if (mode > LCD_COLOR_MODE_1)
+		return -1;
+
+	if (lcd->on &&
+	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
+				  lcd_color_mode_cmdlist(mode)) < 0) {
+		return -1;
+	}
+
+	lcd->color_mode = mode;
+	return 0;
+}
+
+int lcd_set_panel_mode(struct lcd *lcd, uint8_t mode)
+{
+	if (mode > LCD_PANEL_MODE_1)
+		return -1;
+
+	if (lcd->on &&
+	    spi_dbi_write_cmdlist(SPI_BUS_OLED_LCD,
+				  lcd_panel_mode_cmdlist(mode)) < 0) {
+		return -1;
+	}
+
+	lcd->panel_mode = mode;
+	return 0;
 }

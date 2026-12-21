@@ -10,15 +10,32 @@
 /* Where lcd_init() starts */
 #define LCD_BRIGHTNESS_INIT (LCD_BRIGHTNESS_MAX / 2)
 
+/*
+ * The modes of lcd_set_color_mode() and lcd_set_panel_mode(), the panel
+ * starts in mode 0 of both
+ */
+#define LCD_COLOR_MODE_0 0
+#define LCD_COLOR_MODE_1 1
+#define LCD_PANEL_MODE_0 0
+#define LCD_PANEL_MODE_1 1
+
 /* The panel state lcd_init() fills, kept by the caller */
 struct lcd {
 	/* From the panel DDB, picks the init list */
 	uint16_t supplier_elective_data;
-	bool on;	   /* The display is on */
-	uint8_t backlight; /* The backlight PWM duty, 0 when it is off */
+	bool on;	    /* The display is on */
+	uint8_t backlight;  /* The backlight PWM duty, 0 when it is off */
+	uint8_t color_mode; /* LCD_COLOR_MODE_* */
+	uint8_t panel_mode; /* LCD_PANEL_MODE_* */
 };
 
 int lcd_init(struct lcd *lcd);
 int lcd_set_brightness(struct lcd *lcd, uint32_t brightness);
+/*
+ * Sent at once while the display is on, an off display takes the mode when it
+ * comes back on
+ */
+int lcd_set_color_mode(struct lcd *lcd, uint8_t mode);
+int lcd_set_panel_mode(struct lcd *lcd, uint8_t mode);
 
 #endif
