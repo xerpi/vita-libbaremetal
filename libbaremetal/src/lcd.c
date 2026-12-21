@@ -23,6 +23,10 @@
 /* Brightness 1, the dimmest level */
 #define LCD_BL_BRIGHTNESS_MIN 0x19
 
+/* The backlight goes up at most this much PWM duty a frame */
+#define LCD_BL_RAMP_STEP 64
+#define LCD_BL_RAMP_US	 16000
+
 /* Ends a backlight register list */
 #define LCD_BL_END 0xFF
 
@@ -277,9 +281,14 @@ static bool lcd_display_is_on(void)
 		MIPI_DCS_POWER_MODE_SLEEP_OUT);
 }
 
-/* Set the backlight PWM duty, 0 turns the backlight off */
+/*
+ * Set the backlight PWM duty, 0 turns the backlight off. It goes up a step a
+ * frame and down at once.
+ */
 static void lcd_bl_set(struct lcd *lcd, uint8_t pwm)
 {
+	uint32_t duty = lcd->backlight;
+
 	if (pwm == 0) {
 		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
 		if (lcd->backlight != 0)
@@ -287,6 +296,11 @@ static void lcd_bl_set(struct lcd *lcd, uint8_t pwm)
 	} else {
 		if (lcd->backlight == 0)
 			lcd_bl_write(LCD_BL_REG_ENABLE, 1);
+		while (duty + LCD_BL_RAMP_STEP < pwm) {
+			duty += LCD_BL_RAMP_STEP;
+			lcd_bl_write(LCD_BL_REG_BRIGHTNESS, duty);
+			udelay(LCD_BL_RAMP_US);
+		}
 		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
 	}
 
