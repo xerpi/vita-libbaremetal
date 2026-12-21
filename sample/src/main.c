@@ -90,7 +90,7 @@ static void sample_draw_layout(const struct sample_state *st,
 	const struct display_config *config = display_get_current_config();
 
 	draw_fill_screen(BLACK);
-	if (config->width > 960) {
+	if (config->width > SCREEN_WIDTH) {
 		draw_set_framebuffer(
 			config->addr +
 			4 * (HDMI_MARGIN_Y * config->pitch + HDMI_MARGIN_X));

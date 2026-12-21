@@ -47,15 +47,16 @@ enum screen_line {
  * Screen layout, in pixels, sized for the 960x544 panel. The 136 pixel
  * touch boxes at the bottom end just above the last line.
  */
-#define LINE(n)	   (4 + (n) * 20)
-#define TEXT_X	   8
-#define TEXT_W	   944
-#define TEXT_COLS  64
+#define SCREEN_WIDTH 960
+#define LINE(n)	     (4 + (n) * 20)
+#define TEXT_X	     8
+#define TEXT_W	     944
+#define TEXT_COLS    64
 /* A grey label, then the value from this column */
-#define LABEL_COLS 8
-#define VALUE_X	   (TEXT_X + LABEL_COLS * 16)
+#define LABEL_COLS   8
+#define VALUE_X	     (TEXT_X + LABEL_COLS * 16)
 /* The top of the boxes under the text */
-#define BOX_Y	   LINE(TEXT_LINES + 1)
+#define BOX_Y	     LINE(TEXT_LINES + 1)
 
 /*
  * What each live line shows. The framebuffer is uncached, so only the
