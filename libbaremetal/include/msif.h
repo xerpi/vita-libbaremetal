@@ -31,6 +31,8 @@ enum msif_error {
 	MSIF_ERROR_BUSY = -5,
 	/* The card is write protected, nothing was written */
 	MSIF_ERROR_WRITE_PROTECTED = -6,
+	/* The card failed the authentication, its MAC did not match */
+	MSIF_ERROR_AUTH = -7,
 };
 
 /* What msif_get_info() reads from the card status */
@@ -83,7 +85,8 @@ enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
  * Power cycle the card through syscon, reset it, switch it to the 4 bit
  * parallel bus and authenticate it. The card stays powered afterwards, turn
  * it off with syscon_msif_set_power(false) when done. Returns MSIF_OK or a
- * negative enum msif_error.
+ * negative enum msif_error, MSIF_ERROR_AUTH for a card that failed the
+ * authentication.
  */
 int msif_setup(void);
 /*

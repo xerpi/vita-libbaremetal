@@ -1162,8 +1162,9 @@ static int msif_auth(void)
 	uint8_t mac1[DES_BLOCK_SIZE];
 	des3_cmac(mac1, &mac1_data, sizeof(mac1_data), card_key);
 
-	/* It should match the MAC in the response */
-	/* assert(memcmp(mac1, response.mac, 8) == 0) */
+	/* A card with another key, or none, sends a different MAC */
+	if (memcmp(mac1, response.mac, sizeof(mac1)))
+		return MSIF_ERROR_AUTH;
 
 	/* MAC both challenges, the proof the host knows the card key */
 	struct msif_auth_mac2_data mac2_data;
