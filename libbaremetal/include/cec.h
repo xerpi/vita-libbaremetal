@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "hdmi.h"
 
 /*
  * HDMI CEC as a playback device: the TV forwards its remote keys to the
@@ -145,6 +146,14 @@
 #define CEC_OP_UI_CMD_F5			   0x75
 #define CEC_OP_UI_CMD_DATA			   0x76
 
+/* The frames waiting to go out, a frame is dropped when they are full */
+#define CEC_TX_QUEUE_SIZE 4
+
+struct cec_frame {
+	uint8_t len;
+	uint8_t data[HDMI_CEC_FRAME_SIZE];
+};
+
 struct cec_device {
 	/* The name the TV shows for the input, 14 characters at most */
 	const char *osd_name;
@@ -152,6 +161,12 @@ struct cec_device {
 	uint8_t log_addr;
 	bool active_source;
 	uint8_t last_key;
+	/* The frames to send, cec_poll() sends them one after the other */
+	struct cec_frame tx_queue[CEC_TX_QUEUE_SIZE];
+	uint8_t tx_first;
+	uint8_t tx_count;
+	bool tx_busy; /* The first frame is going out */
+	struct hdmi_cec_tx tx;
 };
 
 enum cec_event_type {
@@ -178,12 +193,15 @@ struct cec_event {
  * again after a replug, the address depends on the port of the TV.
  */
 int cec_init(struct cec_device *cec, const char *osd_name);
-/* Switch the TV on and to this input, it then forwards its remote keys */
+/*
+ * Switch the TV on and to this input, it then forwards its remote keys. The
+ * frames go out while cec_poll() runs.
+ */
 void cec_set_active_source(struct cec_device *cec);
 /*
- * Handle one received frame: answer the queries of the TV and return true
- * with an event for keys and standby. Call it often, a key press comes in a
- * frame of its own.
+ * Send the queued frames and handle one received frame: answer the queries of
+ * the TV and return true with an event for keys and standby. Call it often,
+ * a key press comes in a frame of its own. It never waits for the bus.
  */
 bool cec_poll(struct cec_device *cec, struct cec_event *event);
 /* A readable name for a CEC_OP_UI_CMD_*, "Unknown" for others */

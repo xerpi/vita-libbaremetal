@@ -123,15 +123,49 @@ const char *cec_ui_cmd_name(uint8_t cmd)
 	return "Unknown";
 }
 
-static int cec_send(const struct cec_device *cec, uint8_t to,
-		    const uint8_t *msg, uint32_t len)
+/* Finish the frame going out, then start the next one */
+static void cec_tx_step(struct cec_device *cec)
 {
-	uint8_t frame[HDMI_CEC_FRAME_SIZE];
+	const struct cec_frame *frame;
 
-	frame[0] = cec->log_addr << 4 | to;
-	memcpy(&frame[1], msg, len);
+	if (cec->tx_busy) {
+		if (hdmi_cec_transmit_poll(&cec->tx) == HDMI_CEC_TX_BUSY)
+			return;
+		cec->tx_busy = false;
+		cec->tx_first = (cec->tx_first + 1) % CEC_TX_QUEUE_SIZE;
+		cec->tx_count--;
+	}
 
-	return hdmi_cec_transmit(frame, len + 1);
+	while (cec->tx_count > 0) {
+		frame = &cec->tx_queue[cec->tx_first];
+		if (hdmi_cec_transmit_start(&cec->tx, frame->data,
+					    frame->len) == 0) {
+			cec->tx_busy = true;
+			return;
+		}
+		cec->tx_first = (cec->tx_first + 1) % CEC_TX_QUEUE_SIZE;
+		cec->tx_count--;
+	}
+}
+
+/* Queue a frame, -1 when the queue is full */
+static int cec_send(struct cec_device *cec, uint8_t to, const uint8_t *msg,
+		    uint32_t len)
+{
+	struct cec_frame *frame;
+
+	if (cec->tx_count == CEC_TX_QUEUE_SIZE || len + 1 > HDMI_CEC_FRAME_SIZE)
+		return -1;
+
+	frame = &cec->tx_queue[(cec->tx_first + cec->tx_count) %
+			       CEC_TX_QUEUE_SIZE];
+	frame->data[0] = cec->log_addr << 4 | to;
+	memcpy(&frame->data[1], msg, len);
+	frame->len = len + 1;
+	cec->tx_count++;
+
+	cec_tx_step(cec);
+	return 0;
 }
 
 /* The physical address in the HDMI vendor block of a CEA extension */
@@ -174,7 +208,7 @@ static uint16_t cec_edid_phys_addr(void)
 	return CEC_PHYS_ADDR_INVALID;
 }
 
-static void cec_report_phys_addr(const struct cec_device *cec)
+static void cec_report_phys_addr(struct cec_device *cec)
 {
 	const uint8_t msg[] = {
 		CEC_MSG_REPORT_PHYSICAL_ADDR,
@@ -186,7 +220,7 @@ static void cec_report_phys_addr(const struct cec_device *cec)
 	cec_send(cec, CEC_LOG_ADDR_BROADCAST, msg, sizeof(msg));
 }
 
-static void cec_active_source(const struct cec_device *cec)
+static void cec_active_source(struct cec_device *cec)
 {
 	const uint8_t msg[] = {
 		CEC_MSG_ACTIVE_SOURCE,
@@ -197,7 +231,7 @@ static void cec_active_source(const struct cec_device *cec)
 	cec_send(cec, CEC_LOG_ADDR_BROADCAST, msg, sizeof(msg));
 }
 
-static void cec_osd_name(const struct cec_device *cec, uint8_t to)
+static void cec_osd_name(struct cec_device *cec, uint8_t to)
 {
 	uint8_t msg[1 + CEC_OSD_NAME_MAX] = { CEC_MSG_SET_OSD_NAME };
 	uint32_t len = strlen(cec->osd_name);
@@ -209,7 +243,7 @@ static void cec_osd_name(const struct cec_device *cec, uint8_t to)
 	cec_send(cec, to, msg, 1 + len);
 }
 
-static void cec_reply(const struct cec_device *cec, uint8_t to, uint8_t opcode,
+static void cec_reply(struct cec_device *cec, uint8_t to, uint8_t opcode,
 		      uint8_t operand)
 {
 	const uint8_t msg[] = { opcode, operand };
@@ -217,7 +251,7 @@ static void cec_reply(const struct cec_device *cec, uint8_t to, uint8_t opcode,
 	cec_send(cec, to, msg, sizeof(msg));
 }
 
-static void cec_feature_abort(const struct cec_device *cec, uint8_t to,
+static void cec_feature_abort(struct cec_device *cec, uint8_t to,
 			      uint8_t opcode, uint8_t reason)
 {
 	const uint8_t msg[] = { CEC_MSG_FEATURE_ABORT, opcode, reason };
@@ -235,6 +269,9 @@ int cec_init(struct cec_device *cec, const char *osd_name)
 	cec->log_addr = CEC_LOG_ADDR_UNREGISTERED;
 	cec->active_source = false;
 	cec->last_key = CEC_OP_UI_CMD_SELECT;
+	cec->tx_first = 0;
+	cec->tx_count = 0;
+	cec->tx_busy = false;
 
 	hdmi_cec_enable();
 
@@ -283,9 +320,12 @@ bool cec_poll(struct cec_device *cec, struct cec_event *event)
 {
 	uint8_t frame[HDMI_CEC_FRAME_SIZE];
 	uint8_t from, to, opcode;
-	const int len = hdmi_cec_receive(frame);
+	int len;
 
 	event->type = CEC_EVENT_NONE;
+
+	cec_tx_step(cec);
+	len = hdmi_cec_receive(frame);
 
 	/* A frame without an opcode is a poll, the engine answered it */
 	if (len < 2)
