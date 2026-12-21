@@ -21,10 +21,12 @@
 #define SDIF_IF_COND_CHECK 0xAA
 
 /* Divider of the 48 MHz base clock while the card powers up, 187.5 kHz */
-#define SDIF_CLOCK_DIV_POWER_UP 128
+#define SDIF_CLOCK_DIV_POWER_UP	     128
 /* And while an MMC is identified, 375 kHz */
-#define SDIF_CLOCK_DIV_IDENTIFY 64
-#define SDIF_BASE_CLOCK_HZ	48000000
+#define SDIF_CLOCK_DIV_IDENTIFY	     64
+#define SDIF_BASE_CLOCK_HZ	     48000000
+/* How long the internal clock may take to settle, as in Linux sdhci */
+#define SDIF_CLOCK_STABLE_TIMEOUT_US 150000
 
 /* Time for the slot supply to settle, as Linux waits in mmc_power_up() */
 #define SDIF_SLOT_POWER_ON_MS 10
@@ -293,7 +295,8 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 }
 
 /* Run the card clock at the base clock divided by 2 * divider */
-static void sdif_set_clock(enum sdif_host host, uint16_t divider)
+/* SDIF_ERROR_TIMEOUT when the internal clock does not settle */
+static int sdif_set_clock(enum sdif_host host, uint16_t divider)
 {
 	uint16_t clockctrl, tmp16;
 
@@ -306,9 +309,11 @@ static void sdif_set_clock(enum sdif_host host, uint16_t divider)
 
 	sdhci_writew(host, clockctrl, SDHCI_CLOCK_CONTROL);
 
-	while (!(sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
-		 SDHCI_CLOCK_INT_STABLE))
-		;
+	if (!POLL_UNTIL_US(sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
+				   SDHCI_CLOCK_INT_STABLE,
+			   SDIF_CLOCK_STABLE_TIMEOUT_US)) {
+		return SDIF_ERROR_TIMEOUT;
+	}
 
 	/*
 	 * Leave the card clock on. TODO: it could be gated between
@@ -317,11 +322,13 @@ static void sdif_set_clock(enum sdif_host host, uint16_t divider)
 	tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
 	tmp16 |= SDHCI_CLOCK_CARD_EN;
 	sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
+	return 0;
 }
 
 static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 {
 	uint8_t tmp8;
+	int ret;
 
 	sdif_wait_card_stable(host);
 
@@ -343,7 +350,9 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 		tmp8 |= SDHCI_POWER_ON;
 		sdhci_writeb(host, tmp8, SDHCI_POWER_CONTROL);
 
-		sdif_set_clock(host, SDIF_CLOCK_DIV_POWER_UP);
+		ret = sdif_set_clock(host, SDIF_CLOCK_DIV_POWER_UP);
+		if (ret)
+			return ret;
 
 		sdhci_writeb(host, 0, SDHCI_HOST_CONTROL);
 	}
@@ -712,7 +721,9 @@ static int sdif_mmc_set_bus(struct sdif_device *dev)
 		divider = 0;
 	}
 
-	sdif_set_clock(host, divider);
+	ret = sdif_set_clock(host, divider);
+	if (ret)
+		return ret;
 	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
 	if (divider == 0)
 		ctrl |= SDHCI_CTRL_HISPD;
@@ -770,7 +781,9 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	if (ret)
 		return ret;
 
-	sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	ret = sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	if (ret)
+		return ret;
 
 	ret = sdif_mmc_send_op_cond(dev);
 	if (ret)
@@ -980,7 +993,9 @@ static int sdif_sdio_set_bus(struct sdif_device *dev)
 	}
 
 	/* 48 MHz at high speed, else 24 MHz, under the 25 MHz of default speed */
-	sdif_set_clock(host, divider);
+	ret = sdif_set_clock(host, divider);
+	if (ret)
+		return ret;
 	ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
 	if (divider == 0)
 		ctrl |= SDHCI_CTRL_HISPD;
@@ -1002,7 +1017,9 @@ static int sdif_sdio_identify(struct sdif_device *dev)
 	if (ret)
 		return ret;
 
-	sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	ret = sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	if (ret)
+		return ret;
 
 	ret = sdif_sdio_send_op_cond(dev);
 	if (ret)
@@ -1240,7 +1257,9 @@ static int sdif_sd_set_bus(struct sdif_device *dev)
 		divider = 0;
 
 	/* 48 MHz at high speed, else 24 MHz, under the 25 MHz of default speed */
-	sdif_set_clock(host, divider);
+	ret = sdif_set_clock(host, divider);
+	if (ret)
+		return ret;
 	uint8_t ctrl = sdhci_readb(host, SDHCI_HOST_CONTROL);
 
 	if (divider == 0)
@@ -1267,7 +1286,9 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	if (ret)
 		return ret;
 
-	sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	ret = sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	if (ret)
+		return ret;
 
 	ret = sdif_mmc_send_if_cond(dev);
 	if (ret && ret != SDIF_ERROR_TIMEOUT)
