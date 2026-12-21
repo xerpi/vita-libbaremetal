@@ -2,7 +2,6 @@
 #include <stddef.h>
 #include "dsi.h"
 #include "pervasive.h"
-#include "libc.h"
 #include "utils.h"
 #include "timer.h"
 
@@ -248,9 +247,7 @@ struct dsi_vic_mode {
 };
 
 /* clang-format off */
-/* The OLED timing, copied from the one of the SoC revision by dsi_init() */
-static struct dsi_phy_timing dsi_phy_oled;
-
+/* The OLED modes take rev0, dsi_mode_phy() swaps in rev1 on later SoCs */
 static const struct dsi_phy_timing dsi_phy_oled_rev0  = {0x2BCF, 6, 0xF05,  1, 0x806, 0x4906, 0x16, 3, 0x20};
 static const struct dsi_phy_timing dsi_phy_oled_rev1  = {0x2BCF, 6, 0x1007, 1, 0x808, 0x4906, 0x16, 3, 0x20};
 static const struct dsi_phy_timing dsi_phy_lcd        = {0x2BCF, 6, 0x1108, 1, 0x809, 0x4906, 0x65, 3, 0x20};
@@ -268,9 +265,9 @@ static const struct dsi_phy_timing dsi_phy_50hz_30bpp = {0x488A, 9, 0x1F09, 5, 0
 #define NARROW	DSI_MODE_NARROW
 
 /*                                                  flags                   pixelclk24   phy_24bpp            pixelclk30   phy_30bpp            htotal vtotal intl hfp  hsw  hbp  vfp vsw vbp */
-static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
-static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
-static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled,       0,         nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
+static const struct dsi_mode dsi_mode_oled_60hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled_rev0,  0,         nullptr,             1050,  594,   0,   20,  66,  4,   4,  4,  42}; /* 960x544 */
+static const struct dsi_mode dsi_mode_oled_50hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled_rev0,  0,         nullptr,             1250,  594,   0,   20,  266, 4,   4,  4,  46}; /* 960x540 */
+static const struct dsi_mode dsi_mode_oled_48hz  = {HFP | HBP,                2'243'100, &dsi_phy_oled_rev0,  0,         nullptr,             1375,  567,   0,   20,  391, 4,   4,  4,  15}; /* 960x544 */
 /* Replaces the OLED modes when the panel is an LCD */
 static const struct dsi_mode dsi_mode_lcd_60hz   = {HBP,                      2'356'363, &dsi_phy_lcd,        0,         nullptr,             1120,  585,   0,   136, 4,   20,  4,  4,  33}; /* 960x544 */
 static const struct dsi_mode dsi_mode_720p60_alt = {HFP | HSW | HBP | NARROW, 2'653'427, &dsi_phy_720p_alt,   0,         nullptr,             1428,  775,   0,   114, 8,   24,  4,  4,  47}; /* 1280x720, alternate timing */
@@ -366,6 +363,18 @@ static int dsi_soc_rev1_or_later(void)
 {
 	return (pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK) >=
 	       PERVASIVE_SOC_REVISION_1;
+}
+
+/* The PHY timing of a mode, the OLED one depends on the SoC revision */
+static const struct dsi_phy_timing *dsi_mode_phy(const struct dsi_mode *mode,
+						 uint32_t pixel_size)
+{
+	const struct dsi_phy_timing *phy =
+		pixel_size == 24 ? mode->phy_24bpp : mode->phy_30bpp;
+
+	if (phy == &dsi_phy_oled_rev0 && dsi_soc_rev1_or_later())
+		return &dsi_phy_oled_rev1;
+	return phy;
 }
 
 static void dsi_set_lane_config_rev1(void *base, int lane)
@@ -708,14 +717,6 @@ void dsi_set_panel(enum dsi_panel panel)
 	dsi_panel = panel;
 }
 
-void dsi_init(void)
-{
-	if (dsi_soc_rev1_or_later())
-		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev1, sizeof(dsi_phy_oled));
-	else
-		memcpy(&dsi_phy_oled, &dsi_phy_oled_rev0, sizeof(dsi_phy_oled));
-}
-
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height)
 {
 	const struct dsi_mode *mode = dsi_get_mode_for_vic(vic);
@@ -808,10 +809,7 @@ void dsi_start_master(enum dsi_head head, uint32_t vic)
 	if (lanes == 3)
 		write32(DSI_LANE_POWER_ON, base + DSI_REG_LANE_POWER(3));
 
-	if (pixel_size == 24)
-		phy = mode->phy_24bpp;
-	else
-		phy = mode->phy_30bpp;
+	phy = dsi_mode_phy(mode, pixel_size);
 
 	if (phy) {
 		write32(phy->lineinitcnt, base + DSI_REG_LINEINITCNT);

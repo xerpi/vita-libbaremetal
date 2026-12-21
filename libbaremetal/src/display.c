@@ -164,7 +164,6 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 	pervasive_dsi_clock_enable(head, PERVASIVE_DSI_CLOCK_ALL);
 	pervasive_dsi_reset_disable(head, PERVASIVE_DSI_RESET_ALL);
 
-	dsi_init();
 	dsi_start_master(head, vic);
 	dsi_start_display(head, vic, start_mode);
 }

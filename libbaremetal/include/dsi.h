@@ -66,7 +66,6 @@ struct dsi_position {
 	bool second_field; /* In the second field of an interlaced frame */
 };
 
-void dsi_init(void);
 void dsi_set_panel(enum dsi_panel panel);
 int dsi_get_vic_resolution(uint32_t vic, uint32_t *width, uint32_t *height);
 int dsi_get_vic_pixel_clock(uint32_t vic, uint32_t bpp, uint32_t *pixelclock);
