@@ -126,6 +126,7 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.base = SDIF_WLAN_BT_BASE,
 		.voltages = MMC_VDD_165_195,
 		.cards = SDIF_SLOT_SDIO,
+		.bus_width = 4,
 		.set_power = sdif_wlan_bt_set_power,
 		.config = { SDIF_NO_SETTING, 0 },
 		.mode = { 2, 3 },
@@ -134,6 +135,8 @@ static const struct sdif_host_info sdif_hosts[SDIF_HOST__MAX] = {
 		.base = SDIF_MICRO_SD_BASE,
 		.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
 		.cards = SDIF_SLOT_SD,
+		/* A microSD card has 4 data lines */
+		.bus_width = 4,
 		.config = { SDIF_NO_SETTING, 0 },
 		.mode = { SDIF_NO_SETTING, SDIF_NO_SETTING },
 	},
@@ -929,7 +932,8 @@ static int sdif_sdio_set_bus(struct sdif_device *dev)
 		return ret;
 
 	dev->bus_width = 1;
-	if (!(caps & SDIO_CCCR_CAP_LSC) || (caps & SDIO_CCCR_CAP_4BLS)) {
+	if (sdif_hosts[host].bus_width >= 4 &&
+	    (!(caps & SDIO_CCCR_CAP_LSC) || (caps & SDIO_CCCR_CAP_4BLS))) {
 		ret = sdif_io_read(dev, 0, SDIO_CCCR_IF, &value);
 		if (!ret) {
 			ret = sdif_io_write(dev, 0, SDIO_CCCR_IF,
