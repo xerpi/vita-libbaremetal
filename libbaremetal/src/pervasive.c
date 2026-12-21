@@ -10,6 +10,10 @@
 #define PERVASIVE_MISC_BASE    ((void *)0xE3100000)
 #define PERVASIVE2_BASE	       ((void *)0xE3110000)
 
+/* Buses and ports with their own registers in the misc block */
+#define PERVASIVE_USB_BUSES  3
+#define PERVASIVE_SDIF_PORTS 4
+
 #define PERVASIVE_DEV_DSI(port)	 (PERVASIVE_DEV_DSI0 + (port))
 #define PERVASIVE_DEV_SDIF(port) (PERVASIVE_DEV_SDIF0 + (port))
 #define PERVASIVE_DEV_USB(port)	 (PERVASIVE_DEV_USB0 + (port))
@@ -366,7 +370,8 @@ void pervasive_usb_reset_disable(int port, uint32_t mask)
 
 void pervasive_usb_set_mode(int port, uint32_t value)
 {
-	if ((port < 3) && (value < 2)) {
+	if ((port < PERVASIVE_USB_BUSES) &&
+	    (value <= PERVASIVE_USB_MODE_DEVICE)) {
 		write32(value, PERVASIVE_MISC_BASE +
 				       PERVASIVE_MISC_REG_USB_MODE(port));
 		dmb();
@@ -375,7 +380,8 @@ void pervasive_usb_set_mode(int port, uint32_t value)
 
 void pervasive_usb_set_port_control(int port, uint32_t value)
 {
-	if ((port < 3) && (value <= PERVASIVE_USB_PORT_CONTROL_FIELD)) {
+	if ((port < PERVASIVE_USB_BUSES) &&
+	    (value <= PERVASIVE_USB_PORT_CONTROL_FIELD)) {
 		clrsetbits32(PERVASIVE_MISC_BASE +
 				     PERVASIVE_MISC_REG_USB_PORT_CONTROL,
 			     PERVASIVE_USB_PORT_CONTROL_FIELD
@@ -387,7 +393,7 @@ void pervasive_usb_set_port_control(int port, uint32_t value)
 
 void pervasive_usb_set_phy_config(int port, uint32_t config0, uint32_t config1)
 {
-	if (port < 3) {
+	if (port < PERVASIVE_USB_BUSES) {
 		write32(config0,
 			PERVASIVE_MISC_BASE +
 				PERVASIVE_MISC_REG_USB_PHY_CONFIG0(port));
@@ -526,7 +532,8 @@ void pervasive_msif_set_clock(uint32_t clock)
 
 void pervasive_sdif_set_config(int port, uint32_t value)
 {
-	if ((port < 4) && ((value & ~PERVASIVE_SDIF_CONFIG_MASK) == 0)) {
+	if ((port < PERVASIVE_SDIF_PORTS) &&
+	    ((value & ~PERVASIVE_SDIF_CONFIG_MASK) == 0)) {
 		write32(value, PERVASIVE_MISC_BASE +
 				       PERVASIVE_MISC_REG_SDIF_CONFIG(port));
 		dmb();
@@ -535,7 +542,7 @@ void pervasive_sdif_set_config(int port, uint32_t value)
 
 void pervasive_sdif_set_1v8(int port, uint32_t value)
 {
-	if ((port < 4) && (value < 2)) {
+	if ((port < PERVASIVE_SDIF_PORTS) && (value < 2)) {
 		clrsetbits32(PERVASIVE_MISC_BASE +
 				     PERVASIVE_MISC_REG_SDIF_VOLTAGE,
 			     1 << PERVASIVE_SDIF_VOLTAGE_SHIFT(port),
@@ -546,7 +553,8 @@ void pervasive_sdif_set_1v8(int port, uint32_t value)
 
 void pervasive_sdif_set_mode(int port, uint32_t value)
 {
-	if ((port < 4) && (value < PERVASIVE_SDIF_MODE_FIELD)) {
+	if ((port < PERVASIVE_SDIF_PORTS) &&
+	    (value < PERVASIVE_SDIF_MODE_FIELD)) {
 		clrsetbits32(PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_SDIF_MODE,
 			     PERVASIVE_SDIF_MODE_FIELD
 				     << PERVASIVE_SDIF_MODE_SHIFT(port),
