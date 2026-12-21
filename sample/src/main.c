@@ -699,10 +699,8 @@ static void sample_follow_hotplug(struct hdmi_hotplug *hotplug,
 		return;
 	}
 
-	if (st->cec_on)
-		cec_set_active_source(cec);
-	else
-		draw_cec_info(cec, st, sample_start_cec(cec, st));
+	/* The TV may sit on another port now, start again for its address */
+	draw_cec_info(cec, st, sample_start_cec(cec, st));
 }
 
 int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
