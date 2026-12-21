@@ -49,6 +49,9 @@
 #define PART_FAT_LABEL_SIZE	     11
 #define PART_FAT_NO_LABEL	     "NO NAME"
 #define PART_FAT_DIR_ENTRY_SIZE	     32
+/* Sectors of 512 bytes to 4 KiB */
+#define PART_FAT_SECTOR_SIZE_MIN     512
+#define PART_FAT_SECTOR_SIZE_MAX     4096
 /* Cluster counts below these are FAT12, then FAT16 */
 #define PART_FAT12_MAX_CLUSTERS	     4085
 #define PART_FAT16_MAX_CLUSTERS	     65525
@@ -268,7 +271,8 @@ static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info)
 		      : le_u16_load(buf + PART_FAT_SECTORS_PER_FAT_16);
 
 	if ((buf[0] != PART_FAT_JUMP_SHORT && buf[0] != PART_FAT_JUMP_NEAR) ||
-	    sector_size < 512 || sector_size > 4096 ||
+	    sector_size < PART_FAT_SECTOR_SIZE_MIN ||
+	    sector_size > PART_FAT_SECTOR_SIZE_MAX ||
 	    (sector_size & (sector_size - 1)) || !cluster_sectors ||
 	    (cluster_sectors & (cluster_sectors - 1)) || !reserved || !fats) {
 		return -1;
@@ -298,7 +302,8 @@ static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info)
 	else
 		info->fs = PART_FS_FAT32;
 
-	info->sectors = sectors_cap((uint64_t)total * (sector_size / 512));
+	info->sectors =
+		sectors_cap((uint64_t)total * (sector_size / PART_SECTOR_SIZE));
 	info->cluster_size = (uint32_t)cluster_sectors * sector_size;
 	part_copy_label(info->label,
 			buf + (info->fs == PART_FS_FAT32 ? PART_FAT_LABEL_32
