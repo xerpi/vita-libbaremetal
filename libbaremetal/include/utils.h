@@ -13,6 +13,36 @@
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 #define ALIGN(x, a)   (((x) + (a) - 1) & ~((a) - 1))
 
+/*
+ * The smaller and the larger of two values, each argument is evaluated once.
+ * Signed and unsigned do not mix, a negative value would turn into a large one.
+ * Constants of 0 and up go with both.
+ */
+#define min(a, b)                                   \
+	({                                          \
+		auto min_a_ = (a);                  \
+		auto min_b_ = (b);                  \
+		CHECK_SIGNS_(min_a_, min_b_, a, b); \
+		min_a_ < min_b_ ? min_a_ : min_b_;  \
+	})
+#define max(a, b)                                   \
+	({                                          \
+		auto max_a_ = (a);                  \
+		auto max_b_ = (b);                  \
+		CHECK_SIGNS_(max_a_, max_b_, a, b); \
+		max_a_ > max_b_ ? max_a_ : max_b_;  \
+	})
+
+/* For min() and max(): the types as they are, or promoted to int */
+#define IS_SIGNED_(x) ((typeof(x))-1 < (typeof(x))1)
+#define IS_NATURAL_(x) \
+	__builtin_choose_expr(__builtin_constant_p(x), (x) >= 0, false)
+#define CHECK_SIGNS_(x, y, a, b)                                            \
+	static_assert(IS_SIGNED_(x) == IS_SIGNED_(y) ||                     \
+			      IS_SIGNED_((x) + 0) == IS_SIGNED_((y) + 0) || \
+			      IS_NATURAL_(a) || IS_NATURAL_(b),             \
+		      "signed and unsigned")
+
 #define dmb() __asm__ volatile("dmb\n\t" ::: "memory")
 #define dsb() __asm__ volatile("dsb\n\t" ::: "memory")
 #define wfe() __asm__ volatile("wfe\n\t" ::: "memory")
