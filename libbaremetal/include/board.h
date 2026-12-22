@@ -7,6 +7,7 @@
 #include "motion.h"
 #include "msif.h"
 #include "sdif.h"
+#include "usb_phy.h"
 
 struct kbl_param;
 
@@ -20,6 +21,7 @@ struct board {
 	enum motion_sensor motion;
 	struct msif_config msif;
 	struct sdif_slot sdif[SDIF_HOST__MAX];
+	struct usb_phy_info usb_phy[USB_PHY_BUS_COUNT];
 	/* Only used on a board with an LCD */
 	struct lcd_backlight_info lcd_backlight;
 };

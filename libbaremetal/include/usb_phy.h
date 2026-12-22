@@ -22,14 +22,16 @@
  *
  *   bus 0: the accessory port of the handhelds
  *   bus 2: the USB port of the handhelds, the multi connector or the micro
- *          USB port depending on the model, see sysroot_get_multi_connector().
+ *          USB port depending on the model, see board.c.
  *          The PSTV has a high speed device on it instead.
  *
- * The board can put more around the PHY, and this module knows it from the
- * model: a switch between the connector data lines and the PHY, and PHY
+ * The board can put more around the PHY, and struct usb_phy_info
+ * describes it: a switch between the connector data lines and the PHY, and PHY
  * settings for each mode. VBUS for a host comes from syscon, see
  * syscon_acc_usb_set_power().
  */
+
+#define USB_PHY_BUS_COUNT 3
 
 /* Which controller drives the PHY of a bus */
 enum usb_phy_mode {
@@ -39,8 +41,8 @@ enum usb_phy_mode {
 
 /*
  * What the board puts around the PHY of a USB bus, like the properties of a
- * PHY node in a device tree. usb_phy_init() fills it in from the model, the
- * controller drivers only use it through the functions below.
+ * PHY node in a device tree. The controller drivers only use it through the
+ * functions below.
  */
 struct usb_phy_info {
 	/*
@@ -58,7 +60,7 @@ struct usb_phy_info {
 /* The PHY of one bus, kept by the controller driver that uses it */
 struct usb_phy {
 	int bus;
-	struct usb_phy_info info;
+	const struct usb_phy_info *info;
 };
 
 /*

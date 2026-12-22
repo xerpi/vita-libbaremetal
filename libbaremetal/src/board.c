@@ -22,6 +22,18 @@
 /* And to be held in reset this long, and as long again after it */
 #define BOARD_WLAN_BT_RESET_MS 10
 
+/* The USB port of the handhelds goes to this bus */
+#define BOARD_USB_MULTI_CONNECTOR_BUS 2
+/* GPIO1, high, the multi connector data lines go to the PHY */
+#define BOARD_USB_SWITCH_PORT	      3
+
+/*
+ * PHY settings the Vita 2000 boards need as a device. A host needs 0 in both,
+ * so nothing of device mode stays.
+ */
+#define BOARD_USB_VITA2K_DEVICE_CONFIG0 0x80C47064
+#define BOARD_USB_VITA2K_DEVICE_CONFIG1 0x18
+
 /* The model and the board revision under it */
 #define BOARD_HARDWARE_INFO_BOARD_MASK 0xFFFF00
 
@@ -113,6 +125,25 @@ static int board_wlan_bt_set_power(bool enable)
 	return 0;
 }
 
+static void board_describe_usb(struct usb_phy_info *phys)
+{
+	struct usb_phy_info *multi = &phys[BOARD_USB_MULTI_CONNECTOR_BUS];
+
+	if (sysroot_get_multi_connector() != SYSROOT_MULTI_CONNECTOR_NONE) {
+		multi->has_switch = true;
+		multi->switch_gpio_bus = GPIO_BUS_1;
+		multi->switch_gpio_port = BOARD_USB_SWITCH_PORT;
+	}
+
+	if (sysroot_model_is_vita2k()) {
+		multi->has_tuning = true;
+		multi->tuning[USB_PHY_MODE_DEVICE][0] =
+			BOARD_USB_VITA2K_DEVICE_CONFIG0;
+		multi->tuning[USB_PHY_MODE_DEVICE][1] =
+			BOARD_USB_VITA2K_DEVICE_CONFIG1;
+	}
+}
+
 void board_init(const struct kbl_param *kbl_param)
 {
 	sysroot_init(kbl_param);
@@ -171,6 +202,7 @@ void board_init(const struct kbl_param *kbl_param)
 		},
 		.lcd_backlight = board_lcd_backlight(),
 	};
+	board_describe_usb(board.usb_phy);
 }
 
 const struct board *board_get(void)
