@@ -44,8 +44,7 @@ static enum usb_bus_state usb_bus_poll_companion(struct usb_bus *bus)
 	case OHCI_PORT_OFF:
 	case OHCI_PORT_EMPTY:
 		/* Not there yet, or gone again if it was ready before */
-		return bus->state == USB_BUS_READY ? USB_BUS_EMPTY
-						   : bus->state;
+		return bus->state == USB_BUS_READY ? USB_BUS_EMPTY : bus->state;
 	default:
 		return USB_BUS_CONNECTING;
 	}
@@ -131,9 +130,8 @@ int usb_pipe_clear_halt(struct usb_pipe *pipe)
 int usb_pipe_transfer(struct usb_pipe *pipe, void *buf, uint32_t size,
 		      uint32_t timeout_us)
 {
-	return pipe->high_speed
-		       ? ehci_bulk(&pipe->ehci, buf, size, timeout_us)
-		       : ohci_data(&pipe->ohci, buf, size, timeout_us);
+	return pipe->high_speed ? ehci_bulk(&pipe->ehci, buf, size, timeout_us)
+				: ohci_data(&pipe->ohci, buf, size, timeout_us);
 }
 
 int usb_pipe_control(struct usb_pipe *pipe, const struct usb_setup *setup,
