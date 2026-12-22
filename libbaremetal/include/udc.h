@@ -85,9 +85,11 @@ struct udc_driver {
 		     uint8_t *buf, size_t size);
 	/*
 	 * SET_CONFIGURATION with value 1, enable the endpoints here with
-	 * udc_ep_enable(), or 0 when the host takes the configuration back
+	 * udc_ep_enable(), or 0 when the host takes the configuration back.
+	 * A negative return for value 1 stalls the request, the device then
+	 * stays without a configuration.
 	 */
-	void (*set_config)(struct udc *udc, uint8_t value);
+	int (*set_config)(struct udc *udc, uint8_t value);
 	/* Bus reset, suspend or detach: the endpoints are off now */
 	void (*reset)(struct udc *udc);
 	void *priv;

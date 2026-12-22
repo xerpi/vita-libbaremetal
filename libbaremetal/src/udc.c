@@ -639,8 +639,15 @@ static int udc_set_configuration(struct udc *udc)
 		udc_unconfigure(udc);
 	udc->state = UDC_STATE_CONFIGURED;
 	udc->config = value;
-	if (udc->driver->set_config)
-		udc->driver->set_config(udc, value);
+	if (udc->driver->set_config &&
+	    udc->driver->set_config(udc, value) < 0) {
+		udc_write(udc, udc->address | UDC_ADDRESS_ADDRESSED,
+			  UDC_REG_ADDRESS);
+		udc_command(udc, 0, UDC_CMD_ALL_EP_INVALID);
+		udc_unconfigure(udc);
+		udc->state = UDC_STATE_ADDRESS;
+		return -1;
+	}
 	return 0;
 }
 

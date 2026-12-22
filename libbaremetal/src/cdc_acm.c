@@ -256,7 +256,7 @@ static void cdc_acm_drop_transfers(struct cdc_acm *acm)
 	acm->line_state = 0;
 }
 
-static void cdc_acm_set_config(struct udc *udc, uint8_t value)
+static int cdc_acm_set_config(struct udc *udc, uint8_t value)
 {
 	struct cdc_acm *acm = cdc_acm_from_udc(udc);
 	const uint16_t max_packet = udc->speed == UDC_SPEED_HIGH
@@ -265,14 +265,18 @@ static void cdc_acm_set_config(struct udc *udc, uint8_t value)
 
 	cdc_acm_drop_transfers(acm);
 	if (value == 0)
-		return;
+		return 0;
 
-	udc_ep_enable(udc, CDC_ACM_EP_DATA_IN, USB_ENDPOINT_XFER_BULK,
-		      max_packet, acm->transfer);
-	udc_ep_enable(udc, CDC_ACM_EP_DATA_OUT, USB_ENDPOINT_XFER_BULK,
-		      max_packet, acm->transfer);
-	udc_ep_enable(udc, CDC_ACM_EP_NOTIFY_IN, USB_ENDPOINT_XFER_INT,
-		      CDC_ACM_NOTIFY_SIZE, acm->transfer);
+	if (udc_ep_enable(udc, CDC_ACM_EP_DATA_IN, USB_ENDPOINT_XFER_BULK,
+			  max_packet, acm->transfer) < 0 ||
+	    udc_ep_enable(udc, CDC_ACM_EP_DATA_OUT, USB_ENDPOINT_XFER_BULK,
+			  max_packet, acm->transfer) < 0 ||
+	    udc_ep_enable(udc, CDC_ACM_EP_NOTIFY_IN, USB_ENDPOINT_XFER_INT,
+			  CDC_ACM_NOTIFY_SIZE, acm->transfer) < 0) {
+		return -1;
+	}
+
+	return 0;
 }
 
 /* cppcheck-suppress constParameterCallback */
