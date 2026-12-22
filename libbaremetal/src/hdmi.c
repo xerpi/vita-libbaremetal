@@ -281,9 +281,10 @@ static void hdmi_i2c_write(uint8_t addr, uint8_t reg, uint8_t data)
 	i2c_transfer_write(I2C_BUS_HDMI, addr, buffer, sizeof(buffer));
 }
 
+/* A register reads as 0 when the chip does not answer */
 static uint8_t hdmi_i2c_read(uint8_t addr, uint8_t reg)
 {
-	uint8_t read_buffer;
+	uint8_t read_buffer = 0;
 	const uint8_t write_buffer = reg;
 
 	i2c_transfer_write_read(I2C_BUS_HDMI, addr, &write_buffer,
