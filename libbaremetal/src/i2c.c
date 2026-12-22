@@ -20,14 +20,19 @@
 #define I2C_REG_SPEED	      0x18
 #define I2C_REG_BUSY	      0x1C
 #define I2C_REG_INT_STATUS    0x28 /* Write back to clear */
-#define I2C_REG_INT_MASK      0x2C /* Most likely a set bit turns it off */
+#define I2C_REG_INT_MASK      0x2C /* A set bit turns it off */
 
 /* INT_STATUS and INT_MASK bits */
 #define I2C_INT_DONE	 BIT(0) /* The write or read went through */
 #define I2C_INT_NACK	 BIT(1)
 #define I2C_INT_STOP	 BIT(2)
 #define I2C_INT_RESTART	 BIT(3)
-#define I2C_INT_ERRORS	 0xF700	 /* Bus errors, one bit each */
+#define I2C_INT_REFUSED	 BIT(10) /* Command unknown, or another one runs */
+#define I2C_INT_TX_SHORT BIT(12) /* Fewer bytes in the TX FIFO than the count */
+#define I2C_INT_TX_FULL	 BIT(13) /* Byte written to a full TX FIFO */
+#define I2C_INT_COUNT	 BIT(14) /* Byte count of a read out of range */
+#define I2C_INT_RX_EMPTY BIT(15) /* Byte read from an empty RX FIFO */
+#define I2C_INT_ERRORS	 0xF700	 /* The ones above, bits 8 and 9 are unknown */
 #define I2C_INT_RX_TAKEN BIT(24) /* A byte was taken from the RX FIFO */
 #define I2C_INT_EVENTS \
 	(I2C_INT_DONE | I2C_INT_NACK | I2C_INT_STOP | I2C_INT_RESTART)
