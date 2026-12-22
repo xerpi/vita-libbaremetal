@@ -12,6 +12,11 @@
 #define I2C_REG_RX_FIFO_RESET 0x0C
 #define I2C_REG_ADDR	      0x10
 #define I2C_REG_COMMAND	      0x14
+/*
+ * Bus clock, measured at 9 clocks a byte: 3 is 400 kHz (Fast mode), 4 is
+ * 208 kHz, 5 is 106 kHz (Standard mode) and 6 is 53 kHz. The faster ones are
+ * past Fast mode: 2 is 748 kHz, 1 is 1.3 MHz, 0 and 7 are 2.1 MHz.
+ */
 #define I2C_REG_SPEED	      0x18
 #define I2C_REG_BUSY	      0x1C
 #define I2C_REG_INT_STATUS    0x28 /* Write back to clear */
