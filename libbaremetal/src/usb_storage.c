@@ -52,16 +52,24 @@
 #define USB_STORAGE_READY_TIMEOUT_US 5000000
 #define USB_STORAGE_READY_POLL_MS    100
 
-/* Make a device that lost track wait for a command again, section 5.3.4 */
-static void usb_storage_reset(struct usb_storage *storage)
+/*
+ * Make a device that lost track wait for a command again, section 5.3.4. Does
+ * the three steps in any case and returns the first error.
+ */
+static int usb_storage_reset(struct usb_storage *storage)
 {
 	struct usb_device *dev = storage->dev;
+	const int reset = usb_device_request(
+		dev, USB_TYPE_CLASS | USB_RECIP_INTERFACE,
+		USB_STORAGE_REQ_BULK_RESET, 0, storage->interface, nullptr, 0);
+	const int in =
+		usb_device_clear_halt(dev, &storage->in, storage->in_endpoint);
+	const int out = usb_device_clear_halt(dev, &storage->out,
+					      storage->out_endpoint);
 
-	usb_device_request(dev, USB_TYPE_CLASS | USB_RECIP_INTERFACE,
-			   USB_STORAGE_REQ_BULK_RESET, 0, storage->interface,
-			   nullptr, 0);
-	usb_device_clear_halt(dev, &storage->in, storage->in_endpoint);
-	usb_device_clear_halt(dev, &storage->out, storage->out_endpoint);
+	if (reset < 0)
+		return reset;
+	return in < 0 ? in : out;
 }
 
 /* The data stage: a device ends it with a stall when it has no more to say */
@@ -110,7 +118,7 @@ static int usb_storage_read_status(struct usb_storage *storage)
 /*
  * Run one command. Returns the bytes of data that count,
  * USB_STORAGE_ERROR_FAILED when the device refused it, or another error, after
- * which the device was reset.
+ * which the device was reset. When that fails too, its error is returned.
  */
 static int usb_storage_command(struct usb_storage *storage, const uint8_t *cdb,
 			       uint8_t cdb_size, bool in, void *data,
@@ -135,8 +143,9 @@ static int usb_storage_command(struct usb_storage *storage, const uint8_t *cdb,
 	if (ret >= 0)
 		ret = usb_storage_read_status(storage);
 	if (ret < 0) {
-		usb_storage_reset(storage);
-		return ret;
+		const int reset = usb_storage_reset(storage);
+
+		return reset < 0 ? reset : ret;
 	}
 
 	if (storage->csw[USB_STORAGE_CSW_STATUS] != USB_STORAGE_STATUS_PASSED)
