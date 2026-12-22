@@ -10,6 +10,10 @@ static void log_cdc_acm_write(struct log_backend *backend, const char *buf,
 		container_of(backend, struct log_cdc_acm, backend);
 	size_t start = 0;
 
+	/* No terminal reads it, drop it rather than fill the ring */
+	if (!cdc_acm_open(usb->acm))
+		return;
+
 	for (size_t i = 0; i < len; i++) {
 		if (buf[i] != '\n')
 			continue;

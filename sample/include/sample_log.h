@@ -7,8 +7,8 @@
 
 /*
  * The sample's log: UART 0, and on the handhelds also a USB serial port on
- * the multi connector. The PSTV has no USB device port, its log stays on the
- * UART.
+ * the multi connector while a terminal has it open. The PSTV has no USB
+ * device port, its log stays on the UART.
  */
 extern struct log sample_log;
 

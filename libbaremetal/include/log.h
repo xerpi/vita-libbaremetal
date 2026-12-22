@@ -61,7 +61,10 @@ void log_flush(struct log *log);
 /* After uart_init() on the bus */
 void log_uart_init(struct log_uart *uart, int bus);
 
-/* After cdc_acm_init(), the caller stops the port */
+/*
+ * After cdc_acm_init(), the caller stops the port. The log goes to the port
+ * while a terminal has it open, what comes before is dropped.
+ */
 void log_cdc_acm_init(struct log_cdc_acm *usb, struct cdc_acm *acm,
 		      uint32_t flush_us);
 
