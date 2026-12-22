@@ -28,11 +28,23 @@
 #define CTRL_SAMPLING_ON_LATE	     3
 #define CTRL_SAMPLING_ON_LATE_BARYON 0x90202
 
-void ctrl_read(struct ctrl_data *data)
+#define CTRL_STICK_CENTER 0x80
+
+int ctrl_read(struct ctrl_data *data)
 {
 	uint8_t reply[CTRL_REPLY_SIZE];
 
-	syscon_cmd(SYSCON_CMD_CTRL_READ, nullptr, 0, reply, sizeof(reply));
+	/* The buttons are active low, an empty reply would press them all */
+	if (syscon_cmd(SYSCON_CMD_CTRL_READ, nullptr, 0, reply, sizeof(reply)) <
+	    0) {
+		*data = (struct ctrl_data){
+			.lx = CTRL_STICK_CENTER,
+			.ly = CTRL_STICK_CENTER,
+			.rx = CTRL_STICK_CENTER,
+			.ry = CTRL_STICK_CENTER,
+		};
+		return -1;
+	}
 
 	data->buttons = le_u32_load(reply + CTRL_REPLY_BUTTONS) ^
 			CTRL_BUTTONS_ACTIVE_LOW;
@@ -40,9 +52,11 @@ void ctrl_read(struct ctrl_data *data)
 	data->ly = reply[CTRL_REPLY_LY];
 	data->rx = reply[CTRL_REPLY_RX];
 	data->ry = reply[CTRL_REPLY_RY];
+
+	return 0;
 }
 
-void ctrl_set_analog_sampling(bool enable)
+int ctrl_set_analog_sampling(bool enable)
 {
 	uint8_t param;
 
@@ -53,6 +67,6 @@ void ctrl_set_analog_sampling(bool enable)
 	else
 		param = CTRL_SAMPLING_ON_LATE;
 
-	syscon_cmd(SYSCON_CMD_CTRL_SET_ANALOG_SAMPLING, &param, sizeof(param),
-		   nullptr, 0);
+	return syscon_cmd(SYSCON_CMD_CTRL_SET_ANALOG_SAMPLING, &param,
+			  sizeof(param), nullptr, 0);
 }
