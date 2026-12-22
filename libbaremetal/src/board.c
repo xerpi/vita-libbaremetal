@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "board.h"
+#include "bd65b60.h"
 #include "clockgen.h"
 #include "syscon.h"
 #include "sysroot.h"
@@ -44,31 +45,49 @@
 #define BOARD_BACKLIGHT(list) \
 	((struct lcd_backlight_info){ (list), ARRAY_SIZE(list) })
 
-/* The boards with a Conexant audio codec */
+/* Bits 4 and 6 are not in the datasheet, every board sets them */
+#define BOARD_BACKLIGHT_CONTROL                                           \
+	(BD65B60_CONTROL_PWM | BD65B60_CONTROL_SHORT_PROTECT | (1 << 4) | \
+	 (1 << 6))
+
+/*
+ * The boards with a Conexant audio codec. The datasheet has registers 0x04 and
+ * 0x06 as unused, so these boards may have a variant of the chip.
+ */
 static const struct lcd_backlight_cmd board_backlight_conexant[] = {
-	{ 0x01, 0x11 }, { 0x03, 0x01 }, { 0x04, 0x00 },
-	{ 0x05, 0xFF }, { 0x06, 0x06 }, { 0x07, 0x72 },
+	{ BD65B60_REG_COMMON1,
+	  BD65B60_COMMON1_OVP_31V | BD65B60_COMMON1_OCP_1A },
+	{ BD65B60_REG_LED_SELECT, BD65B60_LED_SELECT_LED1 },
+	{ 0x04, 0x00 },
+	{ BD65B60_REG_CURRENT, 0xFF },
+	{ 0x06, 0x06 },
+	{ BD65B60_REG_CONTROL, BOARD_BACKLIGHT_CONTROL },
 };
 
 static const struct lcd_backlight_cmd board_backlight_early[] = {
-	{ 0x01, 0x11 },
-	{ 0x03, 0x05 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
+	{ BD65B60_REG_COMMON1,
+	  BD65B60_COMMON1_OVP_31V | BD65B60_COMMON1_OCP_1A },
+	{ BD65B60_REG_LED_SELECT,
+	  BD65B60_LED_SELECT_LED1 | BD65B60_LED_SELECT_LED2 },
+	{ BD65B60_REG_CURRENT, 0xFF },
+	{ BD65B60_REG_CONTROL, BOARD_BACKLIGHT_CONTROL },
 };
 
 static const struct lcd_backlight_cmd board_backlight_mid[] = {
-	{ 0x01, 0x11 },
-	{ 0x03, 0x01 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
+	{ BD65B60_REG_COMMON1,
+	  BD65B60_COMMON1_OVP_31V | BD65B60_COMMON1_OCP_1A },
+	{ BD65B60_REG_LED_SELECT, BD65B60_LED_SELECT_LED1 },
+	{ BD65B60_REG_CURRENT, 0xFF },
+	{ BD65B60_REG_CONTROL, BOARD_BACKLIGHT_CONTROL },
 };
 
 static const struct lcd_backlight_cmd board_backlight_late[] = {
-	{ 0x01, 0x01 },
-	{ 0x03, 0x05 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
+	{ BD65B60_REG_COMMON1,
+	  BD65B60_COMMON1_OVP_23V5 | BD65B60_COMMON1_OCP_1A },
+	{ BD65B60_REG_LED_SELECT,
+	  BD65B60_LED_SELECT_LED1 | BD65B60_LED_SELECT_LED2 },
+	{ BD65B60_REG_CURRENT, 0xFF },
+	{ BD65B60_REG_CONTROL, BOARD_BACKLIGHT_CONTROL },
 };
 
 /*

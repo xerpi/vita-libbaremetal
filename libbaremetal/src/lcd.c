@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "lcd.h"
+#include "bd65b60.h"
 #include "board.h"
 #include "mipi_dcs.h"
 #include "spi_dbi.h"
@@ -7,11 +8,6 @@
 #include "gpio.h"
 #include "timer.h"
 #include "utils.h"
-
-#define LCD_BACKLIGHT_I2C_ADDR 0xC8
-
-#define LCD_BL_REG_BRIGHTNESS 0x05
-#define LCD_BL_REG_ENABLE     0x0E
 
 /* First DDB supplier elective data of lcd_cmd_init_2 and _3 */
 #define LCD_DDB_INIT_2 0x25
@@ -129,7 +125,7 @@ static const uint8_t lcd_brightness_lut[] = {
 
 static inline void lcd_i2c_bl_write_cmd(const struct lcd_backlight_cmd *cmd)
 {
-	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, LCD_BACKLIGHT_I2C_ADDR, cmd,
+	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, BD65B60_I2C_ADDR, cmd,
 			   sizeof(*cmd));
 }
 
@@ -230,18 +226,18 @@ static void lcd_bl_set(struct lcd *lcd, uint8_t pwm)
 	uint32_t duty = lcd->backlight;
 
 	if (pwm == 0) {
-		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, 0);
+		lcd_bl_write(BD65B60_REG_CURRENT, 0);
 		if (lcd->backlight != 0)
-			lcd_bl_write(LCD_BL_REG_ENABLE, 0);
+			lcd_bl_write(BD65B60_REG_ENABLE, 0);
 	} else {
 		if (lcd->backlight == 0)
-			lcd_bl_write(LCD_BL_REG_ENABLE, 1);
+			lcd_bl_write(BD65B60_REG_ENABLE, BD65B60_ENABLE_ON);
 		while (duty + LCD_BL_RAMP_STEP < pwm) {
 			duty += LCD_BL_RAMP_STEP;
-			lcd_bl_write(LCD_BL_REG_BRIGHTNESS, duty);
+			lcd_bl_write(BD65B60_REG_CURRENT, duty);
 			udelay(LCD_BL_RAMP_US);
 		}
-		lcd_bl_write(LCD_BL_REG_BRIGHTNESS, pwm);
+		lcd_bl_write(BD65B60_REG_CURRENT, pwm);
 	}
 
 	lcd->backlight = pwm;
