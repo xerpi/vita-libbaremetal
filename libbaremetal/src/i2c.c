@@ -13,9 +13,14 @@
 #define I2C_REG_ADDR	      0x10
 #define I2C_REG_COMMAND	      0x14
 /*
- * Bus clock, measured at 9 clocks a byte: 3 is 400 kHz (Fast mode), 4 is
- * 208 kHz, 5 is 106 kHz (Standard mode) and 6 is 53 kHz. The faster ones are
- * past Fast mode: 2 is 748 kHz, 1 is 1.3 MHz, 0 and 7 are 2.1 MHz.
+ * A bit takes 64 << SPEED cycles of the SoC bus clock and about 40 more, most
+ * likely until the controller sees SCL high. At a bus clock of 222 MHz, which
+ * the PS TV starts with, 3 is 400 kHz (Fast mode), 4 is 208 kHz, 5 is 106 kHz
+ * (Standard mode) and 6 is 53 kHz. A slower bus clock slows I2C down as much.
+ * 2 is 748 kHz, 1 is 1.3 MHz, 0 and 7 are 2.1 MHz, which hangs some devices.
+ *
+ * The I/O bus runs at half the bus clock, so the controller may as well count
+ * 32 << SPEED cycles of that one. The speeds are the same.
  */
 #define I2C_REG_SPEED	      0x18
 #define I2C_REG_BUSY	      0x1C
