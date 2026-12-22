@@ -41,7 +41,7 @@ struct cdc_acm;
 struct log_cdc_acm {
 	struct log_backend backend;
 	struct cdc_acm *acm;
-	uint32_t flush_us; /* How long log_flush() waits for an open port */
+	uint32_t timeout_us; /* How long a message may wait for the host */
 };
 
 void log_init(struct log *log);
@@ -66,6 +66,6 @@ void log_uart_init(struct log_uart *uart, int bus);
  * while a terminal has it open, what comes before is dropped.
  */
 void log_cdc_acm_init(struct log_cdc_acm *usb, struct cdc_acm *acm,
-		      uint32_t flush_us);
+		      uint32_t timeout_us);
 
 #endif

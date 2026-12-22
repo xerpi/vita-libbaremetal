@@ -6,10 +6,10 @@
 #include <baremetal/sysroot.h>
 #include "sample_log.h"
 
-/* How long sample_log_stop() waits for an open port to take the log */
-#define SAMPLE_LOG_FLUSH_US 500000
+/* How long a log message may wait for the host to take it */
+#define SAMPLE_USB_TIMEOUT_US 100000
 /* As much of the last input line as fits on the screen */
-#define SAMPLE_INPUT_COLS   48
+#define SAMPLE_INPUT_COLS     48
 
 struct log sample_log;
 
@@ -36,7 +36,7 @@ void sample_log_init_usb(void)
 	if (cdc_acm_init(&sample_usb, UDC_BUS_2, UDC_TRANSFER_DMA) != 0)
 		return;
 
-	log_cdc_acm_init(&sample_log_usb, &sample_usb, SAMPLE_LOG_FLUSH_US);
+	log_cdc_acm_init(&sample_log_usb, &sample_usb, SAMPLE_USB_TIMEOUT_US);
 	log_add_backend(&sample_log, &sample_log_usb.backend);
 	sample_usb_on = true;
 }
@@ -130,11 +130,9 @@ void sample_log_usb_stats(char *buf, size_t size)
 		return;
 	}
 	len = snprintf(buf, size,
-		       "sent %" PRIu32 ", queued %" PRIu32 ", lost %" PRIu32
-		       ", received %" PRIu32,
-		       sample_usb.tx_sent,
-		       sample_usb.tx_head - sample_usb.tx_tail,
-		       sample_usb.tx_dropped, sample_usb.rx_received);
+		       "sent %" PRIu32 ", lost %" PRIu32 ", received %" PRIu32,
+		       sample_usb.tx_sent, sample_usb.tx_dropped,
+		       sample_usb.rx_received);
 	/* The errors, only once there are some */
 	if (len < (int)size && (stats->stalls || stats->timeouts)) {
 		snprintf(&buf[len], size - len,

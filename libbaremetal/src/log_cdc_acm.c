@@ -17,11 +17,12 @@ static void log_cdc_acm_write(struct log_backend *backend, const char *buf,
 	for (size_t i = 0; i < len; i++) {
 		if (buf[i] != '\n')
 			continue;
-		cdc_acm_write(usb->acm, &buf[start], i - start);
-		cdc_acm_write(usb->acm, "\r\n", 2);
+		cdc_acm_write(usb->acm, &buf[start], i - start,
+			      usb->timeout_us);
+		cdc_acm_write(usb->acm, "\r\n", 2, usb->timeout_us);
 		start = i + 1;
 	}
-	cdc_acm_write(usb->acm, &buf[start], len - start);
+	cdc_acm_write(usb->acm, &buf[start], len - start, usb->timeout_us);
 }
 
 static void log_cdc_acm_poll(struct log_backend *backend)
@@ -32,23 +33,13 @@ static void log_cdc_acm_poll(struct log_backend *backend)
 	cdc_acm_poll(usb->acm);
 }
 
-static void log_cdc_acm_flush(struct log_backend *backend)
-{
-	const struct log_cdc_acm *usb =
-		container_of(backend, struct log_cdc_acm, backend);
-
-	if (cdc_acm_open(usb->acm))
-		cdc_acm_flush(usb->acm, usb->flush_us);
-}
-
 void log_cdc_acm_init(struct log_cdc_acm *usb, struct cdc_acm *acm,
-		      uint32_t flush_us)
+		      uint32_t timeout_us)
 {
 	usb->backend = (struct log_backend){
 		.write = log_cdc_acm_write,
 		.poll = log_cdc_acm_poll,
-		.flush = log_cdc_acm_flush,
 	};
 	usb->acm = acm;
-	usb->flush_us = flush_us;
+	usb->timeout_us = timeout_us;
 }

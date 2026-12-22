@@ -250,8 +250,6 @@ static int cdc_acm_setup(struct udc *udc, const struct usb_setup *setup,
 
 static void cdc_acm_drop_transfers(struct cdc_acm *acm)
 {
-	/* The bytes in flight stay in the ring and go again */
-	acm->tx_pending = 0;
 	acm->rx_busy = false;
 	acm->notify_busy = false;
 	acm->serial_state = 0;
@@ -325,36 +323,6 @@ bool cdc_acm_open(const struct cdc_acm *acm)
 	return cdc_acm_configured(acm) && (acm->line_state & CDC_ACM_LINE_DTR);
 }
 
-static void cdc_acm_tx(struct cdc_acm *acm)
-{
-	struct udc *udc = &acm->udc;
-	uint32_t n;
-
-	if (acm->tx_pending) {
-		const int ret = udc_ep_done(udc, CDC_ACM_EP_DATA_IN);
-		if (ret == UDC_ERROR_BUSY)
-			return;
-		if (ret >= 0) {
-			acm->tx_tail += acm->tx_pending;
-			acm->tx_sent += acm->tx_pending;
-		}
-		acm->tx_pending = 0;
-	}
-
-	n = acm->tx_head - acm->tx_tail;
-	if (n == 0)
-		return;
-	if (n > CDC_ACM_TX_CHUNK)
-		n = CDC_ACM_TX_CHUNK;
-
-	for (uint32_t i = 0; i < n; i++) {
-		acm->tx_chunk[i] = acm->tx_ring[(acm->tx_tail + i) &
-						(CDC_ACM_TX_RING_SIZE - 1)];
-	}
-	if (udc_ep_start(udc, CDC_ACM_EP_DATA_IN, acm->tx_chunk, n) == 0)
-		acm->tx_pending = n;
-}
-
 static void cdc_acm_rx(struct cdc_acm *acm)
 {
 	struct udc *udc = &acm->udc;
@@ -418,38 +386,61 @@ void cdc_acm_poll(struct cdc_acm *acm)
 		return;
 
 	cdc_acm_notify(acm);
-	cdc_acm_tx(acm);
 	cdc_acm_rx(acm);
 }
 
-size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size)
+/*
+ * One IN transfer of the bytes in tx_chunk, polled until it is done or the
+ * write that started at start ran out of time. A transfer that times out is
+ * aborted, so that the next one can fill tx_chunk again.
+ */
+static bool cdc_acm_send_chunk(struct cdc_acm *acm, uint32_t n, uint32_t start,
+			       uint32_t timeout_us)
 {
-	const uint8_t *bytes = data;
-	const uint32_t room =
-		CDC_ACM_TX_RING_SIZE - (acm->tx_head - acm->tx_tail);
-	const size_t n = size < room ? size : room;
+	struct udc *udc = &acm->udc;
+	int ret;
 
-	for (size_t i = 0; i < n; i++) {
-		acm->tx_ring[(acm->tx_head + i) & (CDC_ACM_TX_RING_SIZE - 1)] =
-			bytes[i];
-	}
-	acm->tx_head += n;
-	acm->tx_dropped += size - n;
-
-	return n;
-}
-
-bool cdc_acm_flush(struct cdc_acm *acm, uint32_t timeout_us)
-{
-	const uint32_t start = timer_get_us();
-
-	while (acm->tx_head != acm->tx_tail) {
-		if (timer_get_us() - start > timeout_us)
+	/* A halted or suspended endpoint takes no transfer until it is back */
+	while (udc_ep_start(udc, CDC_ACM_EP_DATA_IN, acm->tx_chunk, n) != 0) {
+		if (!cdc_acm_configured(acm) ||
+		    timer_get_us() - start > timeout_us) {
 			return false;
+		}
 		cdc_acm_poll(acm);
 	}
 
-	return true;
+	while ((ret = udc_ep_done(udc, CDC_ACM_EP_DATA_IN)) == UDC_ERROR_BUSY) {
+		if (timer_get_us() - start > timeout_us) {
+			udc_ep_abort(udc, CDC_ACM_EP_DATA_IN);
+			return false;
+		}
+		cdc_acm_poll(acm);
+	}
+
+	return ret >= 0;
+}
+
+size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size,
+		     uint32_t timeout_us)
+{
+	const uint32_t start = timer_get_us();
+	const uint8_t *bytes = data;
+	size_t sent = 0;
+
+	while (sent < size && cdc_acm_configured(acm)) {
+		uint32_t n = size - sent;
+
+		if (n > CDC_ACM_TX_CHUNK)
+			n = CDC_ACM_TX_CHUNK;
+		memcpy(acm->tx_chunk, bytes + sent, n);
+		if (!cdc_acm_send_chunk(acm, n, start, timeout_us))
+			break;
+		sent += n;
+	}
+	acm->tx_sent += sent;
+	acm->tx_dropped += size - sent;
+
+	return sent;
 }
 
 size_t cdc_acm_read(struct cdc_acm *acm, void *buf, size_t size)
@@ -468,7 +459,8 @@ size_t cdc_acm_read(struct cdc_acm *acm, void *buf, size_t size)
 	return n;
 }
 
-int cdc_acm_printf(struct cdc_acm *acm, const char *fmt, ...)
+int cdc_acm_printf(struct cdc_acm *acm, uint32_t timeout_us, const char *fmt,
+		   ...)
 {
 	char buf[256];
 	va_list ap;
@@ -482,5 +474,5 @@ int cdc_acm_printf(struct cdc_acm *acm, const char *fmt, ...)
 		return len;
 	if ((size_t)len >= sizeof(buf))
 		len = sizeof(buf) - 1;
-	return cdc_acm_write(acm, buf, len);
+	return cdc_acm_write(acm, buf, len, timeout_us);
 }

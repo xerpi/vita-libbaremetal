@@ -10,14 +10,12 @@
 /*
  * A USB serial port, CDC ACM (USB Communications Class 1.2, PSTN 1.2), on
  * the device controller. The host sees a modem without AT commands, for
- * example /dev/ttyACM0 on Linux. Written bytes wait in a ring until the
- * host reads them, cdc_acm_poll() moves them.
+ * example /dev/ttyACM0 on Linux. cdc_acm_write() sends and waits until the
+ * host took the bytes, never longer than its timeout.
  */
 
-/* A power of two, it holds a boot log until a terminal opens the port */
-#define CDC_ACM_TX_RING_SIZE 32768
-#define CDC_ACM_TX_CHUNK     2048 /* Most bytes in one IN transfer */
-#define CDC_ACM_RX_SIZE	     512
+#define CDC_ACM_TX_CHUNK 2048 /* Most bytes in one IN transfer */
+#define CDC_ACM_RX_SIZE	 512
 
 /* pid.codes test IDs, for private use */
 #define CDC_ACM_VENDOR_ID  0x1209
@@ -60,12 +58,9 @@ struct cdc_acm {
 	enum udc_transfer transfer;
 	struct cdc_acm_line_coding line_coding;
 	uint16_t line_state;
-	/* Bytes written and not sent yet, head and tail count up */
-	uint32_t tx_head;
-	uint32_t tx_tail;
-	uint32_t tx_dropped; /* Bytes lost to a full ring */
 	uint32_t tx_sent;
-	uint32_t tx_pending; /* Bytes in the transfer in flight */
+	/* Bytes not sent, the port was down or the host did not take them */
+	uint32_t tx_dropped;
 	uint32_t rx_received;
 	/* Received bytes not read yet */
 	uint32_t rx_length;
@@ -75,7 +70,6 @@ struct cdc_acm {
 	bool notify_busy;
 	bool rx_busy;  /* An OUT transfer is waiting for the host */
 	bool rx_ready; /* The last OUT transfer has data in rx */
-	uint8_t tx_ring[CDC_ACM_TX_RING_SIZE];
 	alignas(64) uint8_t tx_chunk[CDC_ACM_TX_CHUNK];
 	alignas(64) uint8_t rx[CDC_ACM_RX_SIZE];
 	alignas(16) struct cdc_acm_serial_state notify;
@@ -88,7 +82,7 @@ struct cdc_acm {
 int cdc_acm_init(struct cdc_acm *acm, enum udc_bus bus,
 		 enum udc_transfer transfer);
 void cdc_acm_stop(struct cdc_acm *acm);
-/* Run the controller and move the bytes, call it often */
+/* Run the controller and take what the host sends, call it often */
 void cdc_acm_poll(struct cdc_acm *acm);
 
 /* True once the host has configured the device */
@@ -97,16 +91,18 @@ bool cdc_acm_configured(const struct cdc_acm *acm);
 bool cdc_acm_open(const struct cdc_acm *acm);
 
 /*
- * Queue bytes for the host, without waiting. Returns how many fit in the
- * ring, the rest is dropped.
+ * Send bytes to the host and wait until it took them, at most timeout_us for
+ * the whole write. Returns how many went out, the rest is dropped. Nothing
+ * goes out before the host configured the device.
  */
-size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size);
-/* Poll until the queued bytes went out, false on a timeout */
-bool cdc_acm_flush(struct cdc_acm *acm, uint32_t timeout_us);
+size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size,
+		     uint32_t timeout_us);
 /* Read what the host sent, without waiting. Returns the bytes read. */
 size_t cdc_acm_read(struct cdc_acm *acm, void *buf, size_t size);
 
-[[gnu::format(printf, 2, 3)]] int cdc_acm_printf(struct cdc_acm *acm,
+/* cdc_acm_write() of up to 255 formatted bytes */
+[[gnu::format(printf, 3, 4)]] int cdc_acm_printf(struct cdc_acm *acm,
+						 uint32_t timeout_us,
 						 const char *fmt, ...);
 
 #endif
