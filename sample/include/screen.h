@@ -17,6 +17,7 @@ enum screen_line {
 	LINE_TITLE,
 	LINE_MODEL,
 	LINE_BOARD,
+	LINE_PANEL,
 	LINE_EMMC,
 	LINE_CARDS,
 	LINE_PARTS,
@@ -50,7 +51,7 @@ enum screen_line {
  * touch boxes at the bottom end just above the last line.
  */
 #define SCREEN_WIDTH 960
-#define LINE(n)	     (4 + (n) * 20)
+#define LINE(n)	     (4 + (n) * 19)
 #define TEXT_X	     8
 #define TEXT_W	     (SCREEN_WIDTH - 2 * TEXT_X)
 #define TEXT_COLS    64

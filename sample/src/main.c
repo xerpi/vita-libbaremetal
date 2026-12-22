@@ -96,6 +96,33 @@ static void sample_init_display(struct sample_state *st)
 	}
 }
 
+/* What the panel says it is, from its DDB */
+static void sample_draw_panel(const struct screen *screen,
+			      const struct display *display)
+{
+	switch (display->type) {
+	case DISPLAY_TYPE_OLED:
+		if (!display->oled.panel) {
+			screen_info(screen, LINE_PANEL, "Panel",
+				    "OLED, no answer");
+			break;
+		}
+		screen_info(screen, LINE_PANEL, "Panel",
+			    "OLED, supplier 0x%04X revision 0x%04X",
+			    display->oled.supplier_id, display->oled.revision);
+		break;
+	case DISPLAY_TYPE_LCD:
+		screen_info(screen, LINE_PANEL, "Panel",
+			    "LCD, supplier 0x%04X revision 0x%04X",
+			    display->lcd.supplier_id,
+			    display->lcd.supplier_elective_data);
+		break;
+	case DISPLAY_TYPE_HDMI:
+		screen_info(screen, LINE_PANEL, "Panel", "none, HDMI");
+		break;
+	}
+}
+
 /* The fixed info at the top and the labels of the live lines */
 static void sample_draw_layout(const struct sample_state *st,
 			       const struct kbl_param *kbl_param)
@@ -115,6 +142,7 @@ static void sample_draw_layout(const struct sample_state *st,
 		    "  factory 0x%04X",
 		    kbl_param->hardware_info, syscon_get_hardware_info(),
 		    kbl_param->pscode.factory_code);
+	sample_draw_panel(screen, &st->display);
 	cards_draw_info(screen, &st->cards);
 	if (st->handheld)
 		input_draw_motion_info(screen, &st->input);
