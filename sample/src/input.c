@@ -62,10 +62,14 @@ static const struct {
 
 void input_init_handheld(struct input_state *input)
 {
-	touch_init(&input->touch);
-	touch_configure(&input->touch, TOUCH_PORT_ALL, TOUCH_MAX_REPORT_FRONT,
-			TOUCH_MAX_REPORT_BACK);
-	touch_set_force_level(TOUCH_PORT_ALL, 0xFF, 0xFF);
+	if (touch_init(&input->touch) < 0)
+		LOG("Touch init failed\n");
+	if (touch_configure(&input->touch, TOUCH_PORT_ALL,
+			    TOUCH_MAX_REPORT_FRONT,
+			    TOUCH_MAX_REPORT_BACK) < 0 ||
+	    touch_set_force_level(TOUCH_PORT_ALL, 0xFF, 0xFF) < 0) {
+		LOG("Touch setup failed\n");
+	}
 
 	input->motion_ret = motion_init(&input->motion);
 	if (input->motion_ret == 0)
@@ -76,8 +80,10 @@ void input_init_handheld(struct input_state *input)
 
 void input_fini_handheld(struct input_state *input)
 {
-	motion_stop(&input->motion);
-	motion_fini(&input->motion);
+	if (input->motion_ret == 0 && motion_stop(&input->motion) < 0)
+		LOG("Motion stop failed\n");
+	if (motion_fini(&input->motion) < 0)
+		LOG("Motion power off failed\n");
 }
 
 void input_draw_motion_info(const struct screen *screen,
@@ -176,7 +182,8 @@ void input_draw_touch(struct screen *screen, struct input_state *input)
 {
 	struct touch_data touch;
 
-	touch_read(TOUCH_PORT_ALL, &touch);
+	if (touch_read(TOUCH_PORT_ALL, &touch) < 0)
+		LOG("Touch read failed\n");
 
 	draw_touch_points(screen, input->touches, TOUCH_MAX_REPORT_FRONT,
 			  TOUCH_F_X, touch.front, touch.num_front, 0);

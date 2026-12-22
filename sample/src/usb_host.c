@@ -235,5 +235,6 @@ void usb_host_fini(struct usb_host *host)
 {
 	usb_host_port_fini(&host->port);
 	usb_host_port_fini(&host->ethernet);
-	syscon_dolce_usb_set_power(false);
+	if (syscon_dolce_usb_set_power(false) < 0)
+		LOG("USB power off failed\n");
 }

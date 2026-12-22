@@ -98,7 +98,10 @@ static void list_volume(const struct fat_disk *disk)
 	DWORD serial, free_clusters;
 	FRESULT res;
 
-	fat_attach(VOLUMES_FAT_DRIVE, disk);
+	if (fat_attach(VOLUMES_FAT_DRIVE, disk) < 0) {
+		LOG("    no FatFs drive %d\n", VOLUMES_FAT_DRIVE);
+		return;
+	}
 	res = f_mount(&fatfs, VOLUMES_FAT_PATH, 1);
 	if (res) {
 		LOG("    mount failed: %d\n", res);

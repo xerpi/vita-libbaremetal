@@ -69,8 +69,13 @@ static void msif_test_dma(const struct msif_device *dev)
 	int ret;
 
 	start = timer_get_us();
-	for (int i = 0; i < MSIF_TEST_SECTORS; i++)
-		msif_read_sector(i, &msif_fifo_buf[i * MSIF_SECTOR_SIZE]);
+	for (int i = 0; i < MSIF_TEST_SECTORS; i++) {
+		ret = msif_read_sector(i, &msif_fifo_buf[i * MSIF_SECTOR_SIZE]);
+		if (ret) {
+			LOG("MS FIFO read of sector %d failed: %d\n", i, ret);
+			return;
+		}
+	}
 	fifo_us = timer_get_us() - start;
 
 	start = timer_get_us();
@@ -90,6 +95,12 @@ static void msif_test_dma(const struct msif_device *dev)
 	LOG("FIFO %" PRIu32 " us, DMA %" PRIu32 " us\n", fifo_us, dma_us);
 }
 
+static void ms_power_off(const struct ms_result *ms)
+{
+	if (ms->powered && syscon_msif_set_power(false) < 0)
+		LOG("MS power off failed\n");
+}
+
 /*
  * Authenticate an inserted memory card, read its first sector, compare the
  * FIFO and DMA reads and list its partitions
@@ -105,7 +116,7 @@ static struct ms_result ms_test(void)
 		return res;
 
 	msif_init(&ms);
-	syscon_msif_set_power(true);
+	/* msif_setup() turns it on */
 	res.powered = true;
 
 	ret = msif_set_dma_descriptors(&ms, msif_dma_desc,
@@ -352,8 +363,7 @@ static bool cards_poll_ms(struct cards *cards)
 		cards->ms = ms_test();
 	} else if (last == MSIF_CARD_INSERTED) {
 		LOG("Memory card removed\n");
-		if (cards->ms.powered)
-			syscon_msif_set_power(false);
+		ms_power_off(&cards->ms);
 		cards->ms = (struct ms_result){};
 	}
 
@@ -396,6 +406,5 @@ void cards_poll(const struct screen *screen, struct cards *cards)
 
 void cards_fini(const struct cards *cards)
 {
-	if (cards->ms.powered)
-		syscon_msif_set_power(false);
+	ms_power_off(&cards->ms);
 }

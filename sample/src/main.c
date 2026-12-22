@@ -58,6 +58,8 @@ struct sample_state {
 /* Clocks and resets of the blocks the sample uses first, then the log */
 static void sample_init_hw(void)
 {
+	int uart_ret, syscon_ret;
+
 	pervasive_gpio_clock_enable();
 	pervasive_gpio_reset_disable();
 	pervasive_uart_clock_enable(0);
@@ -65,15 +67,21 @@ static void sample_init_hw(void)
 	pervasive_i2c_clock_enable(1);
 	pervasive_i2c_reset_disable(1);
 
-	uart_init(SAMPLE_LOG_UART_BUS, SAMPLE_LOG_UART_BAUD);
+	uart_ret = uart_init(SAMPLE_LOG_UART_BUS, SAMPLE_LOG_UART_BAUD);
 	sample_log_init();
 
 	LOG("Baremetal payload started!\n");
 
 	cdram_enable();
 	i2c_init_bus(I2C_BUS_1);
-	syscon_init();
+	syscon_ret = syscon_init();
 	sample_log_init_usb();
+
+	/* The USB log is on by now, without the UART it is the only one */
+	if (uart_ret < 0)
+		LOG("UART init failed\n");
+	if (syscon_ret < 0)
+		LOG("syscon does not answer\n");
 }
 
 /* The PSTV shows the framebuffer on HDMI, the handhelds on their panel */
@@ -201,7 +209,8 @@ static bool sample_frame(struct sample_state *st, unsigned int frame)
 {
 	struct ctrl_data ctrl;
 
-	ctrl_read(&ctrl);
+	if (ctrl_read(&ctrl) < 0)
+		LOG("Controller read failed\n");
 
 	if (frame % SAMPLE_CLOCK_FRAMES == 0)
 		status_draw_clock(&st->screen);
@@ -266,7 +275,8 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 			   GPIO_PORT_MODE_OUTPUT);
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_GAMECARD_LED);
 
-	ctrl_set_analog_sampling(true);
+	if (ctrl_set_analog_sampling(true) < 0)
+		LOG("Analog stick sampling failed\n");
 
 	if (st.handheld) {
 		input_init_handheld(&st.input);
