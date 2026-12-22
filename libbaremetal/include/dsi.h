@@ -71,8 +71,9 @@ void dsi_stop_master(enum dsi_head head);
 [[nodiscard]] int dsi_start_display(enum dsi_head head, uint32_t vic,
 				    uint32_t start_mode);
 /*
- * The frame interrupt is raised once per frame, in the vertical blanking. It
- * is latched until cleared, so it can be polled with the IRQ masked.
+ * The frame interrupt is raised in the vertical blanking, once per frame, or
+ * once per field in an interlaced mode. It is latched until cleared, so it can
+ * be polled with the IRQ masked.
  */
 void dsi_clear_frame_interrupt(enum dsi_head head);
 bool dsi_frame_interrupt_pending(enum dsi_head head);
