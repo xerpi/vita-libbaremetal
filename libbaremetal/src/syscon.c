@@ -447,9 +447,14 @@ int syscon_multi_cn_usb_set_power(bool enable)
 	return syscon_set_power(SYSCON_CMD_MULTI_CN_USB_SET_POWER, enable);
 }
 
-int syscon_dolce_usb_set_power(bool enable)
+int syscon_dolce_ethernet_set_power(bool enable)
 {
-	return syscon_set_power(SYSCON_CMD_DOLCE_USB_SET_POWER, enable);
+	return syscon_set_power(SYSCON_CMD_DOLCE_ETHERNET_SET_POWER, enable);
+}
+
+int syscon_dolce_usb_a_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_DOLCE_USB_A_SET_POWER, enable);
 }
 
 int syscon_ctrl_device_reset(uint8_t device, uint8_t state)

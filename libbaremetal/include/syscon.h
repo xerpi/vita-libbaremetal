@@ -45,7 +45,8 @@
 #define SYSCON_CMD_CTRL_DEVICE_RESET	      0x88F
 #define SYSCON_CMD_MSIF_SET_POWER	      0x89B
 #define SYSCON_CMD_MULTI_CN_USB_SET_POWER     0x89C
-#define SYSCON_CMD_DOLCE_USB_SET_POWER	      0x8C5
+#define SYSCON_CMD_DOLCE_ETHERNET_SET_POWER   0x8C5
+#define SYSCON_CMD_DOLCE_USB_A_SET_POWER      0x8C9
 
 /* Devices for syscon_ctrl_device_reset() */
 #define SYSCON_DEVICE_MOTION  0x02
@@ -175,12 +176,16 @@ void syscon_cold_reset(void);
 [[nodiscard]] int syscon_motion_set_power(bool enable);
 /*
  * VBUS of the USB ports when they work as a host: the accessory port of the
- * handhelds on bus 0, the multi connector on bus 2, and the Ethernet adapter on
- * bus 2 of the PSTV. See usb_phy.h and ehci.h.
+ * handhelds on bus 0 and the multi connector on bus 2. The PSTV has its USB-A
+ * port on bus 0 and its Ethernet adapter on bus 2, each with a supply of its
+ * own. Both are on when the PSTV starts, and stay off for a while after a power
+ * off: 1 s for the USB-A port and 0.15 s for the Ethernet adapter. See
+ * usb_phy.h and ehci.h.
  */
 [[nodiscard]] int syscon_acc_usb_set_power(bool enable);
 [[nodiscard]] int syscon_multi_cn_usb_set_power(bool enable);
-[[nodiscard]] int syscon_dolce_usb_set_power(bool enable);
+[[nodiscard]] int syscon_dolce_ethernet_set_power(bool enable);
+[[nodiscard]] int syscon_dolce_usb_a_set_power(bool enable);
 
 /*
  * Read the power status (SYSCON_POWER_STATUS_*) and the reply status

@@ -24,7 +24,8 @@
  * and stay where they are. The driver does no cache maintenance.
  *
  * The caller turns VBUS on first, see syscon_acc_usb_set_power(). On the PSTV
- * syscon_dolce_usb_set_power() powers the Ethernet adapter on bus 2.
+ * syscon_dolce_usb_a_set_power() powers the USB-A port on bus 0 and
+ * syscon_dolce_ethernet_set_power() the Ethernet adapter on bus 2.
  */
 enum ehci_bus {
 	EHCI_BUS_0,

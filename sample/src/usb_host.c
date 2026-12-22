@@ -53,10 +53,10 @@ static void usb_host_port_init(struct usb_host_port *port, const char *label,
 
 void usb_host_init(struct usb_host *host)
 {
-	const int ret = syscon_dolce_usb_set_power(true);
-
-	if (ret < 0)
-		LOG("USB power on failed: %d\n", ret);
+	if (syscon_dolce_ethernet_set_power(true) < 0)
+		LOG("Ethernet power on failed\n");
+	if (syscon_dolce_usb_a_set_power(true) < 0)
+		LOG("USB port power on failed\n");
 	usb_host_port_init(&host->ethernet, "Ethernet", LINE_USB_ETHERNET,
 			   EHCI_BUS_2);
 	usb_host_port_init(&host->port, "USB port", LINE_USB_PORT, EHCI_BUS_0);
@@ -236,6 +236,7 @@ void usb_host_fini(struct usb_host *host)
 {
 	usb_host_port_fini(&host->port);
 	usb_host_port_fini(&host->ethernet);
-	if (syscon_dolce_usb_set_power(false) < 0)
-		LOG("USB power off failed\n");
+	/* The USB port stays on, as it was at the start */
+	if (syscon_dolce_ethernet_set_power(false) < 0)
+		LOG("Ethernet power off failed\n");
 }
