@@ -442,7 +442,7 @@ static uint32_t sdif_max_blocks(const struct sdif_device *dev, const void *buf)
 	const uint32_t blocks =
 		dev->dma_desc_count * (SDHCI_ADMA2_MAX_LEN / SDIF_SECTOR_SIZE);
 
-	return blocks < SDIF_MAX_BLOCKS ? blocks : SDIF_MAX_BLOCKS;
+	return min(blocks, SDIF_MAX_BLOCKS);
 }
 
 /*
@@ -455,8 +455,7 @@ static void sdif_adma_fill(struct sdhci_adma2_desc *desc, const void *buf,
 	uintptr_t addr = (uintptr_t)buf;
 
 	while (size) {
-		const uint32_t len =
-			size < SDHCI_ADMA2_MAX_LEN ? size : SDHCI_ADMA2_MAX_LEN;
+		const uint32_t len = min(size, SDHCI_ADMA2_MAX_LEN);
 
 		desc->attr = SDHCI_ADMA2_VALID | SDHCI_ADMA2_TRAN;
 		desc->len = (uint16_t)len;
@@ -1157,7 +1156,7 @@ static int sdif_sd_read_capacity(struct sdif_device *dev)
 		return SDIF_ERROR_NOTSUPP;
 	}
 
-	dev->sectors = sectors > UINT32_MAX ? UINT32_MAX : (uint32_t)sectors;
+	dev->sectors = min(sectors, UINT32_MAX);
 	return 0;
 }
 
@@ -1493,12 +1492,7 @@ int sdif_set_dma_descriptors(struct sdif_device *dev,
 		return SDIF_ERROR_ARGUMENT;
 
 	dev->dma_desc = desc;
-	if (!desc)
-		dev->dma_desc_count = 0;
-	else if (count < SDIF_DMA_MAX_DESCRIPTORS)
-		dev->dma_desc_count = count;
-	else
-		dev->dma_desc_count = SDIF_DMA_MAX_DESCRIPTORS;
+	dev->dma_desc_count = desc ? min(count, SDIF_DMA_MAX_DESCRIPTORS) : 0;
 
 	return SDIF_ERROR_OK;
 }
@@ -1665,7 +1659,7 @@ int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
 	const uint32_t max = sdif_max_blocks(dev, dest);
 
 	while (count) {
-		const uint32_t n = count < max ? count : max;
+		const uint32_t n = min(count, max);
 		const struct mmc_data data = {
 			.dest = dest,
 			.flags = MMC_DATA_READ,
@@ -1721,7 +1715,7 @@ int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
 	const uint32_t max = sdif_max_blocks(dev, src);
 
 	while (count) {
-		const uint32_t n = count < max ? count : max;
+		const uint32_t n = min(count, max);
 		const struct mmc_data data = {
 			.src = src,
 			.flags = MMC_DATA_WRITE,

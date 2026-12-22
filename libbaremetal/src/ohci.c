@@ -164,8 +164,7 @@ int ohci_init(struct ohci *ohci, const struct ehci *ehci)
 
 	ohci->ports =
 		OHCI_RH_A_PORTS(ohci_read(ohci, OHCI_REG_RH_DESCRIPTOR_A));
-	if (ohci->ports > OHCI_MAX_PORTS)
-		ohci->ports = OHCI_MAX_PORTS;
+	ohci->ports = min(ohci->ports, OHCI_MAX_PORTS);
 	/* One of the two does it, by how the power is switched */
 	ohci_write(ohci, OHCI_RH_STATUS_POWER_ON, OHCI_REG_RH_STATUS);
 	for (int port = 0; port < ohci->ports; port++) {
@@ -711,8 +710,7 @@ int ohci_data(struct ohci_pipe *pipe, void *buf, uint32_t size,
 		uint32_t n = size - moved;
 		int ret;
 
-		if (n > OHCI_MAX_TRANSFER)
-			n = OHCI_MAX_TRANSFER;
+		n = min(n, OHCI_MAX_TRANSFER);
 		ret = ohci_data_start(pipe, bytes + moved, n);
 		if (ret == 0)
 			ret = ohci_pipe_wait(pipe, start, timeout_us);

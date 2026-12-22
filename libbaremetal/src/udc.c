@@ -356,9 +356,7 @@ void udc_stop(struct udc *udc)
 /* Put the next packet of the IN data stage in the FIFO */
 static void udc_ep0_send_packet(struct udc *udc)
 {
-	const uint32_t n = udc->ep0_remaining < UDC_EP0_MAX_PACKET
-				   ? udc->ep0_remaining
-				   : UDC_EP0_MAX_PACKET;
+	const uint32_t n = min(udc->ep0_remaining, UDC_EP0_MAX_PACKET);
 	const uint8_t *data = udc->ep0_data;
 	uint32_t i;
 
@@ -764,8 +762,7 @@ static void udc_handle_setup(struct udc *udc)
 	}
 
 	if ((setup->request_type & USB_DIR_IN) && setup->length > 0) {
-		udc->ep0_remaining =
-			(uint32_t)ret < setup->length ? ret : setup->length;
+		udc->ep0_remaining = min((uint32_t)ret, setup->length);
 		/* A reply shorter than asked ends with a short packet */
 		udc->ep0_zlp = udc->ep0_remaining < setup->length;
 		udc->ep0_in = true;
@@ -923,7 +920,7 @@ static void udc_fifo_write_packet(struct udc *udc, uint32_t n)
 {
 	struct udc_ep *ep = &udc->ep[n];
 	const uint32_t left = ep->length - ep->done;
-	const uint32_t size = left < ep->max_packet ? left : ep->max_packet;
+	const uint32_t size = min(left, ep->max_packet);
 	const uint8_t *data = ep->buf + ep->done;
 	uint32_t i;
 

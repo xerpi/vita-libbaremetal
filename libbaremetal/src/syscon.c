@@ -155,8 +155,7 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 	do {
 		syscon_raw_write(tx, tx_size + 1);
 		received = syscon_raw_read(rx, sizeof(rx));
-		if (received > (int)sizeof(rx))
-			received = sizeof(rx);
+		received = min(received, (int)sizeof(rx));
 		data_size = syscon_check_reply(rx, received);
 		if (data_size < 0)
 			return -1;
@@ -173,8 +172,7 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 		*status = rx[SYSCON_RX_STATUS];
 
 	length = data_size;
-	if (length > reply_size)
-		length = reply_size;
+	length = min(length, reply_size);
 	if (length)
 		memcpy(reply, &rx[SYSCON_RX_HEADER_SIZE], length);
 

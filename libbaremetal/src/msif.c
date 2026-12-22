@@ -930,8 +930,7 @@ static void msif_dma_set(const struct msif_device *dev, const void *buff,
 	struct msif_dma_desc *desc = dev->dma_desc;
 
 	while (size > 0) {
-		const uint32_t chunk =
-			size < MSIF_DMA_CHUNK_SIZE ? size : MSIF_DMA_CHUNK_SIZE;
+		const uint32_t chunk = min(size, MSIF_DMA_CHUNK_SIZE);
 
 		desc->addr = addr;
 		desc->next = (uintptr_t)(desc + 1);
@@ -1376,7 +1375,7 @@ static int ms_get_capacity(uint32_t *sectors)
 
 	const uint32_t offset = address % MSIF_SECTOR_SIZE;
 	const uint32_t left = MSIF_SECTOR_SIZE - offset;
-	const uint32_t first = left < sizeof(system) ? left : sizeof(system);
+	const uint32_t first = min(left, sizeof(system));
 	uint32_t index = address / MSIF_SECTOR_SIZE;
 
 	if (index) {
@@ -1453,7 +1452,7 @@ static int msif_dma_transfer(const struct msif_device *dev,
 	const uint8_t *ptr = buff;
 
 	while (count) {
-		const uint32_t n = count < max ? count : max;
+		const uint32_t n = min(count, max);
 		const int ret = msif_seq_transfer(dev, program, program_size,
 						  control, cmd, sector, n, ptr);
 
@@ -1474,12 +1473,7 @@ int msif_set_dma_descriptors(struct msif_device *dev,
 		return MSIF_ERROR_ARGUMENT;
 
 	dev->dma_desc = desc;
-	if (!desc)
-		dev->dma_desc_count = 0;
-	else if (count < MSIF_DMA_MAX_DESCRIPTORS)
-		dev->dma_desc_count = count;
-	else
-		dev->dma_desc_count = MSIF_DMA_MAX_DESCRIPTORS;
+	dev->dma_desc_count = desc ? min(count, MSIF_DMA_MAX_DESCRIPTORS) : 0;
 
 	return MSIF_OK;
 }

@@ -179,11 +179,9 @@ void touch_configure(const struct touch_device *dev, int port_mask,
 	front_cfg = port_mask == TOUCH_PORT_FRONT ? dev->front.report_cfg : 0;
 	back_cfg = (port_mask & TOUCH_PORT_BACK) ? dev->back.report_cfg : 0;
 
-	if (max_report_front > TOUCH_MAX_REPORT_FRONT)
-		max_report_front = TOUCH_MAX_REPORT_FRONT;
+	max_report_front = min(max_report_front, TOUCH_MAX_REPORT_FRONT);
 
-	if (max_report_back > TOUCH_MAX_REPORT_BACK)
-		max_report_back = TOUCH_MAX_REPORT_BACK;
+	max_report_back = min(max_report_back, TOUCH_MAX_REPORT_BACK);
 
 	params[0] = port_mask & 1;
 	params[1] = front_cfg | max_report_front;

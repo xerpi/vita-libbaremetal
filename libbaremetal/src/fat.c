@@ -3,6 +3,7 @@
 #include "diskio.h"
 #include "msif.h"
 #include "syscon.h"
+#include "utils.h"
 
 /* Most sectors one memory card transfer moves */
 #define FAT_MSIF_MAX_SECTORS 65535
@@ -49,9 +50,7 @@ static int fat_msif_read(const void *ctx, uint32_t sector, uint32_t count,
 	uint8_t *ptr = buf;
 
 	while (count) {
-		const uint32_t n = count < FAT_MSIF_MAX_SECTORS
-					   ? count
-					   : FAT_MSIF_MAX_SECTORS;
+		const uint32_t n = min(count, FAT_MSIF_MAX_SECTORS);
 		const int ret = msif_read_sectors(ctx, sector, n, ptr);
 
 		if (ret)
@@ -69,9 +68,7 @@ static int fat_msif_write(const void *ctx, uint32_t sector, uint32_t count,
 	const uint8_t *ptr = buf;
 
 	while (count) {
-		const uint32_t n = count < FAT_MSIF_MAX_SECTORS
-					   ? count
-					   : FAT_MSIF_MAX_SECTORS;
+		const uint32_t n = min(count, FAT_MSIF_MAX_SECTORS);
 		const int ret = msif_write_sectors(ctx, sector, n, ptr);
 
 		if (ret)

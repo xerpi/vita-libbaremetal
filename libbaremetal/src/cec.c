@@ -236,8 +236,7 @@ static void cec_osd_name(struct cec_device *cec, uint8_t to)
 	uint8_t msg[1 + CEC_OSD_NAME_MAX] = { CEC_MSG_SET_OSD_NAME };
 	uint32_t len = strlen(cec->osd_name);
 
-	if (len > CEC_OSD_NAME_MAX)
-		len = CEC_OSD_NAME_MAX;
+	len = min(len, CEC_OSD_NAME_MAX);
 	memcpy(&msg[1], cec->osd_name, len);
 
 	cec_send(cec, to, msg, 1 + len);

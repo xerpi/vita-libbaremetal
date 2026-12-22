@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "draw.h"
+#include "utils.h"
 
 void draw_pixel(const struct display_config *fb, int x, int y, uint32_t color)
 {
@@ -17,14 +18,10 @@ void draw_rectangle(const struct display_config *fb, int x, int y, int w, int h,
 	/* Only the part inside the framebuffer */
 	int x_end = x + w, y_end = y + h;
 
-	if (x < 0)
-		x = 0;
-	if (y < 0)
-		y = 0;
-	if (x_end > (int)fb->width)
-		x_end = fb->width;
-	if (y_end > (int)fb->height)
-		y_end = fb->height;
+	x = max(x, 0);
+	y = max(y, 0);
+	x_end = min(x_end, (int)fb->width);
+	y_end = min(y_end, (int)fb->height);
 
 	for (int i = y; i < y_end; i++) {
 		uint32_t *row = (uint32_t *)(fb->addr + 4 * i * fb->pitch);

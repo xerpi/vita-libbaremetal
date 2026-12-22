@@ -98,7 +98,7 @@ static bool i2c_write_data(void *base, const uint8_t *data, size_t size)
 	uint32_t cmd = I2C_CMD_WRITE;
 
 	while (size) {
-		const size_t part = size < I2C_FIFO_SIZE ? size : I2C_FIFO_SIZE;
+		const size_t part = min(size, I2C_FIFO_SIZE);
 
 		for (size_t i = 0; i < part; i++)
 			write32(data[i], base + I2C_REG_TX_FIFO);
@@ -118,7 +118,7 @@ static bool i2c_read_data(void *base, uint8_t *data, size_t size)
 	uint32_t cmd = I2C_CMD_READ;
 
 	while (size) {
-		size_t part = size < I2C_FIFO_SIZE ? size : I2C_FIFO_SIZE;
+		size_t part = min(size, I2C_FIFO_SIZE);
 
 		/* A read command that continues takes 2 bytes or more */
 		if (size - part == 1)

@@ -183,15 +183,12 @@ static void sample_step_brightness(struct sample_state *st, uint32_t buttons)
 	uint32_t brightness = st->display.brightness;
 
 	/* 1 is the dimmest, 0 would turn the panel off */
-	if (CTRL_BUTTON_PRESSED(buttons, old, CTRL_L)) {
+	if (CTRL_BUTTON_PRESSED(buttons, old, CTRL_L))
 		brightness = brightness > step ? brightness - step : 1;
-	} else if (CTRL_BUTTON_PRESSED(buttons, old, CTRL_R)) {
-		brightness = brightness + step < DISPLAY_BRIGHTNESS_MAX
-				     ? brightness + step
-				     : DISPLAY_BRIGHTNESS_MAX;
-	} else {
+	else if (CTRL_BUTTON_PRESSED(buttons, old, CTRL_R))
+		brightness = min(brightness + step, DISPLAY_BRIGHTNESS_MAX);
+	else
 		return;
-	}
 
 	if (display_set_brightness(&st->display, brightness) < 0)
 		LOG("Brightness 0x%" PRIX32 " failed\n", brightness);

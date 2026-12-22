@@ -334,10 +334,8 @@ static int icm20608_read_fifo(struct motion_sample *samples, int max)
 		return icm20608_reset_fifo() < 0 ? -1 : 0;
 
 	count /= ICM20608_FIFO_SAMPLE_SIZE;
-	if (count > max)
-		count = max;
-	if (count > ICM20608_FIFO_MAX_SAMPLES)
-		count = ICM20608_FIFO_MAX_SAMPLES;
+	count = min(count, max);
+	count = min(count, ICM20608_FIFO_MAX_SAMPLES);
 	if (count <= 0)
 		return 0;
 

@@ -224,7 +224,7 @@ static uint32_t oled_level(uint32_t brightness)
 	if (brightness == 1)
 		return 0;
 
-	return 1 + (steps < OLED_LEVELS - 2 ? steps : OLED_LEVELS - 2);
+	return 1 + min(steps, OLED_LEVELS - 2);
 }
 
 /* Gamma of the level, latched by the second SET_GAMMA, then the ELVSS */

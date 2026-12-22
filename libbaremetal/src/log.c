@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <stdio.h>
 #include "log.h"
+#include "utils.h"
 
 /* The longest message log_printf() formats, longer ones are cut */
 #define LOG_MESSAGE_SIZE 256
@@ -43,8 +44,7 @@ void log_vprintf(struct log *log, const char *fmt, va_list args)
 
 	if (len <= 0)
 		return;
-	log_write(log, buf,
-		  (size_t)len < sizeof(buf) ? (size_t)len : sizeof(buf) - 1);
+	log_write(log, buf, min((size_t)len, sizeof(buf) - 1));
 }
 
 void log_printf(struct log *log, const char *fmt, ...)

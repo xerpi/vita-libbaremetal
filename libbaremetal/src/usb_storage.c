@@ -333,9 +333,7 @@ static int usb_storage_transfer(struct usb_storage *storage, bool in,
 		return USB_ERROR_ARGUMENT;
 
 	while (count > 0) {
-		const uint32_t n = count < USB_STORAGE_MAX_SECTORS
-					   ? count
-					   : USB_STORAGE_MAX_SECTORS;
+		const uint32_t n = min(count, USB_STORAGE_MAX_SECTORS);
 		uint8_t cdb[SCSI_CDB_10] = { in ? SCSI_READ_10
 						: SCSI_WRITE_10 };
 		int ret;

@@ -964,8 +964,7 @@ int hdmi_cec_receive(uint8_t *frame)
 
 	len = hdmi_cec_read(adv7533_cec_rx_frame_len[buf]) &
 	      ADV7533_CEC_RX_FRAME_LEN_MASK;
-	if (len > HDMI_CEC_FRAME_SIZE)
-		len = HDMI_CEC_FRAME_SIZE;
+	len = min(len, HDMI_CEC_FRAME_SIZE);
 	for (i = 0; i < len; i++)
 		frame[i] = hdmi_cec_read(adv7533_cec_rx_frame[buf] + i);
 

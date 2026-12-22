@@ -200,8 +200,7 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 				   EHCI_CAPLENGTH_MASK);
 	ehci->ports =
 		EHCI_HCS_N_PORTS(read32(ehci->caps + EHCI_CAP_REG_HCSPARAMS));
-	if (ehci->ports > EHCI_MAX_PORTS)
-		ehci->ports = EHCI_MAX_PORTS;
+	ehci->ports = min(ehci->ports, EHCI_MAX_PORTS);
 
 	ret = ehci_halt_and_reset(ehci);
 	if (ret < 0) {
@@ -700,8 +699,7 @@ int ehci_bulk(struct ehci_pipe *pipe, void *buf, uint32_t size,
 		uint32_t n = size - moved;
 		int ret;
 
-		if (n > EHCI_MAX_TRANSFER)
-			n = EHCI_MAX_TRANSFER;
+		n = min(n, EHCI_MAX_TRANSFER);
 		ret = ehci_bulk_start(pipe, bytes + moved, n);
 		if (ret == 0)
 			ret = ehci_pipe_wait(pipe, start, timeout_us);

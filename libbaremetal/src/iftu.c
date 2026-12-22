@@ -269,7 +269,7 @@ void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
 	 */
 	const uint32_t width = ALIGN(fb->width, 16);
 	const uint32_t height = ALIGN(fb->height, 8);
-	const uint32_t pitch = fb->pitch > width ? fb->pitch : width;
+	const uint32_t pitch = max(fb->pitch, width);
 	const uint32_t row_pad =
 		(pitch - width) * iftu_bytes_per_pixel(fb->pixelformat);
 

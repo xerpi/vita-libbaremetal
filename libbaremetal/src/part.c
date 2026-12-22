@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include <string.h>
 #include "part.h"
+#include "utils.h"
 
 /* Both tables end with the boot signature */
 #define PART_SIGNATURE_OFFSET 510
@@ -93,7 +94,7 @@ static uint64_t part_le_u64_load(const uint8_t *p)
 
 static uint32_t sectors_cap(uint64_t sectors)
 {
-	return sectors > UINT32_MAX ? UINT32_MAX : (uint32_t)sectors;
+	return min(sectors, UINT32_MAX);
 }
 
 static int part_probe_fat(const uint8_t *buf, struct part_fs_info *info);

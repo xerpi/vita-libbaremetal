@@ -425,8 +425,7 @@ size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size,
 	while (sent < size && cdc_acm_configured(acm)) {
 		uint32_t n = size - sent;
 
-		if (n > CDC_ACM_TX_SIZE)
-			n = CDC_ACM_TX_SIZE;
+		n = min(n, CDC_ACM_TX_SIZE);
 		/*
 		 * A write that fills its last packet ends with a zero length
 		 * one, or the host waits for more (USB 2.0 section 5.8.3)
@@ -472,7 +471,6 @@ int cdc_acm_printf(struct cdc_acm *acm, uint32_t timeout_us, const char *fmt,
 
 	if (len < 0)
 		return len;
-	if ((size_t)len >= sizeof(buf))
-		len = sizeof(buf) - 1;
-	return cdc_acm_write(acm, buf, len, timeout_us);
+	return cdc_acm_write(acm, buf, min((size_t)len, sizeof(buf) - 1),
+			     timeout_us);
 }

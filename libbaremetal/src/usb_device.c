@@ -135,7 +135,7 @@ int usb_device_get_string(struct usb_device *dev, uint8_t index, char *text,
 	if (ret < USB_STRING_HEADER_SIZE)
 		return USB_ERROR_TRANSFER;
 
-	length = dev->buf[0] < ret ? dev->buf[0] : ret;
+	length = min(dev->buf[0], ret);
 	for (size_t i = USB_STRING_HEADER_SIZE; i + 1 < length && n + 1 < size;
 	     i += 2) {
 		const uint16_t c = le_u16_load(&dev->buf[i]);

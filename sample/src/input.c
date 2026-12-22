@@ -163,10 +163,8 @@ static void draw_touch_points(const struct screen *screen, struct dot *dots,
 		if (i < num) {
 			x = points[i].x / 8;
 			y = points[i].y / 8;
-			if (x > TOUCH_BOX_W - DOT)
-				x = TOUCH_BOX_W - DOT;
-			if (y > TOUCH_BOX_H - DOT)
-				y = TOUCH_BOX_H - DOT;
+			x = min(x, TOUCH_BOX_W - DOT);
+			y = min(y, TOUCH_BOX_H - DOT);
 		}
 		screen_dot(screen, &dots[i], box_x + x, BOX_Y + y, DOT, i < num,
 			   touch_colors[(color_base + i) %
@@ -205,10 +203,8 @@ static int motion_pos(int value, int edge)
 	const int half = (MOTION_BOX - BALL) / 2;
 	int pos = value * half / edge;
 
-	if (pos > half)
-		pos = half;
-	if (pos < -half)
-		pos = -half;
+	pos = min(pos, half);
+	pos = max(pos, -half);
 	return half + pos;
 }
 

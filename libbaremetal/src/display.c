@@ -259,7 +259,7 @@ void display_set_framebuffer(struct display *display, uint32_t paddr,
 		ALIGN(display->config.width, DISPLAY_PITCH_ALIGN);
 
 	display->config.addr = paddr;
-	display->config.pitch = pitch > min_pitch ? pitch : min_pitch;
+	display->config.pitch = max(pitch, min_pitch);
 
 	/* Both banks, so the buffer shows whichever bank is on screen */
 	display_load_bank(display, IFTU_PLANE_A, IFTU_BANK_0);
