@@ -113,6 +113,7 @@ enum hdmi_hotplug_event {
  */
 #define HDMI_CEC_FRAME_SIZE 16
 
+/* Returns -1 when syscon or the chip does not answer */
 int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 

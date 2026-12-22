@@ -274,11 +274,11 @@ static const uint8_t adv7533_cec_rx_frame_len[ADV7533_CEC_RX_BUFFER_COUNT] = {
 /* For 2, 3 and 4 lanes */
 static const uint8_t adv7533_clock_div_by_lanes[] = { 6, 4, 3 };
 
-static void hdmi_i2c_write(uint8_t addr, uint8_t reg, uint8_t data)
+static int hdmi_i2c_write(uint8_t addr, uint8_t reg, uint8_t data)
 {
 	const uint8_t buffer[2] = { reg, data };
 
-	i2c_transfer_write(I2C_BUS_HDMI, addr, buffer, sizeof(buffer));
+	return i2c_transfer_write(I2C_BUS_HDMI, addr, buffer, sizeof(buffer));
 }
 
 /* A register reads as 0 when the chip does not answer */
@@ -287,13 +287,19 @@ static uint8_t hdmi_i2c_read(uint8_t addr, uint8_t reg)
 	uint8_t read_buffer = 0;
 	const uint8_t write_buffer = reg;
 
-	i2c_transfer_write_read(I2C_BUS_HDMI, addr, &write_buffer,
-				sizeof(write_buffer), &read_buffer,
-				sizeof(read_buffer));
+	if (i2c_transfer_write_read(I2C_BUS_HDMI, addr, &write_buffer,
+				    sizeof(write_buffer), &read_buffer,
+				    sizeof(read_buffer)) < 0) {
+		return 0;
+	}
 
 	return read_buffer;
 }
 
+/*
+ * Does not report a lost write. A chip that stops answering reads as 0, so the
+ * link never comes up and hdmi_connect() fails.
+ */
 static void hdmi_write(uint8_t reg, uint8_t data)
 {
 	hdmi_i2c_write(HDMI_I2C_ADDR, reg, data);
@@ -363,15 +369,21 @@ int hdmi_init(void)
 {
 	pervasive_cec_clock_out_set_enabled(true);
 
-	syscon_set_hdmi_cdc_hpd(true);
+	if (syscon_set_hdmi_cdc_hpd(true) < 0)
+		return -1;
 
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_HDMI_BRIDGE,
 			   GPIO_PORT_MODE_OUTPUT);
 	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_HDMI_BRIDGE);
 
-	hdmi_write(ADV7533_REG_CEC_I2C_ADDR, HDMI_I2C_CEC_ADDR);
-	hdmi_write(ADV7533_REG_PACKET_I2C_ADDR, HDMI_I2C_PACKET_ADDR);
-	hdmi_write(ADV7533_REG_EDID_I2C_ADDR, HDMI_I2C_EDID_ADDR);
+	if (hdmi_i2c_write(HDMI_I2C_ADDR, ADV7533_REG_CEC_I2C_ADDR,
+			   HDMI_I2C_CEC_ADDR) < 0 ||
+	    hdmi_i2c_write(HDMI_I2C_ADDR, ADV7533_REG_PACKET_I2C_ADDR,
+			   HDMI_I2C_PACKET_ADDR) < 0 ||
+	    hdmi_i2c_write(HDMI_I2C_ADDR, ADV7533_REG_EDID_I2C_ADDR,
+			   HDMI_I2C_EDID_ADDR) < 0) {
+		return -1;
+	}
 
 	return 0;
 }
