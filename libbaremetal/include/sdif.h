@@ -61,9 +61,24 @@ struct sdif_slot {
 	int8_t mode_rev1;
 };
 
+/* Options of sdif_init_flags() */
+/*
+ * Always reset the eMMC host in hardware. Without this, sdif_init() reads its
+ * state first and leaves the reset out when the code that ran before left the
+ * host working. The card is identified again in any case.
+ */
+#define SDIF_INIT_FORCE_RESET (1 << 0)
+/*
+ * Stop the card clock between commands to save power. Not on the WLAN/BT
+ * host, an SDIO card needs the clock for its interrupts.
+ */
+#define SDIF_INIT_GATE_CLOCK  (1 << 1)
+
 /* One host and the card on it, filled in by sdif_init() */
 struct sdif_device {
 	enum sdif_host host;
+	uint32_t flags;	   /* SDIF_INIT_* */
+	bool ready;	   /* The card is up */
 	uint32_t voltages; /* MMC_VDD_* the host supplies */
 	uint32_t version;  /* SD_VERSION() of an SD card, from its SCR */
 	uint32_t ocr;	   /* The MMC or SDIO OCR, MMC_OCR_* and more */
@@ -113,6 +128,9 @@ struct sdif_detect {
 };
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
+/* The same with SDIF_INIT_* options, sdif_init() uses none */
+int sdif_init_flags(struct sdif_device *dev, enum sdif_host host,
+		    uint32_t flags);
 bool sdif_is_card_inserted(enum sdif_host host);
 /* Decode the CID of the card sdif_init() brought up, SD or MMC */
 void sdif_get_cid(const struct sdif_device *dev, struct sdif_cid *cid);

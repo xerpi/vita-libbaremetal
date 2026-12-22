@@ -78,6 +78,8 @@ void pervasive_sdif_clock_enable(int port);
 void pervasive_sdif_clock_disable(int port);
 void pervasive_sdif_reset_disable(int port);
 void pervasive_sdif_reset_enable(int port);
+/* The port has its clock and is out of reset, so its registers answer */
+bool pervasive_sdif_is_running(int port);
 
 /* Clock gate and reset bits of a USB bus, PERVASIVE_USB_* masks */
 void pervasive_usb_clock_enable(int port, uint32_t mask);

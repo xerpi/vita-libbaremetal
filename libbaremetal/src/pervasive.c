@@ -352,6 +352,14 @@ void pervasive_sdif_reset_enable(int port)
 	pervasive_reset_set(PERVASIVE_DEV_SDIF(port), 1);
 }
 
+bool pervasive_sdif_is_running(int port)
+{
+	const uint32_t offset = 4 * PERVASIVE_DEV_SDIF(port);
+
+	return (read32(PERVASIVE_GATE_BASE + offset) & 1) &&
+	       !(read32(PERVASIVE_RESET_BASE + offset) & 1);
+}
+
 void pervasive_usb_clock_enable(int port, uint32_t mask)
 {
 	pervasive_gate_set(PERVASIVE_DEV_USB(port), mask);

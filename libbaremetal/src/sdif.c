@@ -58,6 +58,9 @@
 /* Longest wait for an MMC to program written sectors */
 #define SDIF_PROGRAM_TIMEOUT_MS 2000
 
+/* The 8 clocks after a command before the card clock may stop */
+#define SDIF_CLOCK_GATE_DELAY_US 1
+
 #define SDIF_RESET_HW (1 << 0)
 #define SDIF_RESET_SW (1 << 1)
 
@@ -136,8 +139,9 @@ static void sdif_wait_card_stable(enum sdif_host host)
 }
 
 /* The board's setting for this SoC, before the host is put into reset */
-static void sdif_misc_setup(enum sdif_host host)
+static void sdif_misc_setup(const struct sdif_device *dev)
 {
+	const enum sdif_host host = dev->host;
 	const struct sdif_slot *slot = sdif_slot(host);
 	const uint32_t soc =
 		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
@@ -151,10 +155,31 @@ static void sdif_misc_setup(enum sdif_host host)
 	}
 }
 
-static void sdif_reset_enter(enum sdif_host host)
+/*
+ * Whether the code that ran before left the host working: running, with its
+ * internal clock stable and the card powered. The card clock does not count,
+ * it can be gated between commands.
+ */
+static bool sdif_host_is_up(enum sdif_host host)
 {
+	const uint16_t clock = SDHCI_CLOCK_INT_EN | SDHCI_CLOCK_INT_STABLE;
+
+	/* Without its clock a register read would hang */
+	return pervasive_sdif_is_running(host) &&
+	       (sdhci_readw(host, SDHCI_CLOCK_CONTROL) & clock) == clock &&
+	       (sdhci_readb(host, SDHCI_POWER_CONTROL) & SDHCI_POWER_ON);
+}
+
+static void sdif_reset_enter(const struct sdif_device *dev)
+{
+	const enum sdif_host host = dev->host;
+
+	if (host == SDIF_HOST_EMMC && !(dev->flags & SDIF_INIT_FORCE_RESET) &&
+	    sdif_host_is_up(host)) {
+		return;
+	}
+
 	pervasive_sdif_reset_enable(host);
-	/* TODO: allow skipping this when the eMMC is already set up */
 	if (sdif_hosts[host].secure_reset) {
 		smc(SMC_SECURE_INTERRUPT, SMC_SECURE_INTERRUPT_EMMC_RESET, 0, 0,
 		    0);
@@ -167,8 +192,8 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 	uint32_t enable;
 
 	if (flags & SDIF_RESET_HW) {
-		sdif_misc_setup(host);
-		sdif_reset_enter(host);
+		sdif_misc_setup(dev);
+		sdif_reset_enter(dev);
 
 		pervasive_sdif_reset_disable(host);
 		pervasive_sdif_clock_enable(host);
@@ -216,11 +241,32 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 	return 0;
 }
 
+static void sdif_enable_card_clock(enum sdif_host host, bool enable)
+{
+	uint16_t clock = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
+
+	if (enable)
+		clock |= SDHCI_CLOCK_CARD_EN;
+	else
+		clock &= ~SDHCI_CLOCK_CARD_EN;
+	sdhci_writew(host, clock, SDHCI_CLOCK_CONTROL);
+}
+
+/*
+ * An SDIO card needs its clock to raise interrupts, and any card needs it for
+ * the whole of the slow bring up
+ */
+static bool sdif_gates_clock(const struct sdif_device *dev)
+{
+	return (dev->flags & SDIF_INIT_GATE_CLOCK) && dev->ready &&
+	       !(sdif_slot(dev->host)->cards & SDIF_SLOT_SDIO);
+}
+
 /* Run the card clock at the base clock divided by 2 * divider */
 /* SDIF_ERROR_TIMEOUT when the internal clock does not settle */
 static int sdif_set_clock(enum sdif_host host, uint16_t divider)
 {
-	uint16_t clockctrl, tmp16;
+	uint16_t clockctrl;
 
 	sdhci_writew(host, 0, SDHCI_CLOCK_CONTROL);
 
@@ -237,13 +283,8 @@ static int sdif_set_clock(enum sdif_host host, uint16_t divider)
 		return SDIF_ERROR_TIMEOUT;
 	}
 
-	/*
-	 * Leave the card clock on. TODO: it could be gated between
-	 * commands on every host but WLAN/BT.
-	 */
-	tmp16 = sdhci_readw(host, SDHCI_CLOCK_CONTROL);
-	tmp16 |= SDHCI_CLOCK_CARD_EN;
-	sdhci_writew(host, tmp16, SDHCI_CLOCK_CONTROL);
+	/* It stays on, unless sdif_send_cmd_dma() gates it between commands */
+	sdif_enable_card_clock(host, true);
 	return 0;
 }
 
@@ -399,9 +440,9 @@ static void sdif_adma_fill(struct sdhci_adma2_desc *desc, const void *buf,
 }
 
 /* Send a command, its data through the FIFO or by the ADMA2 table adma */
-static int sdif_send_cmd_dma(enum sdif_host host, struct mmc_cmd *cmd,
-			     const struct mmc_data *data,
-			     const struct sdhci_adma2_desc *adma)
+static int sdif_run_cmd(enum sdif_host host, struct mmc_cmd *cmd,
+			const struct mmc_data *data,
+			const struct sdhci_adma2_desc *adma)
 {
 	unsigned int stat = 0;
 	int ret = 0;
@@ -516,13 +557,36 @@ static int sdif_send_cmd_dma(enum sdif_host host, struct mmc_cmd *cmd,
 		return SDIF_ERROR_COMM;
 }
 
-static int sdif_send_cmd(enum sdif_host host, struct mmc_cmd *cmd,
-			 const struct mmc_data *data)
+/*
+ * Send a command to the card. With the gating on, its clock only runs until
+ * the command and its data are through. The card gets 8 clocks more to finish,
+ * as the SD and MMC specs ask, which is under 1 us at any transfer clock.
+ */
+static int sdif_send_cmd_dma(const struct sdif_device *dev, struct mmc_cmd *cmd,
+			     const struct mmc_data *data,
+			     const struct sdhci_adma2_desc *adma)
 {
-	return sdif_send_cmd_dma(host, cmd, data, nullptr);
+	const enum sdif_host host = dev->host;
+	int ret;
+
+	if (!sdif_gates_clock(dev))
+		return sdif_run_cmd(host, cmd, data, adma);
+
+	sdif_enable_card_clock(host, true);
+	ret = sdif_run_cmd(host, cmd, data, adma);
+	udelay(SDIF_CLOCK_GATE_DELAY_US);
+	sdif_enable_card_clock(host, false);
+
+	return ret;
 }
 
-static int sdif_mmc_go_idle(enum sdif_host host)
+static int sdif_send_cmd(const struct sdif_device *dev, struct mmc_cmd *cmd,
+			 const struct mmc_data *data)
+{
+	return sdif_send_cmd_dma(dev, cmd, data, nullptr);
+}
+
+static int sdif_mmc_go_idle(const struct sdif_device *dev)
 {
 	struct mmc_cmd cmd;
 
@@ -530,12 +594,11 @@ static int sdif_mmc_go_idle(enum sdif_host host)
 	cmd.cmdarg = 0;
 	cmd.resp_type = MMC_RSP_NONE;
 
-	return sdif_send_cmd(host, &cmd, nullptr);
+	return sdif_send_cmd(dev, &cmd, nullptr);
 }
 
 static int sdif_mmc_send_if_cond(struct sdif_device *dev)
 {
-	const enum sdif_host host = dev->host;
 	struct mmc_cmd cmd;
 	int err;
 
@@ -549,7 +612,7 @@ static int sdif_mmc_send_if_cond(struct sdif_device *dev)
 		     SDIF_IF_COND_CHECK;
 	cmd.resp_type = MMC_RSP_R7;
 
-	err = sdif_send_cmd(host, &cmd, nullptr);
+	err = sdif_send_cmd(dev, &cmd, nullptr);
 	if (err)
 		return err;
 
@@ -575,7 +638,7 @@ static int sdif_mmc_read_ext_csd(struct sdif_device *dev)
 		.blocks = 1,
 		.blocksize = sizeof(ext_csd),
 	};
-	const int ret = sdif_send_cmd(dev->host, &cmd, &data);
+	const int ret = sdif_send_cmd(dev, &cmd, &data);
 
 	if (ret)
 		return ret;
@@ -598,7 +661,7 @@ static int sdif_mmc_send_status(const struct sdif_device *dev, uint32_t *status)
 		.cmdarg = dev->rca << 16,
 		.resp_type = MMC_RSP_R1,
 	};
-	const int ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+	const int ret = sdif_send_cmd(dev, &cmd, nullptr);
 
 	*status = cmd.response[0];
 	return ret;
@@ -616,7 +679,7 @@ static int sdif_mmc_switch(const struct sdif_device *dev, uint8_t index,
 	uint32_t status;
 	int ret;
 
-	ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 
@@ -683,7 +746,7 @@ static int sdif_mmc_send_op_cond(struct sdif_device *dev)
 		cmd.cmdidx = MMC_CMD_SEND_OP_COND;
 		cmd.cmdarg = MMC_OCR_ACCESS_SECTOR | dev->voltages;
 		cmd.resp_type = MMC_RSP_R3;
-		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+		ret = sdif_send_cmd(dev, &cmd, nullptr);
 		if (!ret && (cmd.response[0] & MMC_OCR_BUSY)) {
 			dev->ocr = cmd.response[0];
 			return 0;
@@ -701,7 +764,7 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	struct mmc_cmd cmd;
 	int ret;
 
-	ret = sdif_mmc_go_idle(host);
+	ret = sdif_mmc_go_idle(dev);
 	if (ret)
 		return ret;
 
@@ -716,7 +779,7 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_ALL_SEND_CID;
 	cmd.cmdarg = 0;
 	cmd.resp_type = MMC_RSP_R2;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 	memcpy(dev->cid, cmd.response, sizeof(dev->cid));
@@ -724,7 +787,7 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
 	cmd.cmdarg = SDIF_MMC_RCA << 16;
 	cmd.resp_type = MMC_RSP_R1;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 	dev->rca = SDIF_MMC_RCA;
@@ -732,7 +795,7 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SEND_CSD;
 	cmd.cmdarg = dev->rca << 16;
 	cmd.resp_type = MMC_RSP_R2;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 	memcpy(dev->csd, cmd.response, sizeof(dev->csd));
@@ -740,7 +803,7 @@ static int sdif_mmc_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SELECT_CARD;
 	cmd.cmdarg = dev->rca << 16;
 	cmd.resp_type = MMC_RSP_R1;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 
@@ -761,7 +824,7 @@ static int sdif_io_rw_direct(const struct sdif_device *dev, bool write,
 		.cmdarg = SDIO_RW_DIRECT_ARG(write, function, addr, in),
 		.resp_type = MMC_RSP_R5,
 	};
-	const int ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+	const int ret = sdif_send_cmd(dev, &cmd, nullptr);
 
 	if (ret)
 		return ret;
@@ -795,7 +858,7 @@ static int sdif_sdio_send_op_cond(struct sdif_device *dev)
 		.cmdidx = SD_IO_SEND_OP_COND,
 		.resp_type = MMC_RSP_R4,
 	};
-	int ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+	int ret = sdif_send_cmd(dev, &cmd, nullptr);
 
 	if (ret)
 		return ret;
@@ -807,7 +870,7 @@ static int sdif_sdio_send_op_cond(struct sdif_device *dev)
 		cmd.cmdidx = SD_IO_SEND_OP_COND;
 		cmd.cmdarg = voltages;
 		cmd.resp_type = MMC_RSP_R4;
-		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+		ret = sdif_send_cmd(dev, &cmd, nullptr);
 		if (!ret && (cmd.response[0] & SDIO_OCR_READY)) {
 			dev->ocr = cmd.response[0];
 			return 0;
@@ -937,7 +1000,7 @@ static int sdif_sdio_identify(struct sdif_device *dev)
 	struct mmc_cmd cmd;
 	int ret;
 
-	ret = sdif_mmc_go_idle(host);
+	ret = sdif_mmc_go_idle(dev);
 	if (ret)
 		return ret;
 
@@ -953,7 +1016,7 @@ static int sdif_sdio_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
 	cmd.cmdarg = 0;
 	cmd.resp_type = MMC_RSP_R6;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 	dev->rca = cmd.response[0] >> 16;
@@ -961,7 +1024,7 @@ static int sdif_sdio_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SELECT_CARD;
 	cmd.cmdarg = dev->rca << 16;
 	cmd.resp_type = MMC_RSP_R1;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 
@@ -984,14 +1047,14 @@ static int sdif_sd_app_cmd(const struct sdif_device *dev, struct mmc_cmd *cmd,
 		.cmdarg = dev->rca << 16,
 		.resp_type = MMC_RSP_R1,
 	};
-	const int ret = sdif_send_cmd(dev->host, &app, nullptr);
+	const int ret = sdif_send_cmd(dev, &app, nullptr);
 
 	if (ret)
 		return ret;
 	if (!(app.response[0] & SD_STATUS_APP_CMD))
 		return SDIF_ERROR_NOTSUPP;
 
-	return sdif_send_cmd(dev->host, cmd, data);
+	return sdif_send_cmd(dev, cmd, data);
 }
 
 /*
@@ -1122,7 +1185,7 @@ static int sdif_sd_switch(const struct sdif_device *dev, uint8_t mode,
 		.blocksize = SD_SWITCH_STATUS_SIZE,
 	};
 
-	return sdif_send_cmd(dev->host, &cmd, &data);
+	return sdif_send_cmd(dev, &cmd, &data);
 }
 
 /*
@@ -1206,7 +1269,7 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	struct mmc_cmd cmd;
 	int ret;
 
-	ret = sdif_mmc_go_idle(host);
+	ret = sdif_mmc_go_idle(dev);
 	if (ret)
 		return ret;
 
@@ -1225,7 +1288,7 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_ALL_SEND_CID;
 	cmd.cmdarg = 0;
 	cmd.resp_type = MMC_RSP_R2;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 	memcpy(dev->cid, cmd.response, sizeof(dev->cid));
@@ -1235,7 +1298,7 @@ static int sdif_sd_identify(struct sdif_device *dev)
 		cmd.cmdidx = MMC_CMD_SET_RELATIVE_ADDR;
 		cmd.cmdarg = 0;
 		cmd.resp_type = MMC_RSP_R6;
-		ret = sdif_send_cmd(host, &cmd, nullptr);
+		ret = sdif_send_cmd(dev, &cmd, nullptr);
 		if (ret)
 			return ret;
 		dev->rca = cmd.response[0] >> 16;
@@ -1246,7 +1309,7 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SEND_CSD;
 	cmd.cmdarg = dev->rca << 16;
 	cmd.resp_type = MMC_RSP_R2;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 	memcpy(dev->csd, cmd.response, sizeof(dev->csd));
@@ -1258,7 +1321,7 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	cmd.cmdidx = MMC_CMD_SELECT_CARD;
 	cmd.cmdarg = dev->rca << 16;
 	cmd.resp_type = MMC_RSP_R1;
-	ret = sdif_send_cmd(host, &cmd, nullptr);
+	ret = sdif_send_cmd(dev, &cmd, nullptr);
 	if (ret)
 		return ret;
 
@@ -1267,7 +1330,7 @@ static int sdif_sd_identify(struct sdif_device *dev)
 		cmd.cmdidx = MMC_CMD_SET_BLOCKLEN;
 		cmd.cmdarg = SDIF_SECTOR_SIZE;
 		cmd.resp_type = MMC_RSP_R1;
-		ret = sdif_send_cmd(host, &cmd, nullptr);
+		ret = sdif_send_cmd(dev, &cmd, nullptr);
 		if (ret)
 			return ret;
 	}
@@ -1308,6 +1371,12 @@ static int sdif_card_init(struct sdif_device *dev)
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host)
 {
+	return sdif_init_flags(dev, host, 0);
+}
+
+int sdif_init_flags(struct sdif_device *dev, enum sdif_host host,
+		    uint32_t flags)
+{
 	int ret;
 
 	if (host >= SDIF_HOST__MAX)
@@ -1316,6 +1385,7 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 	memset(dev, 0, sizeof(*dev));
 	dev->host = host;
 	dev->dma = true;
+	dev->flags = flags;
 
 	ret = sdif_reset(dev, SDIF_RESET_HW | SDIF_RESET_SW);
 	if (ret)
@@ -1350,6 +1420,9 @@ int sdif_init(struct sdif_device *dev, enum sdif_host host)
 		ret = sdif_card_init(dev);
 		if (ret)
 			return ret;
+		dev->ready = true;
+		if (sdif_gates_clock(dev))
+			sdif_enable_card_clock(host, false);
 	}
 
 	return 0;
@@ -1484,7 +1557,7 @@ static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 		cmd.cmdidx = MMC_CMD_SET_BLOCK_COUNT;
 		cmd.cmdarg = count;
 		cmd.resp_type = MMC_RSP_R1;
-		ret = sdif_send_cmd(dev->host, &cmd, nullptr);
+		ret = sdif_send_cmd(dev, &cmd, nullptr);
 		if (ret)
 			return ret;
 	}
@@ -1496,9 +1569,9 @@ static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 	if (sdif_dma_ok(dev, data->src)) {
 		sdif_adma_fill(dev->dma_desc, data->src,
 			       count * SDIF_SECTOR_SIZE);
-		ret = sdif_send_cmd_dma(dev->host, &cmd, data, dev->dma_desc);
+		ret = sdif_send_cmd_dma(dev, &cmd, data, dev->dma_desc);
 	} else {
-		ret = sdif_send_cmd(dev->host, &cmd, data);
+		ret = sdif_send_cmd(dev, &cmd, data);
 	}
 
 	if (stop) {
@@ -1506,8 +1579,7 @@ static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 			.cmdidx = MMC_CMD_STOP_TRANSMISSION,
 			.resp_type = MMC_RSP_R1B,
 		};
-		const int stop_ret =
-			sdif_send_cmd(dev->host, &stop_cmd, nullptr);
+		const int stop_ret = sdif_send_cmd(dev, &stop_cmd, nullptr);
 
 		if (!ret)
 			ret = stop_ret;
@@ -1619,10 +1691,7 @@ void sdif_power_off(enum sdif_host host)
 	if (host >= SDIF_HOST__MAX)
 		return;
 
-	sdhci_writew(host,
-		     sdhci_readw(host, SDHCI_CLOCK_CONTROL) &
-			     ~SDHCI_CLOCK_CARD_EN,
-		     SDHCI_CLOCK_CONTROL);
+	sdif_enable_card_clock(host, false);
 	sdhci_writeb(host,
 		     sdhci_readb(host, SDHCI_POWER_CONTROL) & ~SDHCI_POWER_ON,
 		     SDHCI_POWER_CONTROL);
