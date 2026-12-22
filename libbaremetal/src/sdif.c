@@ -218,9 +218,11 @@ static int sdif_reset(struct sdif_device *dev, int flags)
 
 	if (flags & SDIF_RESET_SW) {
 		sdhci_writeb(host, SDHCI_RESET_ALL, SDHCI_SOFTWARE_RESET);
-		POLL_UNTIL(!(sdhci_readb(host, SDHCI_SOFTWARE_RESET) &
-			     SDHCI_RESET_ALL),
-			   POLL_TRIES);
+		if (!POLL_UNTIL(!(sdhci_readb(host, SDHCI_SOFTWARE_RESET) &
+				  SDHCI_RESET_ALL),
+				POLL_TRIES)) {
+			return SDIF_ERROR_TIMEOUT;
+		}
 
 		sdhci_writeb(host, SDHCI_TIMEOUT_MAX, SDHCI_TIMEOUT_CONTROL);
 
