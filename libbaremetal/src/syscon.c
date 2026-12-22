@@ -58,11 +58,15 @@ static void syscon_wait_since_transfer(uint32_t us)
 		;
 }
 
-static void syscon_raw_write(const uint8_t *packet, size_t size)
+static bool syscon_raw_write(const uint8_t *packet, size_t size)
 {
+	bool ok;
+
 	gpio_port_clear(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
-	spi_write(SPI_BUS_SYSCON, packet, size);
+	ok = spi_write(SPI_BUS_SYSCON, packet, size);
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_SYSCON_OUT);
+
+	return ok;
 }
 
 /* Returns how many bytes syscon sent, or -1 if it never answered */
@@ -127,6 +131,7 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 	size_t length, i;
 	int received, data_size, tries = SYSCON_MAX_TRIES;
 	uint8_t sum, result;
+	bool sent;
 
 	if (params_size > SYSCON_PARAMS_MAX_SIZE ||
 	    reply_size > SYSCON_REPLY_MAX_SIZE) {
@@ -153,8 +158,11 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 					   : SYSCON_PACKET_DELAY_US);
 
 	do {
-		syscon_raw_write(tx, tx_size + 1);
+		sent = syscon_raw_write(tx, tx_size + 1);
+		/* Read even after a failed write, that ends the transfer */
 		received = syscon_raw_read(rx, sizeof(rx));
+		if (!sent)
+			return -1;
 		received = min(received, (int)sizeof(rx));
 		data_size = syscon_check_reply(rx, received);
 		if (data_size < 0)

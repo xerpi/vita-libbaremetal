@@ -186,10 +186,11 @@ bool spi_transfer_stop(enum spi_bus bus)
  * Send size bytes, padding the last word with zero. The transfer starts once
  * all the words are in the TX FIFO.
  */
-void spi_write(enum spi_bus bus, const void *buffer, size_t size)
+bool spi_write(enum spi_bus bus, const void *buffer, size_t size)
 {
 	void *base = spi_bases[bus];
 	const uint8_t *data = buffer;
+	bool ok = true;
 	size_t i;
 
 	spi_rx_drain(bus);
@@ -203,17 +204,20 @@ void spi_write(enum spi_bus bus, const void *buffer, size_t size)
 		if (i + 1 < size)
 			word |= (uint32_t)data[i + 1] << 8;
 
-		spi_tx_push(bus, word);
+		ok &= spi_tx_push(bus, word);
 	}
 
 	spi_transfer_start(bus, SPI_CONTROL_PLAIN);
 	read32(base + SPI_REG_START);
 	dsb();
+
+	return ok;
 }
 
 /*
  * Empty the RX FIFO into buffer and end the transfer. Returns how many bytes
- * were received, which can be more than size: the rest is dropped.
+ * were received, which can be more than size: the rest is dropped. Returns 0
+ * when the transfer does not end.
  */
 size_t spi_read(enum spi_bus bus, void *buffer, size_t size)
 {
@@ -229,9 +233,7 @@ size_t spi_read(enum spi_bus bus, void *buffer, size_t size)
 		i += 2;
 	}
 
-	spi_transfer_stop(bus);
-
-	return i;
+	return spi_transfer_stop(bus) ? i : 0;
 }
 
 static bool spi_clear_fifos(void *base)

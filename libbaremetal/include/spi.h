@@ -59,9 +59,10 @@ bool spi_transfer_stop(enum spi_bus bus);
 
 /*
  * Plain transfers: the data goes through the FIFOs as little endian 16 bit
- * words.
+ * words. spi_write() returns false when the TX FIFO stays full, spi_read() how
+ * many bytes came in, or 0 when the transfer does not end.
  */
-void spi_write(enum spi_bus bus, const void *buffer, size_t size);
+bool spi_write(enum spi_bus bus, const void *buffer, size_t size);
 size_t spi_read(enum spi_bus bus, void *buffer, size_t size);
 
 /*
