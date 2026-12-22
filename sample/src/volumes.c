@@ -31,20 +31,19 @@ static const char *part_format_name(enum part_format format)
 }
 
 /* Probe the file system at sector of a device, and describe it for the log */
-static int describe_fs(const struct fat_disk *device, uint32_t sector,
-		       struct part_fs_info *fs, char *text, size_t size)
+static void describe_fs(const struct fat_disk *device, uint32_t sector,
+			struct part_fs_info *fs, char *text, size_t size)
 {
-	int ret = device->read(device->ctx, sector, PART_FS_PROBE_SECTORS,
-			       part_buf);
+	const int ret = device->read(device->ctx, sector, PART_FS_PROBE_SECTORS,
+				     part_buf);
 
 	if (ret) {
 		memset(fs, 0, sizeof(*fs));
 		snprintf(text, size, "read failed: %d", ret);
-		return ret;
+		return;
 	}
 
-	ret = part_probe_fs(part_buf, fs);
-	if (ret) {
+	if (part_probe_fs(part_buf, fs)) {
 		snprintf(text, size, "no file system");
 	} else {
 		snprintf(text, size,
@@ -53,7 +52,6 @@ static int describe_fs(const struct fat_disk *device, uint32_t sector,
 			 fs->cluster_size, fs->label[0] ? ", label " : "",
 			 fs->label);
 	}
-	return ret;
 }
 
 /* Log the start of the root directory of the mounted volume */

@@ -278,8 +278,11 @@ static void udc_detach(struct udc *udc, enum udc_state state)
 	udc->stats.detaches++;
 }
 
-/* Clock the controller, bring the PHY up and go on the bus */
-static int udc_attach(struct udc *udc)
+/*
+ * Clock the controller, bring the PHY up and go on the bus. When the PHY does
+ * not come up it stays detached, and the next udc_poll() tries again.
+ */
+static void udc_attach(struct udc *udc)
 {
 	pervasive_usb_reset_enable(udc->bus, PERVASIVE_USB_PHY);
 	pervasive_usb_set_port_control(udc->bus, PERVASIVE_USB_PORT_CONTROL_ON);
@@ -292,7 +295,7 @@ static int udc_attach(struct udc *udc)
 			   UDC_PHY_TIMEOUT_MS)) {
 		udc->stats.phy_errors++;
 		usb_phy_park(&udc->phy);
-		return UDC_ERROR_PHY;
+		return;
 	}
 
 	udc_write(udc, UDC_INTERRUPT_MASK_ALL_BUT_0, UDC_REG_INTERRUPT_MASK);
@@ -316,8 +319,6 @@ static int udc_attach(struct udc *udc)
 	udc->host_checked = false;
 	usb_phy_set_bus_reset(&udc->phy, true);
 	udc->stats.attaches++;
-
-	return 0;
 }
 
 int udc_init(struct udc *udc, enum udc_bus bus, const struct udc_driver *driver)

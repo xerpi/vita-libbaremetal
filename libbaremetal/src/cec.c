@@ -148,14 +148,14 @@ static void cec_tx_step(struct cec_device *cec)
 	}
 }
 
-/* Queue a frame, -1 when the queue is full */
-static int cec_send(struct cec_device *cec, uint8_t to, const uint8_t *msg,
-		    uint32_t len)
+/* Queue a frame, dropped when the queue is full */
+static void cec_send(struct cec_device *cec, uint8_t to, const uint8_t *msg,
+		     uint32_t len)
 {
 	struct cec_frame *frame;
 
 	if (cec->tx_count == CEC_TX_QUEUE_SIZE || len + 1 > HDMI_CEC_FRAME_SIZE)
-		return -1;
+		return;
 
 	frame = &cec->tx_queue[(cec->tx_first + cec->tx_count) %
 			       CEC_TX_QUEUE_SIZE];
@@ -165,7 +165,6 @@ static int cec_send(struct cec_device *cec, uint8_t to, const uint8_t *msg,
 	cec->tx_count++;
 
 	cec_tx_step(cec);
-	return 0;
 }
 
 /* The physical address in the HDMI vendor block of a CEA extension */

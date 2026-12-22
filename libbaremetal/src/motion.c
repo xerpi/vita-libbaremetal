@@ -204,18 +204,13 @@ static int icm20608_read(uint8_t reg)
 	return rx[1];
 }
 
-static int icm20608_write_settings(void)
+/* icm20608_check_settings() finds out whether they went in */
+static void icm20608_write_settings(void)
 {
-	size_t i;
-
-	for (i = 0; i < ARRAY_SIZE(icm20608_settings); i++) {
-		if (icm20608_write(icm20608_settings[i].reg,
-				   icm20608_settings[i].value) < 0) {
-			return -1;
-		}
+	for (size_t i = 0; i < ARRAY_SIZE(icm20608_settings); i++) {
+		icm20608_write(icm20608_settings[i].reg,
+			       icm20608_settings[i].value);
 	}
-
-	return 0;
 }
 
 static bool icm20608_check_settings(void)

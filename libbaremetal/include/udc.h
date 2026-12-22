@@ -25,7 +25,6 @@ enum udc_bus {
 
 #define UDC_ERROR_ARGUMENT -1
 #define UDC_ERROR_TIMEOUT  -2 /* A controller command did not complete */
-#define UDC_ERROR_PHY	   -3 /* The PHY did not come up */
 #define UDC_ERROR_BUSY	   -4 /* The endpoint is still moving data */
 #define UDC_ERROR_STATE	   -5 /* Not configured, or the endpoint is off */
 
