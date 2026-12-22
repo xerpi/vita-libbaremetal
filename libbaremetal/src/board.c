@@ -97,6 +97,14 @@ static const struct {
 
 static struct board board;
 
+static enum display_type board_display(void)
+{
+	if (sysroot_model_is_dolce())
+		return DISPLAY_TYPE_HDMI;
+
+	return sysroot_panel_is_lcd() ? DISPLAY_TYPE_LCD : DISPLAY_TYPE_OLED;
+}
+
 /* The late Vita 2000 boards have the sensor itself on the SPI bus */
 static enum motion_sensor board_motion_sensor(void)
 {
@@ -209,6 +217,7 @@ void board_init(const struct kbl_param *kbl_param)
 	const bool vita2k_or_later = sysroot_model_is_vita2k_or_later();
 
 	board = (struct board){
+		.display = board_display(),
 		.has_battery = !dolce,
 		.i2c_speed = vita2k_or_later ? BOARD_I2C_SPEED_LATE
 					     : BOARD_I2C_SPEED_EARLY,

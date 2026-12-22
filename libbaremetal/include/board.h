@@ -3,6 +3,7 @@
 #define BOARD_H
 
 #include <stdint.h>
+#include "display.h"
 #include "lcd.h"
 #include "motion.h"
 #include "msif.h"
@@ -17,6 +18,7 @@ struct kbl_param;
  * values as they are. Only board.c knows which models they belong to.
  */
 struct board {
+	enum display_type display; /* What display_init() starts */
 	bool has_battery;
 	uint8_t i2c_speed; /* SPEED register of the I2C controllers */
 	enum motion_sensor motion;
