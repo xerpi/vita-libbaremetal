@@ -37,15 +37,23 @@
 #define I2C_INT_EVENTS \
 	(I2C_INT_DONE | I2C_INT_NACK | I2C_INT_STOP | I2C_INT_RESTART)
 
+/* Bytes each FIFO holds, and the most one command moves */
+#define I2C_FIFO_SIZE 64
+
 #define I2C_FIFO_RESET 1
 
 /* Commands, with the byte count in bits 8 and up */
 #define I2C_CMD_COUNT(n) ((n) << 8)
 #define I2C_CMD_WRITE	 0x02
+#define I2C_CMD_READ	 0x03
 #define I2C_CMD_STOP	 0x04
 #define I2C_CMD_RESTART	 0x05
 #define I2C_CMD_INIT	 0x07
-#define I2C_CMD_READ	 0x13
+
+/* Go on with the write or read before, without a start and an address */
+#define I2C_CMD_CONTINUE BIT(3)
+/* NACK the last byte of a read, else it goes on with another read command */
+#define I2C_CMD_NACK	 BIT(4)
 
 static void *const i2c_bases[] = {
 	[I2C_BUS_0] = I2C0_BASE,
@@ -85,16 +93,49 @@ static bool i2c_command(void *base, uint32_t cmd)
 	return !(status & (I2C_INT_NACK | I2C_INT_ERRORS));
 }
 
-static void i2c_push(void *base, const uint8_t *buffer, size_t size)
+static bool i2c_write_data(void *base, const uint8_t *data, size_t size)
 {
-	for (size_t i = 0; i < size; i++)
-		write32(buffer[i], base + I2C_REG_TX_FIFO);
+	uint32_t cmd = I2C_CMD_WRITE;
+
+	while (size) {
+		const size_t part = size < I2C_FIFO_SIZE ? size : I2C_FIFO_SIZE;
+
+		for (size_t i = 0; i < part; i++)
+			write32(data[i], base + I2C_REG_TX_FIFO);
+		if (!i2c_command(base, I2C_CMD_COUNT(part) | cmd))
+			return false;
+
+		cmd |= I2C_CMD_CONTINUE;
+		data += part;
+		size -= part;
+	}
+
+	return true;
 }
 
-static void i2c_pull(const void *base, uint8_t *buffer, size_t size)
+static bool i2c_read_data(void *base, uint8_t *data, size_t size)
 {
-	for (size_t i = 0; i < size; i++)
-		buffer[i] = read32(base + I2C_REG_RX_FIFO);
+	uint32_t cmd = I2C_CMD_READ;
+
+	while (size) {
+		size_t part = size < I2C_FIFO_SIZE ? size : I2C_FIFO_SIZE;
+
+		/* A read command that continues takes 2 bytes or more */
+		if (size - part == 1)
+			part--;
+		if (part == size)
+			cmd |= I2C_CMD_NACK;
+		if (!i2c_command(base, I2C_CMD_COUNT(part) | cmd))
+			return false;
+		for (size_t i = 0; i < part; i++)
+			data[i] = read32(base + I2C_REG_RX_FIFO);
+
+		cmd |= I2C_CMD_CONTINUE;
+		data += part;
+		size -= part;
+	}
+
+	return true;
 }
 
 void i2c_init_bus(enum i2c_bus bus)
@@ -122,9 +163,11 @@ int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
 	void *base = i2c_bases[bus];
 	bool ok;
 
+	if (!size)
+		return -1;
+
 	i2c_start(base, addr);
-	i2c_push(base, buffer, size);
-	ok = i2c_command(base, I2C_CMD_COUNT(size) | I2C_CMD_WRITE);
+	ok = i2c_write_data(base, buffer, size);
 	/* Also after a failure, to free the bus */
 	ok &= i2c_command(base, I2C_CMD_STOP);
 
@@ -136,10 +179,11 @@ int i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer, size_t size)
 	void *base = i2c_bases[bus];
 	bool ok;
 
+	if (!size)
+		return -1;
+
 	i2c_start(base, addr);
-	ok = i2c_command(base, I2C_CMD_COUNT(size) | I2C_CMD_READ);
-	if (ok)
-		i2c_pull(base, buffer, size);
+	ok = i2c_read_data(base, buffer, size);
 	ok &= i2c_command(base, I2C_CMD_STOP);
 
 	return ok ? 0 : -1;
@@ -152,13 +196,13 @@ int i2c_transfer_write_read(enum i2c_bus bus, uint8_t addr,
 	void *base = i2c_bases[bus];
 	bool ok;
 
+	if (!write_size || !read_size)
+		return -1;
+
 	i2c_start(base, addr);
-	i2c_push(base, write_buffer, write_size);
-	ok = i2c_command(base, I2C_CMD_COUNT(write_size) | I2C_CMD_WRITE) &&
+	ok = i2c_write_data(base, write_buffer, write_size) &&
 	     i2c_command(base, I2C_CMD_RESTART) &&
-	     i2c_command(base, I2C_CMD_COUNT(read_size) | I2C_CMD_READ);
-	if (ok)
-		i2c_pull(base, read_buffer, read_size);
+	     i2c_read_data(base, read_buffer, read_size);
 	ok &= i2c_command(base, I2C_CMD_STOP);
 
 	return ok ? 0 : -1;
