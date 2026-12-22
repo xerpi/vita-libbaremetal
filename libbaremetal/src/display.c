@@ -142,12 +142,13 @@ static void display_iftu_setup(const struct display *display, bool interlaced)
 }
 
 /* Feed the pixel clock, take the DSI head out of reset and start the video */
-static void display_start_dsi(enum dsi_head head, uint32_t vic,
-			      uint32_t start_mode)
+static int display_start_dsi(enum dsi_head head, uint32_t vic,
+			     uint32_t start_mode)
 {
 	uint32_t pixelclock;
 
-	dsi_get_vic_pixel_clock(vic, 24, &pixelclock);
+	if (dsi_get_vic_pixel_clock(vic, 24, &pixelclock) < 0)
+		return -1;
 
 	/*
 	 * A head still running, from an earlier payload for example, stalls
@@ -164,26 +165,29 @@ static void display_start_dsi(enum dsi_head head, uint32_t vic,
 	pervasive_dsi_clock_enable(head, PERVASIVE_DSI_CLOCK_ALL);
 	pervasive_dsi_reset_disable(head, PERVASIVE_DSI_RESET_ALL);
 
-	dsi_start_master(head, vic);
-	dsi_start_display(head, vic, start_mode);
+	if (dsi_start_master(head, vic) < 0)
+		return -1;
+	return dsi_start_display(head, vic, start_mode);
 }
 
 static int display_start_oled(struct display *display, uint32_t vic)
 {
-	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
+	if (display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1) < 0)
+		return -1;
 	return oled_init(&display->oled);
 }
 
 static int display_start_lcd(struct display *display, uint32_t vic)
 {
-	display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1);
+	if (display_start_dsi(DSI_HEAD_OLED_LCD, vic, 1) < 0)
+		return -1;
 	return lcd_init(&display->lcd);
 }
 
 static int display_start_hdmi(uint32_t vic)
 {
-	display_start_dsi(DSI_HEAD_HDMI, vic, 0);
-	hdmi_init();
+	if (display_start_dsi(DSI_HEAD_HDMI, vic, 0) < 0 || hdmi_init() < 0)
+		return -1;
 
 	if (!hdmi_get_hpd_state())
 		return -1;
@@ -192,16 +196,17 @@ static int display_start_hdmi(uint32_t vic)
 }
 
 /* The framebuffer size of the mode and the planes of its bus */
-static void display_setup(struct display *display, enum iftu_bus bus,
-			  uint32_t vic)
+static int display_setup(struct display *display, enum iftu_bus bus,
+			 uint32_t vic)
 {
-	uint32_t width = 0, height = 0;
+	uint32_t width, height;
 	struct dsi_timing timing;
-	bool interlaced;
 
 	/* Only valid once the panel is set, the LCD has its own timings */
-	dsi_get_vic_resolution(vic, &width, &height);
-	interlaced = dsi_get_vic_timing(vic, &timing) == 0 && timing.interlaced;
+	if (dsi_get_vic_resolution(vic, &width, &height) < 0 ||
+	    dsi_get_vic_timing(vic, &timing) < 0) {
+		return -1;
+	}
 
 	display->config.addr = 0;
 	display->config.pitch = ALIGN(width, DISPLAY_PITCH_ALIGN);
@@ -209,7 +214,9 @@ static void display_setup(struct display *display, enum iftu_bus bus,
 	display->config.height = height;
 	display->bus = bus;
 
-	display_iftu_setup(display, interlaced);
+	display_iftu_setup(display, timing.interlaced);
+
+	return 0;
 }
 
 int display_init_hdmi(struct display *display, uint32_t vic)
@@ -223,7 +230,8 @@ int display_init_hdmi(struct display *display, uint32_t vic)
 	ret = display_start_hdmi(vic);
 	display->type = DISPLAY_TYPE_HDMI;
 	display->brightness = 0;
-	display_setup(display, IFTU_BUS_HDMI, vic);
+	if (display_setup(display, IFTU_BUS_HDMI, vic) < 0)
+		return -1;
 	return ret;
 }
 
@@ -248,7 +256,8 @@ int display_init(struct display *display, enum display_type type)
 		return display_init_hdmi(display, DSI_VIC_720P60);
 	}
 
-	display_setup(display, IFTU_BUS_OLED_LCD, vic);
+	if (display_setup(display, IFTU_BUS_OLED_LCD, vic) < 0)
+		return -1;
 	return ret;
 }
 
