@@ -3,7 +3,7 @@
 #define USB_HOST_H
 
 #include <stdint.h>
-#include <baremetal/ehci.h>
+#include <baremetal/usb_bus.h>
 #include <baremetal/usb_device.h>
 #include "screen.h"
 
@@ -14,9 +14,9 @@
 struct usb_host_port {
 	const char *label;
 	enum screen_line line;
-	enum ehci_bus bus;
-	struct ehci ehci;
-	int ret; /* From ehci_init() */
+	enum ehci_bus number;
+	struct usb_bus bus;
+	int ret; /* From usb_bus_init() */
 	bool on;
 	struct usb_device device;
 	bool has_device; /* The device answered */

@@ -15,10 +15,10 @@
  *
  * This driver powers a controller up and down, drives the root port and moves
  * data on control and bulk endpoints. It has no periodic schedule, so no
- * interrupt and isochronous endpoints, and it does not drive the OHCI, so a
- * full or low speed device is handed over and left there. With no interrupts,
- * ehci_port_poll() has to be called often to follow the devices coming and
- * going.
+ * interrupt and isochronous endpoints. A full or low speed device is handed
+ * over to the OHCI, see ohci.h, and usb_bus.h has both as one. With no
+ * interrupts, ehci_port_poll() has to be called often to follow the devices
+ * coming and going.
  *
  * The controller reads struct ehci and struct ehci_pipe from memory and moves
  * the data by itself, so both and the buffers have to be in memory it reaches

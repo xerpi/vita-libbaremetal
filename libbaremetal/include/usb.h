@@ -58,7 +58,11 @@
 #define USB_DT_QUALIFIER_SIZE 10
 
 /* The packet size of endpoint 0 of every high speed device, section 5.5.3 */
-#define USB_MAX_PACKET_SIZE0_HS 64
+#define USB_MAX_PACKET_SIZE0_HS	       64
+/* The smallest one, and that of every low speed device */
+#define USB_MIN_PACKET_SIZE0	       8
+/* Where max_packet_size0 is in the device descriptor */
+#define USB_DT_DEVICE_MAX_PACKET_SIZE0 7
 
 #define USB_CONFIG_ATT_ONE	 0x80
 #define USB_CONFIG_ATT_SELFPOWER 0x40

@@ -10,41 +10,44 @@
 #define USB_HOST_ADDRESS     1
 #define USB_HOST_STRING_SIZE 32
 
-static const char *const usb_host_port_states[] = {
-	[EHCI_PORT_OFF] = "port off",
-	[EHCI_PORT_EMPTY] = "no device",
-	[EHCI_PORT_DEBOUNCE] = "device settling",
-	[EHCI_PORT_RESETTING] = "resetting the port",
-	[EHCI_PORT_RECOVERY] = "reset done",
-	[EHCI_PORT_ENABLED] = "high speed device",
-	[EHCI_PORT_COMPANION] = "full or low speed device, on the OHCI",
-	[EHCI_PORT_ERROR] = "port reset failed",
+static const char *const usb_host_states[] = {
+	[USB_BUS_OFF] = "port off",
+	[USB_BUS_EMPTY] = "no device",
+	[USB_BUS_CONNECTING] = "connecting",
+	[USB_BUS_READY] = "device ready",
+	[USB_BUS_ERROR] = "port reset failed",
+};
+
+static const char *const usb_host_speeds[] = {
+	[USB_SPEED_LOW] = "low speed",
+	[USB_SPEED_FULL] = "full speed",
+	[USB_SPEED_HIGH] = "high speed",
 };
 
 static void usb_host_port_init(struct usb_host_port *port, const char *label,
-			       enum screen_line line, enum ehci_bus bus)
+			       enum screen_line line, enum ehci_bus number)
 {
 	struct ehci_info info;
 
 	port->label = label;
 	port->line = line;
-	port->bus = bus;
-	port->ret = ehci_init(&port->ehci, bus);
+	port->number = number;
+	port->ret = usb_bus_init(&port->bus, number);
 	if (port->ret < 0) {
-		LOG("%s: bus %d init failed: %d\n", label, bus, port->ret);
+		LOG("%s: bus %d init failed: %d\n", label, number, port->ret);
 		return;
 	}
 	port->on = true;
 
-	ehci_get_info(&port->ehci, &info);
+	ehci_get_info(&port->bus.ehci, &info);
 	LOG("%s: bus %d EHCI %x.%02x, %u port, %u companion, OHCI revision "
 	    "0x%02" PRIX32 ", HCSPARAMS 0x%08" PRIX32 " HCCPARAMS 0x%08" PRIX32
 	    "\n",
-	    label, bus, info.version >> 8, info.version & 0xFF, info.ports,
+	    label, number, info.version >> 8, info.version & 0xFF, info.ports,
 	    info.companions, info.ohci_revision, info.hcsparams,
 	    info.hccparams);
 
-	ehci_port_set_power(&port->ehci, 0, true);
+	usb_bus_set_power(&port->bus, true);
 }
 
 void usb_host_init(struct usb_host *host)
@@ -71,7 +74,7 @@ static void usb_host_identify(struct usb_host_port *port)
 	struct usb_device *dev = &port->device;
 	const struct usb_device_descriptor *desc = &dev->descriptor;
 	char maker[USB_HOST_STRING_SIZE], product[USB_HOST_STRING_SIZE];
-	const int ret = usb_device_init(dev, &port->ehci, USB_HOST_ADDRESS);
+	const int ret = usb_device_init(dev, &port->bus, USB_HOST_ADDRESS);
 
 	if (ret < 0) {
 		snprintf(port->name, sizeof(port->name),
@@ -88,8 +91,9 @@ static void usb_host_identify(struct usb_host_port *port)
 			      sizeof(product));
 	snprintf(port->name, sizeof(port->name), "%04X:%04X %s %s",
 		 desc->vendor_id, desc->product_id, maker, product);
-	LOG("%s: %s, USB %x.%02x, class 0x%02X\n", port->label, port->name,
-	    desc->bcd_usb >> 8, desc->bcd_usb & 0xFF, desc->device_class);
+	LOG("%s: %s, %s, USB %x.%02x, class 0x%02X\n", port->label, port->name,
+	    usb_host_speeds[port->bus.speed], desc->bcd_usb >> 8,
+	    desc->bcd_usb & 0xFF, desc->device_class);
 }
 
 static void usb_host_forget(struct usb_host_port *port)
@@ -103,25 +107,25 @@ static void usb_host_forget(struct usb_host_port *port)
 static void usb_host_port_poll(struct screen *screen,
 			       struct usb_host_port *port)
 {
-	enum ehci_port_state old, state;
+	enum usb_bus_state old, state;
 
 	if (!port->on) {
 		screen_text(screen, port->line, "init failed: %d", port->ret);
 		return;
 	}
 
-	old = port->ehci.port[0].state;
-	state = ehci_port_poll(&port->ehci, 0);
+	old = port->bus.state;
+	state = usb_bus_poll(&port->bus);
 	if (state != old) {
 		LOG("%s: %s, PORTSC 0x%08" PRIX32 "\n", port->label,
-		    usb_host_port_states[state],
-		    ehci_port_status(&port->ehci, 0));
+		    usb_host_states[state],
+		    ehci_port_status(&port->bus.ehci, 0));
 		usb_host_forget(port);
-		if (state == EHCI_PORT_ENABLED)
+		if (state == USB_BUS_READY)
 			usb_host_identify(port);
 	}
 	screen_text(screen, port->line, "%s",
-		    port->name[0] ? port->name : usb_host_port_states[state]);
+		    port->name[0] ? port->name : usb_host_states[state]);
 }
 
 void usb_host_poll(struct screen *screen, struct usb_host *host)
@@ -136,7 +140,7 @@ static void usb_host_port_fini(struct usb_host_port *port)
 		return;
 
 	usb_host_forget(port);
-	ehci_fini(&port->ehci);
+	usb_bus_fini(&port->bus);
 	port->on = false;
 }
 
