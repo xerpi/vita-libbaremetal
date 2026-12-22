@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "syscon.h"
+#include "board.h"
 #include "pervasive.h"
 #include "spi.h"
 #include "gpio.h"
@@ -7,7 +8,6 @@
 #include "smc.h"
 #include "libc.h"
 #include "timer.h"
-#include "sysroot.h"
 
 /* Packet layout */
 #define SYSCON_TX_HEADER_SIZE 3 /* command (16 bits), length */
@@ -494,7 +494,7 @@ int syscon_get_battery(struct syscon_battery *battery)
 
 	/* Boards without a charger, like the PSTV, report a full battery */
 	battery->present = (power_status & SYSCON_POWER_STATUS_BATTERY) &&
-			   !sysroot_model_is_dolce();
+			   board_get()->has_battery;
 	battery->external_power = status & SYSCON_STATUS_EXTERNAL_POWER;
 	/* Only meaningful while external power is connected */
 	battery->charging = battery->external_power &&

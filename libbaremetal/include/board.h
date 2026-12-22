@@ -17,6 +17,7 @@ struct kbl_param;
  * values as they are. Only board.c knows which models they belong to.
  */
 struct board {
+	bool has_battery;
 	uint8_t i2c_speed; /* SPEED register of the I2C controllers */
 	enum motion_sensor motion;
 	struct msif_config msif;
