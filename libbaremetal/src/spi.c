@@ -10,7 +10,7 @@
 #define SPI_REG_RX_FIFO	      0x00
 #define SPI_REG_TX_FIFO	      0x04
 #define SPI_REG_CONTROL	      0x08
-/* Bus clock divider, the formula is unknown */
+/* The bus clock is 48 MHz / 2^n, n from 0 to 7 */
 #define SPI_REG_CLOCK_DIV     0x0C
 #define SPI_REG_START	      0x10
 #define SPI_REG_FORMAT	      0x14
@@ -19,6 +19,7 @@
 #define SPI_REG_INT_STATUS    0x24 /* Write 1 to clear */
 #define SPI_REG_RX_FIFO_LEVEL 0x28
 #define SPI_REG_TX_FIFO_LEVEL 0x2C
+/* The TX FIFO holds 128 words, stop one short of it */
 #define SPI_TX_FIFO_FULL      0x7F
 
 /* Set to start a transfer, clear to stop it, reads back the state */

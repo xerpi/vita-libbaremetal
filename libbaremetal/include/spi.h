@@ -16,18 +16,19 @@ enum spi_bus {
 
 /*
  * CONTROL values: plain transfers, the panel bus (MIPI DBI) and full duplex
- * byte transfers
+ * byte transfers. Bit 0 makes the controller drive the clock. Syscon most
+ * likely drives it on its own bus, plain transfers leave the bit clear.
  */
 #define SPI_CONTROL_PLAIN 0
 #define SPI_CONTROL_DBI	  0x30001
 #define SPI_CONTROL_BYTES 0x30001
 
-/* Most bytes spi_transfer() moves at once, what the TX FIFO holds */
+/* Most bytes spi_transfer() moves at once, the TX FIFO holds one more */
 #define SPI_TRANSFER_MAX_SIZE 127
 
-/* Clock dividers for spi_init_dbi(), by panel */
-#define SPI_CLOCK_DIV_OLED 3
-#define SPI_CLOCK_DIV_LCD  4
+/* Clock dividers for spi_init_dbi(), by panel. The clock is 48 MHz / 2^n */
+#define SPI_CLOCK_DIV_OLED 3 /* 6 MHz */
+#define SPI_CLOCK_DIV_LCD  4 /* 3 MHz */
 
 /* The init functions turn the bus clock on, it stays on */
 int spi_init(enum spi_bus bus);

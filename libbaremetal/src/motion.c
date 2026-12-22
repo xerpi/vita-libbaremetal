@@ -62,7 +62,7 @@
 	((SPI_TRANSFER_MAX_SIZE - 1) / ICM20608_FIFO_SAMPLE_SIZE)
 
 /* Bus clock divider for the ICM-20608 */
-#define ICM20608_CLOCK_DIV 3
+#define ICM20608_CLOCK_DIV 3 /* 6 MHz */
 
 #define ICM20608_POWER_UP_MS 100
 #define ICM20608_RESET_MS    100
@@ -71,7 +71,7 @@
 #define ICM20608_INIT_TRIES  2
 
 /* Bus clock divider for the microcontroller */
-#define MOTION_MCU_CLOCK_DIV 6
+#define MOTION_MCU_CLOCK_DIV 6 /* 750 kHz */
 
 /* Reset pulse of the microcontroller, then the time it takes to start */
 #define MOTION_MCU_RESET_MS	2
