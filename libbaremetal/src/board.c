@@ -8,6 +8,13 @@
 #define BOARD_I2C_SPEED_EARLY 5
 #define BOARD_I2C_SPEED_LATE  4
 
+/* Memory card interface config on SoC revision 0 */
+#define BOARD_MSIF_REV0_HANDHELD 0x300
+#define BOARD_MSIF_REV0_DOLCE	 0
+/* And on SoC revision 1, before the Vita 2000 and from it on */
+#define BOARD_MSIF_REV1_EARLY	 0x35000C
+#define BOARD_MSIF_REV1_LATE	 0x7000A
+
 /* The model and the board revision under it */
 #define BOARD_HARDWARE_INFO_BOARD_MASK 0xFFFF00
 
@@ -76,12 +83,19 @@ void board_init(const struct kbl_param *kbl_param)
 {
 	sysroot_init(kbl_param);
 
+	const bool dolce = sysroot_model_is_dolce();
 	const bool vita2k_or_later = sysroot_model_is_vita2k_or_later();
 
 	board = (struct board){
 		.i2c_speed = vita2k_or_later ? BOARD_I2C_SPEED_LATE
 					     : BOARD_I2C_SPEED_EARLY,
 		.motion = board_motion_sensor(),
+		.msif = {
+			.soc_rev0 = dolce ? BOARD_MSIF_REV0_DOLCE
+					  : BOARD_MSIF_REV0_HANDHELD,
+			.soc_rev1 = vita2k_or_later ? BOARD_MSIF_REV1_LATE
+						    : BOARD_MSIF_REV1_EARLY,
+		},
 		.lcd_backlight = board_lcd_backlight(),
 	};
 }

@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include "lcd.h"
 #include "motion.h"
+#include "msif.h"
 
 struct kbl_param;
 
@@ -16,6 +17,7 @@ struct kbl_param;
 struct board {
 	uint8_t i2c_speed; /* SPEED register of the I2C controllers */
 	enum motion_sensor motion;
+	struct msif_config msif;
 	/* Only used on a board with an LCD */
 	struct lcd_backlight_info lcd_backlight;
 };

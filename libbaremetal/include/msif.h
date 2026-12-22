@@ -65,6 +65,12 @@ struct msif_dma_desc {
 	uint32_t control;
 };
 
+/* The interface config the board needs on each SoC revision */
+struct msif_config {
+	uint32_t soc_rev0;
+	uint32_t soc_rev1;
+};
+
 /* The memory card interface, msif_init() fills it in */
 struct msif_device {
 	bool dma; /* Sector transfers by DMA, see msif_set_dma() */

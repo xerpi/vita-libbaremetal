@@ -13,9 +13,9 @@
 
 #include <string.h>
 #include "msif.h"
+#include "board.h"
 #include "pervasive.h"
 #include "syscon.h"
-#include "sysroot.h"
 #include "timer.h"
 #include "utils.h"
 #include "aes.h"
@@ -74,6 +74,10 @@
 
 #define MSIF_SEQ_TIMEOUT_US	   20000000
 #define MSIF_SEQ_CANCEL_TIMEOUT_US 1000000
+
+/* Config bits that stay as they are, on SoC revision 0 and 1 */
+#define MSIF_CONFIG_KEEP_REV0 0xFFFF80FF
+#define MSIF_CONFIG_KEEP_REV1 0xFF00FFF0
 
 /* Card power off and settle times for the power cycle in msif_setup() */
 #define MSIF_POWER_OFF_MS 10
@@ -1197,8 +1201,8 @@ void msif_init(struct msif_device *dev)
 
 int msif_setup(void)
 {
+	const struct msif_config *config = &board_get()->msif;
 	uint32_t soc_revision;
-	uint32_t hw_info_masked;
 	enum ms_media media;
 	int ret;
 
@@ -1221,23 +1225,11 @@ int msif_setup(void)
 
 	soc_revision =
 		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
-	hw_info_masked =
-		sysroot_get_hardware_info() & SYSCON_HARDWARE_INFO_MODEL_MASK;
 
-	if (soc_revision != PERVASIVE_SOC_REVISION_0) {
-		if (soc_revision == PERVASIVE_SOC_REVISION_1) {
-			uint32_t val;
-			if (hw_info_masked < SYSCON_HARDWARE_INFO_MODEL_VITA2K)
-				val = 0x35000C;
-			else
-				val = 0x7000A;
-			msif_update_config(val, 0xFF00FFF0);
-		}
-	} else if (sysroot_model_is_dolce()) {
-		msif_update_config(0, 0xFFFF80FF);
-	} else {
-		msif_update_config(0x300, 0xFFFF80FF);
-	}
+	if (soc_revision == PERVASIVE_SOC_REVISION_0)
+		msif_update_config(config->soc_rev0, MSIF_CONFIG_KEEP_REV0);
+	else if (soc_revision == PERVASIVE_SOC_REVISION_1)
+		msif_update_config(config->soc_rev1, MSIF_CONFIG_KEEP_REV1);
 
 	/* Only Memory Stick PRO storage, older and I/O cards stay serial */
 	if (media != MS_MEDIA_PRO)
