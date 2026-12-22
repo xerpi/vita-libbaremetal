@@ -204,6 +204,17 @@
 
 #define MS_STATUS0_WP 0x01
 
+/* The attributes start with a directory, its numbers are big endian */
+#define MS_ATRB_SIGNATURE	 0xA5C3
+#define MS_ATRB_MAX_ENTRIES	 12
+/* The system information entry, XC cards have one of two IDs for theirs */
+#define MS_ATRB_ID_SYSTEM	 0x10
+#define MS_ATRB_ID_SYSTEM_XC	 0x13
+#define MS_ATRB_ID_SYSTEM_XC_ALT 0x14
+/* The first byte of the system information */
+#define MS_SYSTEM_CLASS_PRO	 0x02
+#define MS_SYSTEM_CLASS_XC	 0x03
+
 /* The ID registers, with the names of Linux include/linux/memstick.h */
 #define MS_TYPE_DUO		0x00
 #define MS_TYPE_PRO		0x01
@@ -267,6 +278,51 @@ struct ms_status_registers {
 	uint8_t class;
 };
 static_assert(sizeof(struct ms_status_registers) == 8);
+
+struct ms_atrb_entry {
+	uint8_t address[4]; /* In bytes from the start of the attributes */
+	uint8_t size[4];
+	uint8_t id;
+	uint8_t reserved[3];
+};
+static_assert(sizeof(struct ms_atrb_entry) == 12);
+
+struct ms_atrb_directory {
+	uint8_t signature[2];
+	uint8_t version[2];
+	uint8_t count;
+	uint8_t reserved[11];
+	struct ms_atrb_entry entries[MS_ATRB_MAX_ENTRIES];
+};
+static_assert(sizeof(struct ms_atrb_directory) == 160);
+
+/* The system information, the capacity sits elsewhere on XC cards */
+struct ms_system_info {
+	uint8_t class;
+	uint8_t reserved0;
+	uint8_t block_size[2]; /* In units */
+	uint8_t block_count[2];
+	union {
+		uint8_t user_block_count[2];
+		uint8_t xc_user_block_count[4];
+	};
+	uint8_t reserved1[2];
+	uint8_t assembly_date[8];
+	uint8_t serial_number[4];
+	uint8_t assembly_maker;
+	uint8_t assembly_model[3];
+	uint8_t memory_maker[2];
+	uint8_t memory_model[2];
+	uint8_t xc_block_size[4]; /* In units */
+	uint8_t vcc;
+	uint8_t vpp;
+	uint8_t controller_number[2];
+	uint8_t controller_function[2];
+	uint8_t start_sector[2];
+	uint8_t unit_size[2]; /* In bytes */
+	uint8_t reserved2[50];
+};
+static_assert(sizeof(struct ms_system_info) == 96);
 
 /* What the card's MAC covers: its response, then the host challenge */
 struct msif_auth_mac1_data {
@@ -1242,18 +1298,120 @@ int msif_setup(void)
 	return msif_auth();
 }
 
-int msif_get_info(struct msif_info *info)
+static int ms_get_write_protected(bool *write_protected)
 {
 	struct ms_status_registers status;
 	const int ret = ms_read_reg(0, &status, sizeof(status));
+
+	if (ret)
+		return ret;
+
+	*write_protected = status.status0 & MS_STATUS0_WP;
+
+	return MSIF_OK;
+}
+
+static bool ms_is_system_info(const struct ms_atrb_entry *entry)
+{
+	return (entry->id == MS_ATRB_ID_SYSTEM ||
+		entry->id == MS_ATRB_ID_SYSTEM_XC ||
+		entry->id == MS_ATRB_ID_SYSTEM_XC_ALT) &&
+	       be_u32_load(entry->size) == sizeof(struct ms_system_info);
+}
+
+/* The byte address of the system information, 0 if the page has none */
+static uint32_t ms_find_system_info(const uint8_t *page)
+{
+	const struct ms_atrb_directory *dir = (const void *)page;
+
+	if (be_u16_load(dir->signature) != MS_ATRB_SIGNATURE ||
+	    dir->count > MS_ATRB_MAX_ENTRIES) {
+		return 0;
+	}
+
+	for (uint8_t i = 0; i < dir->count; i++)
+		if (ms_is_system_info(&dir->entries[i]))
+			return be_u32_load(dir->entries[i].address);
+
+	return 0;
+}
+
+/* The capacity in sectors, 0 when the numbers make no sense */
+static uint32_t ms_decode_capacity(const struct ms_system_info *system)
+{
+	const uint32_t unit_sectors =
+		be_u16_load(system->unit_size) / MSIF_SECTOR_SIZE;
+	uint64_t units;
+
+	if (system->class == MS_SYSTEM_CLASS_PRO) {
+		units = (uint64_t)be_u16_load(system->block_size) *
+			be_u16_load(system->user_block_count);
+	} else if (system->class == MS_SYSTEM_CLASS_XC) {
+		units = (uint64_t)be_u32_load(system->xc_block_size) *
+			be_u32_load(system->xc_user_block_count);
+	} else {
+		return 0;
+	}
+
+	/* A command takes a 32 bit sector number */
+	if (units > UINT32_MAX || units * unit_sectors > UINT32_MAX)
+		return 0;
+
+	return units * unit_sectors;
+}
+
+/* Read the capacity from the attributes, page by page */
+static int ms_get_capacity(uint32_t *sectors)
+{
+	uint8_t page[MSIF_SECTOR_SIZE];
+	struct ms_system_info system;
+	int ret = msif_read_atrb(0, page);
+
+	if (ret)
+		return ret;
+
+	const uint32_t address = ms_find_system_info(page);
+	if (!address)
+		return MSIF_ERROR_UNSUPPORTED;
+
+	const uint32_t offset = address % MSIF_SECTOR_SIZE;
+	const uint32_t left = MSIF_SECTOR_SIZE - offset;
+	const uint32_t first = left < sizeof(system) ? left : sizeof(system);
+	uint32_t index = address / MSIF_SECTOR_SIZE;
+
+	if (index) {
+		ret = msif_read_atrb(index, page);
+		if (ret)
+			return ret;
+	}
+	memcpy(&system, page + offset, first);
+
+	/* It may go on in the next page */
+	if (first < sizeof(system)) {
+		ret = msif_read_atrb(++index, page);
+		if (ret)
+			return ret;
+		memcpy((uint8_t *)&system + first, page,
+		       sizeof(system) - first);
+	}
+
+	*sectors = ms_decode_capacity(&system);
+
+	return *sectors ? MSIF_OK : MSIF_ERROR_UNSUPPORTED;
+}
+
+int msif_get_info(struct msif_info *info)
+{
+	bool write_protected;
+	const int ret = ms_get_write_protected(&write_protected);
 
 	memset(info, 0, sizeof(*info));
 	if (ret)
 		return ret;
 
-	info->write_protected = !!(status.status0 & MS_STATUS0_WP);
+	info->write_protected = write_protected;
 
-	return MSIF_OK;
+	return ms_get_capacity(&info->sectors);
 }
 
 int msif_read_sector(uint32_t sector, void *buff)
@@ -1363,13 +1521,13 @@ int msif_read_sectors(const struct msif_device *dev, uint32_t sector,
 /* MSIF_ERROR_WRITE_PROTECTED when the card status says so */
 static int ms_check_writable(void)
 {
-	struct msif_info info;
-	const int ret = msif_get_info(&info);
+	bool write_protected;
+	const int ret = ms_get_write_protected(&write_protected);
 
 	if (ret)
 		return ret;
 
-	return info.write_protected ? MSIF_ERROR_WRITE_PROTECTED : MSIF_OK;
+	return write_protected ? MSIF_ERROR_WRITE_PROTECTED : MSIF_OK;
 }
 
 int msif_write_sectors(const struct msif_device *dev, uint32_t sector,

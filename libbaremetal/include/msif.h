@@ -33,13 +33,14 @@ enum msif_error {
 	MSIF_ERROR_WRITE_PROTECTED = -6,
 	/* The card failed the authentication, its MAC did not match */
 	MSIF_ERROR_AUTH = -7,
-	/* Not a Memory Stick PRO storage card, msif_setup() stopped */
+	/* Not a Memory Stick PRO storage card, or its attributes are odd */
 	MSIF_ERROR_UNSUPPORTED = -8,
 };
 
-/* What msif_get_info() reads from the card status */
+/* What msif_get_info() reads from the card */
 struct msif_info {
 	uint32_t write_protected;
+	uint32_t sectors; /* The user area, in MSIF_SECTOR_SIZE sectors */
 };
 
 /* What msif_detect_poll() saw on the memory card slot */
@@ -99,9 +100,9 @@ enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
  */
 int msif_setup(void);
 /*
- * Read the card status after msif_setup(). Only write_protected is filled in
- * for now, the other fields read 0. Returns MSIF_OK or a negative enum
- * msif_error.
+ * Read the write protection and the capacity after msif_setup(). Returns
+ * MSIF_OK or a negative enum msif_error, MSIF_ERROR_UNSUPPORTED when the
+ * card's attributes do not give a capacity. The fields not read are 0 then.
  */
 int msif_get_info(struct msif_info *info);
 /*
@@ -148,6 +149,7 @@ int msif_set_dma_descriptors(struct msif_device *dev,
  * at a time.
  */
 void msif_set_dma(struct msif_device *dev, bool enabled);
+/* One page of MSIF_SECTOR_SIZE bytes of the attributes, address counts pages */
 int msif_read_atrb(uint32_t address, void *buff);
 /* size is 32, 64, 128 or 256, else MSIF_ERROR_ARGUMENT */
 int msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
