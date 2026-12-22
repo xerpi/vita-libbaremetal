@@ -271,6 +271,11 @@ static void cdc_acm_set_config(struct udc *udc, uint8_t value)
 
 	udc_ep_enable(udc, CDC_ACM_EP_DATA_IN, USB_ENDPOINT_XFER_BULK,
 		      max_packet, acm->transfer);
+	/*
+	 * A transfer that fills its last packet ends with a zero length one,
+	 * or the host waits for more (USB 2.0 section 5.8.3)
+	 */
+	udc_ep_set_zlp(udc, CDC_ACM_EP_DATA_IN, true);
 	udc_ep_enable(udc, CDC_ACM_EP_DATA_OUT, USB_ENDPOINT_XFER_BULK,
 		      max_packet, acm->transfer);
 	udc_ep_enable(udc, CDC_ACM_EP_NOTIFY_IN, USB_ENDPOINT_XFER_INT,
