@@ -109,7 +109,23 @@ struct pervasive_pixel_clock_entry {
 	const struct pervasive_pixel_clock *clock;
 };
 
-/* PLL coefficients, shared by the clocks below */
+/*
+ * Both PLLs of a pixel clock take the same three words:
+ *   word 0: N - 1 in bits 7:0, K in bits 10:8, M - 1 in bits 31:16
+ *   word 1: D in bits 2:0, P - 1 in bits 15:8
+ *   word 2: does not change the frequency
+ * K and D are indexes into 1, 2, 3, 4, 5, 6, 8, 10.
+ *
+ *   first PLL = 27 MHz * N * K / (M * P), or 27 MHz when it is not used
+ *   frequency = first PLL * N * K / (M * P) / 4
+ *   pixel frequency = frequency / (4, 5, 6 or 7.5), chosen with source 0 to 3
+ *
+ * D sits inside the loop and does not change the output. The oscillator runs
+ * at input * N * K * D / M, from 770 to 1510 MHz in this table. All of this
+ * was measured on a PS TV with the hardware timers.
+ */
+
+/* First PLL, shared by the clocks below */
 /* clang-format off */
 static const uint32_t pervasive_pll_0[3] = {0x17, 0xB01, 0x4180301};
 static const uint32_t pervasive_pll_1[3] = {0x4C074C, 0x904, 0x10180301};
