@@ -1634,7 +1634,7 @@ void msif_detect_init(struct msif_detect *detect)
 					      : MSIF_CARD_EMPTY);
 }
 
-enum msif_detect_state msif_detect_poll(struct msif_detect *detect)
+void msif_detect_poll(struct msif_detect *detect)
 {
 	const uint32_t pending = pervasive_msif_clear_interrupt();
 	const bool present = pervasive_msif_card_inserted();
@@ -1658,6 +1658,4 @@ enum msif_detect_state msif_detect_poll(struct msif_detect *detect)
 			msif_detect_set_state(detect, MSIF_CARD_EMPTY);
 		break;
 	}
-
-	return detect->state;
 }

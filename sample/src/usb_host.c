@@ -200,7 +200,8 @@ static void usb_host_port_poll(struct screen *screen,
 	}
 
 	old = port->bus.state;
-	state = usb_bus_poll(&port->bus);
+	usb_bus_poll(&port->bus);
+	state = port->bus.state;
 	if (state != old) {
 		LOG("%s: %s, PORTSC 0x%08" PRIX32 "\n", port->label,
 		    usb_host_states[state],

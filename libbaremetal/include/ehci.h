@@ -176,9 +176,10 @@ void ehci_port_set_power(struct ehci *ehci, int port, bool on);
 /*
  * Follow a powered root port without waiting: debounce a new device, reset
  * the port, keep a high speed device and hand a full or low speed one to
- * the OHCI companion. A device that goes brings the port back to empty.
+ * the OHCI companion. A device that goes brings the port back to empty. The
+ * result is in port[port].state.
  */
-enum ehci_port_state ehci_port_poll(struct ehci *ehci, int port);
+void ehci_port_poll(struct ehci *ehci, int port);
 
 /*
  * Open an endpoint of the high speed device at address, with the endpoint

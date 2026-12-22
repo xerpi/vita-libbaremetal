@@ -1792,14 +1792,14 @@ void sdif_detect_init(struct sdif_detect *detect, enum sdif_host host)
 					      : SDIF_CARD_EMPTY);
 }
 
-enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect)
+void sdif_detect_poll(struct sdif_detect *detect)
 {
 	const uint32_t state = sdhci_readl(detect->host, SDHCI_PRESENT_STATE);
 	const bool present = state & SDHCI_CARD_PRESENT;
 
 	/* The pin is still bouncing, look again later */
 	if (!(state & SDHCI_CARD_STATE_STABLE))
-		return detect->state;
+		return;
 
 	switch (detect->state) {
 	case SDIF_CARD_EMPTY:
@@ -1824,6 +1824,4 @@ enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect)
 		}
 		break;
 	}
-
-	return detect->state;
 }

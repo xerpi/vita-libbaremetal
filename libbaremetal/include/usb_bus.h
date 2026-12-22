@@ -47,8 +47,8 @@ struct usb_pipe {
 /* Power the port and both controllers down. The open pipes are gone. */
 void usb_bus_fini(struct usb_bus *bus);
 void usb_bus_set_power(struct usb_bus *bus, bool on);
-/* Follow the port without waiting, call it often */
-enum usb_bus_state usb_bus_poll(struct usb_bus *bus);
+/* Follow the port without waiting into bus->state, call it often */
+void usb_bus_poll(struct usb_bus *bus);
 
 /*
  * Open an endpoint of the device at address, with what its descriptor gives.

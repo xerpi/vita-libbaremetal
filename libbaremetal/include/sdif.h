@@ -155,9 +155,9 @@ void sdif_detect_init(struct sdif_detect *detect, enum sdif_host host);
  * back to empty at once, the caller then powers it down with
  * sdif_power_off(). On a slot with its own supply, a card that comes back
  * stays in debounce until that supply had time to turn off, so that
- * sdif_init() can turn it on again at once.
+ * sdif_init() can turn it on again at once. The result is in detect->state.
  */
-enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect);
+void sdif_detect_poll(struct sdif_detect *detect);
 /*
  * Give the device count ADMA2 descriptors for its sector transfers, after
  * sdif_init(). The table stays the caller's: it must be 4 byte aligned,

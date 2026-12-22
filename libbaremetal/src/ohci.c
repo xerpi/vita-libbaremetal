@@ -228,7 +228,7 @@ static void ohci_port_resetting(struct ohci *ohci, int port, uint32_t status,
 	ohci_port_set_state(p, OHCI_PORT_RECOVERY);
 }
 
-enum ohci_port_state ohci_port_poll(struct ohci *ohci, int port)
+void ohci_port_poll(struct ohci *ohci, int port)
 {
 	struct ohci_port *p = &ohci->port[port];
 	const uint32_t status = ohci_port_status(ohci, port);
@@ -243,7 +243,7 @@ enum ohci_port_state ohci_port_poll(struct ohci *ohci, int port)
 		ohci_port_set_state(p, status & OHCI_PORT_STATUS_CONNECT
 					       ? OHCI_PORT_DEBOUNCE
 					       : OHCI_PORT_EMPTY);
-		return p->state;
+		return;
 	}
 
 	switch (p->state) {
@@ -278,8 +278,6 @@ enum ohci_port_state ohci_port_poll(struct ohci *ohci, int port)
 	case OHCI_PORT_ERROR:
 		break;
 	}
-
-	return p->state;
 }
 
 /*

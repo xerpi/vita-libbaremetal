@@ -353,8 +353,10 @@ void cards_draw_info(const struct screen *screen, const struct cards *cards)
 static bool cards_poll_ms(struct cards *cards)
 {
 	const enum msif_detect_state last = cards->ms_detect.state;
-	const enum msif_detect_state state =
-		msif_detect_poll(&cards->ms_detect);
+	enum msif_detect_state state;
+
+	msif_detect_poll(&cards->ms_detect);
+	state = cards->ms_detect.state;
 
 	if (state == last)
 		return false;
@@ -374,8 +376,10 @@ static bool cards_poll_ms(struct cards *cards)
 static bool cards_poll_gc(struct cards *cards)
 {
 	const enum sdif_detect_state last = cards->gc_detect.state;
-	const enum sdif_detect_state state =
-		sdif_detect_poll(&cards->gc_detect);
+	enum sdif_detect_state state;
+
+	sdif_detect_poll(&cards->gc_detect);
+	state = cards->gc_detect.state;
 
 	if (state == last)
 		return false;

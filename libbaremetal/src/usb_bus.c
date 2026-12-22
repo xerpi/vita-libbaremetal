@@ -34,7 +34,9 @@ void usb_bus_set_power(struct usb_bus *bus, bool on)
 /* The EHCI gave the port away, see how far its companion is with the device */
 static enum usb_bus_state usb_bus_poll_companion(struct usb_bus *bus)
 {
-	switch (ohci_port_poll(&bus->ohci, 0)) {
+	ohci_port_poll(&bus->ohci, 0);
+
+	switch (bus->ohci.port[0].state) {
 	case OHCI_PORT_ENABLED:
 		bus->speed = bus->ohci.port[0].low_speed ? USB_SPEED_LOW
 							 : USB_SPEED_FULL;
@@ -50,9 +52,11 @@ static enum usb_bus_state usb_bus_poll_companion(struct usb_bus *bus)
 	}
 }
 
-enum usb_bus_state usb_bus_poll(struct usb_bus *bus)
+void usb_bus_poll(struct usb_bus *bus)
 {
-	switch (ehci_port_poll(&bus->ehci, 0)) {
+	ehci_port_poll(&bus->ehci, 0);
+
+	switch (bus->ehci.port[0].state) {
 	case EHCI_PORT_OFF:
 		bus->state = USB_BUS_OFF;
 		break;
@@ -75,8 +79,6 @@ enum usb_bus_state usb_bus_poll(struct usb_bus *bus)
 		bus->state = USB_BUS_CONNECTING;
 		break;
 	}
-
-	return bus->state;
 }
 
 int usb_pipe_open(struct usb_bus *bus, struct usb_pipe *pipe, uint8_t address,

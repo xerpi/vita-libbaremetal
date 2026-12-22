@@ -325,7 +325,7 @@ static void ehci_port_recovered(struct ehci *ehci, int port, uint32_t status)
 		ehci_port_to_companion(ehci, port);
 }
 
-enum ehci_port_state ehci_port_poll(struct ehci *ehci, int port)
+void ehci_port_poll(struct ehci *ehci, int port)
 {
 	struct ehci_port *p = &ehci->port[port];
 	const uint32_t status = ehci_port_status(ehci, port);
@@ -343,7 +343,7 @@ enum ehci_port_state ehci_port_poll(struct ehci *ehci, int port)
 		ehci_port_set_state(p, status & EHCI_PORTSC_CONNECT
 					       ? EHCI_PORT_DEBOUNCE
 					       : EHCI_PORT_EMPTY);
-		return p->state;
+		return;
 	}
 
 	switch (p->state) {
@@ -379,8 +379,6 @@ enum ehci_port_state ehci_port_poll(struct ehci *ehci, int port)
 	case EHCI_PORT_ERROR:
 		break;
 	}
-
-	return p->state;
 }
 
 /* Put a pipe right after the head, the controller may be reading the list */

@@ -122,8 +122,11 @@ void ohci_fini(struct ohci *ohci);
 
 /* The HcRhPortStatus register of a root port */
 uint32_t ohci_port_status(const struct ohci *ohci, int port);
-/* Follow a root port without waiting: debounce a new device and reset it */
-enum ohci_port_state ohci_port_poll(struct ohci *ohci, int port);
+/*
+ * Follow a root port without waiting: debounce a new device and reset it. The
+ * result is in port[port].state.
+ */
+void ohci_port_poll(struct ohci *ohci, int port);
 
 /*
  * Open an endpoint of the device at address, with the endpoint address,

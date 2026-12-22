@@ -88,9 +88,10 @@ void msif_detect_init(struct msif_detect *detect);
 /*
  * Follow the card detect without waiting. A card that goes, even one put
  * back between two polls, brings the slot back to empty at once. The caller
- * then turns it off with syscon_msif_set_power(false).
+ * then turns it off with syscon_msif_set_power(false). The result is in
+ * detect->state.
  */
-enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
+void msif_detect_poll(struct msif_detect *detect);
 /*
  * Power cycle the card through syscon, reset it, switch it to the 4 bit
  * parallel bus and authenticate it. The card stays powered afterwards, turn
