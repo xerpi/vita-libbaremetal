@@ -181,7 +181,7 @@ static void board_describe_usb(struct usb_phy_info *phys)
 	const enum board_multi_connector kind = board_multi_connector();
 
 	phys[1].has_device_port = true;
-	/* The PSTV has a device of its own on this bus */
+	/* The PSTV has its Ethernet adapter on this bus */
 	multi->has_device_port = !sysroot_model_is_dolce();
 
 	if (kind != BOARD_MULTI_CONNECTOR_NONE) {

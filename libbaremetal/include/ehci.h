@@ -18,9 +18,8 @@
  * there. With no interrupts, ehci_port_poll() has to be called often to
  * follow the devices coming and going.
  *
- * The caller turns VBUS on first, see syscon_acc_usb_set_power(). On the
- * PSTV a high speed device sits on bus 2, powered by
- * syscon_dolce_usb_set_power().
+ * The caller turns VBUS on first, see syscon_acc_usb_set_power(). On the PSTV
+ * syscon_dolce_usb_set_power() powers the Ethernet adapter on bus 2.
  */
 enum ehci_bus {
 	EHCI_BUS_0,

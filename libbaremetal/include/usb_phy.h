@@ -20,14 +20,14 @@
  *
  * What the buses are wired to:
  *
- *   bus 0: the accessory port of the handhelds
+ *   bus 0: the accessory port of the handhelds, the USB-A port of the PSTV
  *   bus 2: the USB port of the handhelds, the multi connector or the micro
  *          USB port depending on the model, see board.c.
- *          The PSTV has a high speed device on it instead.
+ *          The PSTV has its Ethernet adapter on it instead.
  *
- * The board can put more around the PHY, and struct usb_phy_info
- * describes it: a switch between the connector data lines and the PHY, and PHY
- * settings for each mode. VBUS for a host comes from syscon, see
+ * The board can put more around the PHY, struct usb_phy_info describes it: a
+ * switch between the connector data lines and the PHY, and PHY settings for
+ * each mode. VBUS for a host comes from syscon, see
  * syscon_acc_usb_set_power().
  */
 
