@@ -161,8 +161,13 @@ void syscon_reset_device(int type, int mode);
 int syscon_cold_reset(void);
 void syscon_set_hdmi_cdc_hpd(bool enable);
 void syscon_msif_set_power(bool enable);
-void syscon_gc_set_power(bool enable);
-void syscon_wlan_bt_set_power(bool enable);
+/*
+ * The game card slot supply. syscon takes about 1.14 s to turn it off and
+ * answers a power on in that time as still busy, so a power on sent sooner
+ * than about 140 ms after the off returns -1 and the slot stays off.
+ */
+int syscon_gc_set_power(bool enable);
+int syscon_wlan_bt_set_power(bool enable);
 int syscon_motion_set_power(bool enable);
 /*
  * VBUS of the USB ports when they work as a host: the accessory port of the

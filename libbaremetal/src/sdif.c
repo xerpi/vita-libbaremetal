@@ -80,20 +80,26 @@
  * reference clock on the clock generator. It is powered off first, so that
  * it starts from reset even when it was left on.
  */
-static void sdif_wlan_bt_set_power(bool enable)
+static int sdif_wlan_bt_set_power(bool enable)
 {
+	int ret;
+
 	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 0);
-	syscon_wlan_bt_set_power(false);
+	ret = syscon_wlan_bt_set_power(false);
 	clockgen_init();
 	clockgen_set_wlan_bt_clock(enable);
 	if (!enable)
-		return;
+		return ret;
 
 	mdelay(SDIF_WLAN_BT_CLOCK_MS);
-	syscon_wlan_bt_set_power(true);
+	ret = syscon_wlan_bt_set_power(true);
+	if (ret < 0)
+		return ret;
 	mdelay(SDIF_WLAN_BT_RESET_MS);
 	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 1);
 	mdelay(SDIF_WLAN_BT_RESET_MS);
+
+	return 0;
 }
 
 struct sdif_host_info {
@@ -103,8 +109,11 @@ struct sdif_host_info {
 	bool non_removable; /* Soldered on, the card is always there */
 	bool secure_reset;  /* The secure world finishes the reset */
 	uint8_t bus_width;  /* Data lines wired to the card, 4 or 8 */
-	/* Switches the slot supply, when it does not come with the board */
-	void (*set_power)(bool enable);
+	/*
+	 * Switches the slot supply, when it does not come with the board.
+	 * Negative when it did not switch.
+	 */
+	int (*set_power)(bool enable);
 	/* Pervasive config on SoC revision 0, handheld and PSTV */
 	int16_t config[2];
 	/* Pervasive mode on SoC revision 1, before the Vita 2000 and from it */
