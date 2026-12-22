@@ -3,6 +3,7 @@
 #define LCD_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* Brightness scale of lcd_set_brightness(), 0 turns the display off */
@@ -18,6 +19,18 @@
 #define LCD_COLOR_MODE_1 1
 #define LCD_PANEL_MODE_0 0
 #define LCD_PANEL_MODE_1 1
+
+/* A register write to the backlight controller, as it goes on the I2C bus */
+struct lcd_backlight_cmd {
+	uint8_t reg;
+	uint8_t data;
+};
+
+/* The registers the board wants written before the backlight goes on */
+struct lcd_backlight_info {
+	const struct lcd_backlight_cmd *init;
+	size_t init_count;
+};
 
 /* The panel state lcd_init() fills, kept by the caller */
 struct lcd {

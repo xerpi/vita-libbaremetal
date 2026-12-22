@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 #include "lcd.h"
+#include "board.h"
 #include "mipi_dcs.h"
 #include "spi_dbi.h"
 #include "i2c.h"
 #include "gpio.h"
-#include "sysroot.h"
 #include "timer.h"
 #include "utils.h"
 
@@ -27,9 +27,6 @@
 #define LCD_BL_RAMP_STEP 64
 #define LCD_BL_RAMP_US	 16000
 
-/* Ends a backlight register list */
-#define LCD_BL_END 0xFF
-
 /*
  * Manufacturer command access: 0 unlocks the manufacturer commands and 3
  * locks them again, as Linux drivers/gpu/drm/panel/panel-jdi-lt070me05000.c
@@ -42,48 +39,7 @@
 /* DCS read_DDB: supplier ID, supplier elective data, then the 0xFF exit code */
 #define LCD_DDB_EXIT_CODE 0xFF
 
-/* Backlight controller register write */
-struct lcd_bl_cmd {
-	uint8_t reg;
-	uint8_t data;
-};
-
 /* clang-format off */
-/* Backlight setup for the boards lcd_bl_reset() tells apart */
-static const struct lcd_bl_cmd lcd_bl_reset_cmd_early[] = {
-	{ 0x01, 0x11 },
-	{ 0x03, 0x05 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
-	{ LCD_BL_END, LCD_BL_END },
-};
-
-static const struct lcd_bl_cmd lcd_bl_reset_cmd_mid[] = {
-	{ 0x01, 0x11 },
-	{ 0x03, 0x01 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
-	{ LCD_BL_END, LCD_BL_END },
-};
-
-static const struct lcd_bl_cmd lcd_bl_reset_cmd_late[] = {
-	{ 0x01, 0x01 },
-	{ 0x03, 0x05 },
-	{ 0x05, 0xFF },
-	{ 0x07, 0x72 },
-	{ LCD_BL_END, LCD_BL_END },
-};
-
-static const struct lcd_bl_cmd lcd_bl_reset_cmd_conexant[] = {
-	{ 0x01, 0x11 },
-	{ 0x03, 0x01 },
-	{ 0x04, 0x00 },
-	{ 0x05, 0xFF },
-	{ 0x06, 0x06 },
-	{ 0x07, 0x72 },
-	{ LCD_BL_END, LCD_BL_END },
-};
-
 /*
  * Sleep out and panel setup for the DDB supplier elective data ranges, see
  * lcd_display_on(), then lcd_cmd_disp_on once the modes are set
@@ -171,21 +127,15 @@ static const uint8_t lcd_brightness_lut[] = {
 };
 /* clang-format on */
 
-static inline void lcd_i2c_bl_write_cmd(const struct lcd_bl_cmd *cmd)
+static inline void lcd_i2c_bl_write_cmd(const struct lcd_backlight_cmd *cmd)
 {
 	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, LCD_BACKLIGHT_I2C_ADDR, cmd,
 			   sizeof(*cmd));
 }
 
-static void lcd_i2c_bl_write_cmdlist(const struct lcd_bl_cmd *cmdlist)
-{
-	while (cmdlist->reg != LCD_BL_END)
-		lcd_i2c_bl_write_cmd(cmdlist++);
-}
-
 static void lcd_bl_write(uint8_t reg, uint8_t data)
 {
-	const struct lcd_bl_cmd cmd = { .reg = reg, .data = data };
+	const struct lcd_backlight_cmd cmd = { .reg = reg, .data = data };
 
 	lcd_i2c_bl_write_cmd(&cmd);
 }
@@ -193,19 +143,10 @@ static void lcd_bl_write(uint8_t reg, uint8_t data)
 /* The backlight setup depends on the board, told apart by the hardware info */
 static void lcd_bl_reset(void)
 {
-	const struct lcd_bl_cmd *cmdlist;
-	const uint32_t hw_info = sysroot_get_hardware_info() & 0xffff00;
+	const struct lcd_backlight_info *info = &board_get()->lcd_backlight;
 
-	if (sysroot_is_au_codec_ic_conexant())
-		cmdlist = lcd_bl_reset_cmd_conexant;
-	else if (hw_info != 0x804000 && hw_info <= 0x8043ff)
-		cmdlist = lcd_bl_reset_cmd_early;
-	else if (hw_info < 0x901000)
-		cmdlist = lcd_bl_reset_cmd_mid;
-	else
-		cmdlist = lcd_bl_reset_cmd_late;
-
-	lcd_i2c_bl_write_cmdlist(cmdlist);
+	for (size_t i = 0; i < info->init_count; i++)
+		lcd_i2c_bl_write_cmd(&info->init[i]);
 }
 
 static const uint8_t *lcd_color_mode_cmdlist(uint8_t mode)
