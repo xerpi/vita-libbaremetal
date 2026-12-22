@@ -8,6 +8,12 @@
 #define MOTION_SAMPLE_ACCEL (1 << 0)
 #define MOTION_SAMPLE_GYRO  (1 << 1)
 
+/* What sits on SPI_BUS_MOTION */
+enum motion_sensor {
+	MOTION_SENSOR_MCU,	/* A microcontroller, with framed packets */
+	MOTION_SENSOR_ICM20608, /* The TDK ICM-20608 itself */
+};
+
 /* Raw sensor readings, signed and centered on zero */
 struct motion_sample {
 	uint8_t flags;
@@ -16,12 +22,11 @@ struct motion_sample {
 };
 
 /*
- * Motion sensor on SPI_BUS_MOTION. Later Vita 2000 boards have a TDK
- * ICM-20608 on the bus, every other board a microcontroller that sends the
- * sensor data in framed packets. Call after syscon_init().
+ * Motion sensor on SPI_BUS_MOTION, the kind comes from the board. Call after
+ * board_init() and syscon_init().
  */
 struct motion_info {
-	bool direct; /* true for the ICM-20608 */
+	enum motion_sensor sensor;
 	/* Microcontroller only, zero for the ICM-20608 */
 	uint16_t firmware_version;
 	uint16_t hardware_info;

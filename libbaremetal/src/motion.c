@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "motion.h"
+#include "board.h"
 #include "gpio.h"
 #include "spi.h"
 #include "syscon.h"
@@ -520,14 +521,12 @@ static int motion_mcu_init(struct motion_device *dev)
 int motion_init(struct motion_device *dev)
 {
 	*dev = (struct motion_device){};
-	dev->info.direct = (syscon_get_hardware_info() &
-			    SYSCON_HARDWARE_INFO_MODEL_MASK) ==
-			   SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
+	dev->info.sensor = board_get()->motion;
 
 	if (syscon_motion_set_power(true) < 0)
 		return -1;
 
-	if (dev->info.direct)
+	if (dev->info.sensor == MOTION_SENSOR_ICM20608)
 		return icm20608_init();
 
 	return motion_mcu_init(dev);
@@ -675,7 +674,7 @@ void motion_get_info(const struct motion_device *dev, struct motion_info *info)
 
 void motion_fini(const struct motion_device *dev)
 {
-	if (!dev->info.direct) {
+	if (dev->info.sensor != MOTION_SENSOR_ICM20608) {
 		syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 0);
 		gpio_port_clear(GPIO_BUS_0, GPIO_PORT_MOTION_OUT);
 	}
@@ -685,7 +684,7 @@ void motion_fini(const struct motion_device *dev)
 
 int motion_start(struct motion_device *dev)
 {
-	if (dev->info.direct)
+	if (dev->info.sensor == MOTION_SENSOR_ICM20608)
 		return icm20608_start();
 
 	return motion_mcu_start(dev);
@@ -693,7 +692,7 @@ int motion_start(struct motion_device *dev)
 
 int motion_stop(struct motion_device *dev)
 {
-	if (dev->info.direct)
+	if (dev->info.sensor == MOTION_SENSOR_ICM20608)
 		return icm20608_stop();
 
 	return motion_mcu_stop(dev);
@@ -702,7 +701,7 @@ int motion_stop(struct motion_device *dev)
 int motion_read(struct motion_device *dev, struct motion_sample *samples,
 		int max)
 {
-	if (dev->info.direct)
+	if (dev->info.sensor == MOTION_SENSOR_ICM20608)
 		return icm20608_read_fifo(samples, max);
 
 	return motion_mcu_read(dev, samples, max);

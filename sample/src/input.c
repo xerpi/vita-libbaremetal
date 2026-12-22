@@ -85,7 +85,9 @@ void input_draw_motion_info(const struct screen *screen,
 {
 	screen_info(screen, LINE_SENSOR, "Motion",
 		    "%s, init %d, firmware 0x%04X",
-		    input->motion_info.direct ? "ICM-20608" : "MCU",
+		    input->motion_info.sensor == MOTION_SENSOR_ICM20608
+			    ? "ICM-20608"
+			    : "MCU",
 		    input->motion_ret, input->motion_info.firmware_version);
 }
 
