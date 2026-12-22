@@ -13,9 +13,9 @@
 /* Bus clock divider, the formula is unknown */
 #define SPI_REG_CLOCK_DIV     0x0C
 #define SPI_REG_START	      0x10
-#define SPI_REG_DMA_CONTROL   0x14
+#define SPI_REG_FORMAT	      0x14
 #define SPI_REG_FIFO_CLEAR    0x18
-#define SPI_REG_MODE	      0x20
+#define SPI_REG_INT_ENABLE    0x20 /* Same bits as INT_STATUS */
 #define SPI_REG_INT_STATUS    0x24 /* Write 1 to clear */
 #define SPI_REG_RX_FIFO_LEVEL 0x28
 #define SPI_REG_TX_FIFO_LEVEL 0x2C
@@ -27,8 +27,12 @@
 #define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
 #define SPI_INT_STATUS_ALL	0xF01
 
-#define SPI_DMA_CONTROL_DBI   0xF
-#define SPI_DMA_CONTROL_BYTES 0x20007
+/*
+ * FORMAT values. The meaning of the bits is unknown, a FIFO word takes 16
+ * clocks with both.
+ */
+#define SPI_FORMAT_DBI	 0xF
+#define SPI_FORMAT_BYTES 0x20007
 
 #define SPI_FIFO_CLEAR_TX	 BIT(0)
 #define SPI_FIFO_CLEAR_RX	 BIT(1)
@@ -47,10 +51,10 @@ static void spi_power_on(enum spi_bus bus)
 	pervasive_spi_reset_disable(bus);
 }
 
-static void spi_clear_mode(void *base)
+static void spi_disable_interrupts(void *base)
 {
-	write32(0, base + SPI_REG_MODE);
-	read32(base + SPI_REG_MODE);
+	write32(0, base + SPI_REG_INT_ENABLE);
+	read32(base + SPI_REG_INT_ENABLE);
 
 	dsb();
 }
@@ -69,7 +73,7 @@ void spi_resume(enum spi_bus bus)
 int spi_init(enum spi_bus bus)
 {
 	spi_power_on(bus);
-	spi_clear_mode(spi_bases[bus]);
+	spi_disable_interrupts(spi_bases[bus]);
 
 	return 0;
 }
@@ -81,10 +85,10 @@ int spi_init_dbi(enum spi_bus bus, uint32_t clock_div)
 	spi_power_on(bus);
 
 	write32(SPI_CONTROL_DBI, base + SPI_REG_CONTROL);
-	write32(SPI_DMA_CONTROL_DBI, base + SPI_REG_DMA_CONTROL);
+	write32(SPI_FORMAT_DBI, base + SPI_REG_FORMAT);
 	write32(clock_div, base + SPI_REG_CLOCK_DIV);
 
-	spi_clear_mode(base);
+	spi_disable_interrupts(base);
 
 	return 0;
 }
@@ -97,8 +101,8 @@ int spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
 
 	write32(SPI_CONTROL_BYTES, base + SPI_REG_CONTROL);
 	write32(clock_div, base + SPI_REG_CLOCK_DIV);
-	write32(SPI_DMA_CONTROL_BYTES, base + SPI_REG_DMA_CONTROL);
-	write32(0, base + SPI_REG_MODE);
+	write32(SPI_FORMAT_BYTES, base + SPI_REG_FORMAT);
+	write32(0, base + SPI_REG_INT_ENABLE);
 	write32(SPI_INT_STATUS_ALL, base + SPI_REG_INT_STATUS);
 
 	dsb();
