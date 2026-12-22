@@ -11,6 +11,7 @@
 /* What the memory card bring-up found */
 struct ms_result {
 	bool powered;
+	uint32_t sectors; /* 0 if the card did not say */
 	struct parts_result parts;
 };
 

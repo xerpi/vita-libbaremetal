@@ -124,10 +124,20 @@ static struct ms_result ms_test(void)
 	LOG_BUFFER("MBR:", sector, MSIF_SECTOR_SIZE);
 	msif_test_dma(&ms);
 
-	/* The size is not known here, the table has it */
+	struct msif_info info;
+
+	ret = msif_get_info(&info);
+	res.sectors = info.sectors;
+	if (ret == MSIF_OK) {
+		LOG("MS: %" PRIu32 " sectors, %s\n", info.sectors,
+		    info.write_protected ? "write protected" : "writable");
+	} else {
+		LOG("MS capacity read failed: %d\n", ret);
+	}
+
 	struct fat_disk disk;
 
-	fat_disk_msif(&disk, &ms, 0, UINT32_MAX);
+	fat_disk_msif(&disk, &ms, 0, res.sectors ? res.sectors : UINT32_MAX);
 	disk.write = nullptr;
 	res.parts = volumes_list("Memory card", &disk);
 
@@ -290,9 +300,19 @@ void cards_draw_info(const struct screen *screen, const struct cards *cards)
 			 gc->dev.sectors / SECTORS_PER_MIB,
 			 gc->dev.clock_hz / HZ_PER_MHZ, gc->dev.bus_width);
 	}
+
+	char memory_card[TEXT_COLS];
+
+	if (cards->ms_detect.state != MSIF_CARD_INSERTED) {
+		snprintf(memory_card, sizeof(memory_card), "none");
+	} else if (!cards->ms.sectors) {
+		snprintf(memory_card, sizeof(memory_card), "in");
+	} else {
+		snprintf(memory_card, sizeof(memory_card), "%" PRIu32 " MiB",
+			 cards->ms.sectors / SECTORS_PER_MIB);
+	}
 	screen_info(screen, LINE_CARDS, "Cards", "memory %s, game %s",
-		    cards->ms_detect.state == MSIF_CARD_INSERTED ? "in" : "out",
-		    game_card);
+		    memory_card, game_card);
 
 	char emmc_parts[TEXT_COLS], ms_parts[TEXT_COLS], gc_parts[TEXT_COLS];
 
