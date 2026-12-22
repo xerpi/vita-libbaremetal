@@ -14,7 +14,8 @@
  * host reads them, cdc_acm_poll() moves them.
  */
 
-#define CDC_ACM_TX_RING_SIZE 8192 /* A power of two */
+/* A power of two, it holds a boot log until a terminal opens the port */
+#define CDC_ACM_TX_RING_SIZE 32768
 #define CDC_ACM_TX_CHUNK     2048 /* Most bytes in one IN transfer */
 #define CDC_ACM_RX_SIZE	     512
 
