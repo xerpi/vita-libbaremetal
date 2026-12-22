@@ -126,18 +126,31 @@ static const uint32_t pervasive_pll_11[3] = {0x34, 0xA00, 0x8100301};
 static const uint32_t pervasive_pll_12[3] = {0x31, 0xA00, 0x4180301};
 static const uint32_t pervasive_pll_13[3] = {0x60063, 0xC01, 0x10000301};
 
+/*
+ * Two clocks had wrong MHz values in this table. Build with
+ * PERVASIVE_OLD_PIXEL_CLOCK_MHZ to get those back, the register values are the
+ * same either way.
+ */
+#ifdef PERVASIVE_OLD_PIXEL_CLOCK_MHZ
+#define PERVASIVE_MHZ_1350000 270.0, 54.0
+#define PERVASIVE_MHZ_2356363 216.0, 36.0
+#else
+#define PERVASIVE_MHZ_1350000 135.0, 27.0
+#define PERVASIVE_MHZ_2356363 235.63636, 39.27273
+#endif
+
 /* Pixel clocks: PLL setup, source, dividers, and the frequency and pixel frequency in MHz */
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1006301 = {0x10, 0, pervasive_pll_0, {0xC0060, 1, 0x10000301}, 100.73077392578125, 25.182693481445312};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1080000 = {0, 0, pervasive_pll_1, {0xF, 2, 0x4180301}, 108.0, 27.0};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1258741 = {0x10, 1, pervasive_pll_2, {0xA014F, 0x200, 0x10000301}, 125.8741226196289, 25.174823760986328};
-static const struct pervasive_pixel_clock pervasive_pixel_clock_1350000 = {0, 1, pervasive_pll_1, {0x27, 0x100, 0x4180301}, 135.0, 27.0};
+static const struct pervasive_pixel_clock pervasive_pixel_clock_1350000 = {0, 1, pervasive_pll_1, {0x27, 0x100, 0x4180301}, PERVASIVE_MHZ_1350000};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1558442 = {0x10, 0, pervasive_pll_3, {0x140713, 0x100, 0x10000301}, 155.84414672851562, 38.961036682128906};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1600000 = {0x10, 0, pervasive_pll_4, {0x2001F, 0x100, 0x4180301}, 160.0, 40.0};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1948052 = {0x10, 1, pervasive_pll_5, {0x80163, 0, 0x10000301}, 194.80520629882812, 38.96104049682617};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_2000000 = {0x10, 1, pervasive_pll_6, {0x5001F, 0, 0x4180301}, 200.0, 40.0};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_2243100 = {0x10, 2, pervasive_pll_7, {0x1001F, 0, 0x4180301}, 224.3076934814453, 37.38461685180664};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_2298462 = {0x10, 2, pervasive_pll_8, {0xC005F, 0, 0x4180301}, 229.84616088867188, 38.30769348144531};
-static const struct pervasive_pixel_clock pervasive_pixel_clock_2356363 = {0x10, 2, pervasive_pll_9, {0x9004F, 0, 0x8100301}, 235.63636, 39.27273};
+static const struct pervasive_pixel_clock pervasive_pixel_clock_2356363 = {0x10, 2, pervasive_pll_9, {0x9004F, 0, 0x8100301}, PERVASIVE_MHZ_2356363};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_2600000 = {0x10, 0, pervasive_pll_4, {0x20019, 0, 0x4180301}, 260.0, 65.0};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_2653427 = {0x10, 0, pervasive_pll_10, {0xC007B, 0, 0x10000301}, 265.3426513671875, 66.33566284179688};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_2727273 = {0x10, 0, pervasive_pll_4, {0xA0063, 0, 0x10000301}, 272.7272644042969, 68.18181610107422};
