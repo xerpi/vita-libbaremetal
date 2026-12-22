@@ -14,8 +14,8 @@
  * host took the bytes, never longer than its timeout.
  */
 
-#define CDC_ACM_TX_CHUNK 2048 /* Most bytes in one IN transfer */
-#define CDC_ACM_RX_SIZE	 512
+#define CDC_ACM_TX_SIZE 512 /* Most bytes in one transfer to the host */
+#define CDC_ACM_RX_SIZE 512 /* Most bytes in one transfer from the host */
 
 /* pid.codes test IDs, for private use */
 #define CDC_ACM_VENDOR_ID  0x1209
@@ -70,7 +70,7 @@ struct cdc_acm {
 	bool notify_busy;
 	bool rx_busy;  /* An OUT transfer is waiting for the host */
 	bool rx_ready; /* The last OUT transfer has data in rx */
-	alignas(64) uint8_t tx_chunk[CDC_ACM_TX_CHUNK];
+	alignas(64) uint8_t tx_chunk[CDC_ACM_TX_SIZE];
 	alignas(64) uint8_t rx[CDC_ACM_RX_SIZE];
 	alignas(16) struct cdc_acm_serial_state notify;
 };

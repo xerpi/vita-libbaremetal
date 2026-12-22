@@ -269,11 +269,6 @@ static void cdc_acm_set_config(struct udc *udc, uint8_t value)
 
 	udc_ep_enable(udc, CDC_ACM_EP_DATA_IN, USB_ENDPOINT_XFER_BULK,
 		      max_packet, acm->transfer);
-	/*
-	 * A transfer that fills its last packet ends with a zero length one,
-	 * or the host waits for more (USB 2.0 section 5.8.3)
-	 */
-	udc_ep_set_zlp(udc, CDC_ACM_EP_DATA_IN, true);
 	udc_ep_enable(udc, CDC_ACM_EP_DATA_OUT, USB_ENDPOINT_XFER_BULK,
 		      max_packet, acm->transfer);
 	udc_ep_enable(udc, CDC_ACM_EP_NOTIFY_IN, USB_ENDPOINT_XFER_INT,
@@ -430,8 +425,13 @@ size_t cdc_acm_write(struct cdc_acm *acm, const void *data, size_t size,
 	while (sent < size && cdc_acm_configured(acm)) {
 		uint32_t n = size - sent;
 
-		if (n > CDC_ACM_TX_CHUNK)
-			n = CDC_ACM_TX_CHUNK;
+		if (n > CDC_ACM_TX_SIZE)
+			n = CDC_ACM_TX_SIZE;
+		/*
+		 * A write that fills its last packet ends with a zero length
+		 * one, or the host waits for more (USB 2.0 section 5.8.3)
+		 */
+		udc_ep_set_zlp(&acm->udc, CDC_ACM_EP_DATA_IN, sent + n == size);
 		memcpy(acm->tx_chunk, bytes + sent, n);
 		if (!cdc_acm_send_chunk(acm, n, start, timeout_us))
 			break;
