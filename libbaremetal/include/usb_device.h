@@ -10,7 +10,7 @@
 /*
  * A USB device seen from the host: its control endpoint and the standard
  * requests of USB 2.0 chapter 9. Only a high speed device on a root port,
- * hubs are not handled. The errors are the EHCI_ERROR_ ones.
+ * hubs are not handled. The errors are the USB_ERROR_ ones.
  */
 struct usb_device {
 	struct ehci *ehci;
@@ -52,7 +52,7 @@ int usb_device_set_config(struct usb_device *dev, uint8_t value);
 int usb_device_get_string(struct usb_device *dev, uint8_t index, char *text,
 			  size_t size);
 /*
- * After a bulk transfer that ended with EHCI_ERROR_STALL: end the halt of the
+ * After a bulk transfer that ended with USB_ERROR_STALL: end the halt of the
  * endpoint in the device and of its pipe
  */
 int usb_device_clear_halt(struct usb_device *dev, struct ehci_pipe *pipe,

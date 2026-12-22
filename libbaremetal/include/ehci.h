@@ -34,14 +34,8 @@ enum ehci_bus {
 	EHCI_BUS_COUNT,
 };
 
-#define EHCI_ERROR_ARGUMENT -1
-#define EHCI_ERROR_PHY	    -2 /* The PHY did not come up */
-#define EHCI_ERROR_TIMEOUT  -3 /* The controller or the device took too long */
-#define EHCI_ERROR_BUSY	    -4 /* The transfer is still running */
-#define EHCI_ERROR_STALL    -5 /* The device refused the transfer */
-#define EHCI_ERROR_TRANSFER -6 /* No valid answer in 3 tries, or it is gone */
-#define EHCI_ERROR_BABBLE   -7 /* The device sent more than it should */
-#define EHCI_ERROR_MEMORY   -8 /* The controller was too slow with memory */
+/* The OHCI registers follow the EHCI ones in the page of the bus */
+#define EHCI_COMPANION_OFFSET 0x200
 
 /* Every bus has a single root port */
 #define EHCI_MAX_PORTS 1
@@ -205,7 +199,7 @@ int ehci_pipe_close(struct ehci_pipe *pipe);
 int ehci_control_start(struct ehci_pipe *pipe, const struct usb_setup *setup,
 		       void *buf);
 int ehci_bulk_start(struct ehci_pipe *pipe, void *buf, uint32_t size);
-/* EHCI_ERROR_BUSY while it runs, then the bytes moved or an error */
+/* USB_ERROR_BUSY while it runs, then the bytes moved or an error */
 int ehci_pipe_done(struct ehci_pipe *pipe);
 /* Stop the transfer, the endpoint stays open */
 int ehci_pipe_abort(struct ehci_pipe *pipe);

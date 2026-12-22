@@ -9,6 +9,16 @@
  * udc.h and the host side in ehci.h
  */
 
+/* What the host side functions return, in ehci.h, ohci.h and above them */
+#define USB_ERROR_ARGUMENT -1
+#define USB_ERROR_PHY	   -2 /* The PHY did not come up */
+#define USB_ERROR_TIMEOUT  -3 /* The controller or the device took too long */
+#define USB_ERROR_BUSY	   -4 /* The transfer is still running */
+#define USB_ERROR_STALL	   -5 /* The device refused the transfer */
+#define USB_ERROR_TRANSFER -6 /* No valid answer in 3 tries, or it is gone */
+#define USB_ERROR_BABBLE   -7 /* The device sent more than it should */
+#define USB_ERROR_MEMORY   -8 /* The controller was too slow with memory */
+
 #define USB_DIR_IN 0x80
 
 #define USB_TYPE_MASK	  0x60

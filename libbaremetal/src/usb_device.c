@@ -24,7 +24,7 @@ int usb_device_init(struct usb_device *dev, struct ehci *ehci, uint8_t address)
 	int ret;
 
 	if (address == 0)
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 
 	memset(dev, 0, sizeof(*dev));
 	dev->ehci = ehci;
@@ -46,7 +46,7 @@ int usb_device_init(struct usb_device *dev, struct ehci *ehci, uint8_t address)
 				 USB_DT_DEVICE << 8, 0, dev->buf,
 				 sizeof(dev->descriptor));
 	if (ret >= 0 && (size_t)ret < sizeof(dev->descriptor))
-		ret = EHCI_ERROR_TRANSFER;
+		ret = USB_ERROR_TRANSFER;
 	if (ret < 0) {
 		usb_device_fini(dev);
 		return ret;
@@ -96,7 +96,7 @@ int usb_device_get_string(struct usb_device *dev, uint8_t index, char *text,
 	int ret;
 
 	if (size == 0)
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 	text[0] = '\0';
 	if (index == 0)
 		return 0;
@@ -108,7 +108,7 @@ int usb_device_get_string(struct usb_device *dev, uint8_t index, char *text,
 	if (ret < 0)
 		return ret;
 	if (ret < USB_STRING_HEADER_SIZE)
-		return EHCI_ERROR_TRANSFER;
+		return USB_ERROR_TRANSFER;
 
 	length = dev->buf[0] < ret ? dev->buf[0] : ret;
 	for (size_t i = USB_STRING_HEADER_SIZE; i + 1 < length && n + 1 < size;

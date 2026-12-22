@@ -16,8 +16,6 @@ static volatile void *const ehci_bases[EHCI_BUS_COUNT] = {
 	[EHCI_BUS_2] = (volatile void *)0xE4020000,
 };
 
-#define EHCI_OHCI_OFFSET 0x200
-
 /* Capability registers, EHCI 1.0 section 2.2 */
 #define EHCI_CAP_REG_CAPLENGTH 0x00 /* HCIVERSION in bits 16 to 31 */
 #define EHCI_CAP_REG_HCSPARAMS 0x04
@@ -138,7 +136,7 @@ static int ehci_halt_and_reset(const struct ehci *ehci)
 	if (!POLL_UNTIL_MS(ehci_read(ehci, EHCI_REG_USBSTS) &
 				   EHCI_USBSTS_HALTED,
 			   EHCI_HALT_TIMEOUT_MS)) {
-		return EHCI_ERROR_TIMEOUT;
+		return USB_ERROR_TIMEOUT;
 	}
 
 	/* Only a halted controller may be reset, section 2.3.1 */
@@ -146,7 +144,7 @@ static int ehci_halt_and_reset(const struct ehci *ehci)
 	if (!POLL_UNTIL_MS(
 		    !(ehci_read(ehci, EHCI_REG_USBCMD) & EHCI_USBCMD_RESET),
 		    EHCI_RESET_TIMEOUT_MS)) {
-		return EHCI_ERROR_TIMEOUT;
+		return USB_ERROR_TIMEOUT;
 	}
 
 	return 0;
@@ -177,7 +175,7 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 	int ret;
 
 	if (bus < EHCI_BUS_0 || bus >= EHCI_BUS_COUNT)
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 
 	memset(ehci, 0, sizeof(*ehci));
 	ehci->bus = bus;
@@ -194,7 +192,7 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 	pervasive_usb_reset_disable(bus, EHCI_PERVASIVE_HOST);
 	if (!POLL_UNTIL_MS(pervasive_usb_phy_ready(bus), EHCI_PHY_TIMEOUT_MS)) {
 		usb_phy_park(&ehci->phy);
-		return EHCI_ERROR_PHY;
+		return USB_ERROR_PHY;
 	}
 	usb_phy_connect(&ehci->phy, true);
 
@@ -258,7 +256,7 @@ void ehci_get_info(const struct ehci *ehci, struct ehci_info *info)
 	info->hcsparams = hcs;
 	info->hccparams = hcc;
 	info->ohci_revision =
-		read32(ehci->caps + EHCI_OHCI_OFFSET + OHCI_REG_REVISION);
+		read32(ehci->caps + EHCI_COMPANION_OFFSET + OHCI_REG_REVISION);
 }
 
 uint32_t ehci_port_status(const struct ehci *ehci, int port)
@@ -415,7 +413,7 @@ static int ehci_pipe_unlink(struct ehci_pipe *pipe)
 		link = &(*link)->next;
 	}
 	if (!*link)
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 
 	*link = pipe->next;
 	write32(pipe->qh.next, &before->next);
@@ -429,7 +427,7 @@ static int ehci_pipe_unlink(struct ehci_pipe *pipe)
 				   EHCI_USBSTS_ASYNC_ADVANCE,
 			   EHCI_ADVANCE_TIMEOUT_MS)) {
 		ehci_halt_and_reset(ehci);
-		return EHCI_ERROR_TIMEOUT;
+		return USB_ERROR_TIMEOUT;
 	}
 	ehci_write(ehci, EHCI_USBSTS_ASYNC_ADVANCE, EHCI_REG_USBSTS);
 
@@ -443,12 +441,12 @@ int ehci_pipe_open(struct ehci *ehci, struct ehci_pipe *pipe, uint8_t address,
 	const bool control = type == USB_ENDPOINT_XFER_CONTROL;
 
 	if (address > EHCI_MAX_ADDRESS)
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 	if (!control && type != USB_ENDPOINT_XFER_BULK)
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 	if (max_packet !=
 	    (control ? USB_MAX_PACKET_SIZE0_HS : EHCI_BULK_MAX_PACKET)) {
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 	}
 
 	memset(pipe, 0, sizeof(*pipe));
@@ -518,7 +516,7 @@ static void ehci_pipe_idle(struct ehci_pipe *pipe)
 static void ehci_pipe_run(struct ehci_pipe *pipe)
 {
 	pipe->busy = true;
-	pipe->result = EHCI_ERROR_BUSY;
+	pipe->result = USB_ERROR_BUSY;
 	dsb();
 	write32(ehci_dma_address(&pipe->qtd[0]), &pipe->qh.next_qtd);
 	dsb();
@@ -532,10 +530,10 @@ int ehci_control_start(struct ehci_pipe *pipe, const struct usb_setup *setup,
 
 	if (pipe->type != USB_ENDPOINT_XFER_CONTROL ||
 	    size > EHCI_MAX_TRANSFER || (size > 0 && !buf)) {
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 	}
 	if (pipe->busy)
-		return EHCI_ERROR_BUSY;
+		return USB_ERROR_BUSY;
 
 	/* A new SETUP ends the halt of a failed transfer */
 	ehci_pipe_idle(pipe);
@@ -572,12 +570,12 @@ int ehci_bulk_start(struct ehci_pipe *pipe, void *buf, uint32_t size)
 {
 	if (pipe->type != USB_ENDPOINT_XFER_BULK || size > EHCI_MAX_TRANSFER ||
 	    (size > 0 && !buf)) {
-		return EHCI_ERROR_ARGUMENT;
+		return USB_ERROR_ARGUMENT;
 	}
 	if (pipe->busy)
-		return EHCI_ERROR_BUSY;
+		return USB_ERROR_BUSY;
 	if (read32(&pipe->qh.token) & EHCI_TOKEN_HALTED)
-		return EHCI_ERROR_STALL;
+		return USB_ERROR_STALL;
 
 	pipe->qtds = 0;
 	pipe->size = size;
@@ -593,12 +591,12 @@ int ehci_bulk_start(struct ehci_pipe *pipe, void *buf, uint32_t size)
 static int ehci_token_error(uint32_t token)
 {
 	if (token & EHCI_TOKEN_BABBLE)
-		return EHCI_ERROR_BABBLE;
+		return USB_ERROR_BABBLE;
 	if (token & EHCI_TOKEN_BUFFER_ERROR)
-		return EHCI_ERROR_MEMORY;
+		return USB_ERROR_MEMORY;
 	if (EHCI_TOKEN_TRIES_LEFT(token) == 0)
-		return EHCI_ERROR_TRANSFER;
-	return EHCI_ERROR_STALL;
+		return USB_ERROR_TRANSFER;
+	return USB_ERROR_STALL;
 }
 
 int ehci_pipe_done(struct ehci_pipe *pipe)
@@ -612,7 +610,7 @@ int ehci_pipe_done(struct ehci_pipe *pipe)
 		const uint32_t token = read32(&pipe->qtd[i].token);
 
 		if (token & EHCI_TOKEN_ACTIVE)
-			return EHCI_ERROR_BUSY;
+			return USB_ERROR_BUSY;
 		if (token & EHCI_TOKEN_HALTED) {
 			result = ehci_token_error(token);
 			break;
@@ -622,7 +620,7 @@ int ehci_pipe_done(struct ehci_pipe *pipe)
 	}
 	/* The queue head is written after the descriptor */
 	if (read32(&pipe->qh.token) & EHCI_TOKEN_ACTIVE)
-		return EHCI_ERROR_BUSY;
+		return USB_ERROR_BUSY;
 
 	/* The data in memory is what the descriptors say from here on */
 	dmb();
@@ -640,7 +638,7 @@ int ehci_pipe_abort(struct ehci_pipe *pipe)
 		return 0;
 
 	pipe->busy = false;
-	pipe->result = EHCI_ERROR_TIMEOUT;
+	pipe->result = USB_ERROR_TIMEOUT;
 	ret = ehci_pipe_unlink(pipe);
 	if (ret < 0)
 		return ret;
@@ -657,7 +655,7 @@ int ehci_pipe_abort(struct ehci_pipe *pipe)
 int ehci_pipe_clear_halt(struct ehci_pipe *pipe)
 {
 	if (pipe->busy)
-		return EHCI_ERROR_BUSY;
+		return USB_ERROR_BUSY;
 
 	ehci_pipe_idle(pipe);
 
@@ -670,10 +668,10 @@ static int ehci_pipe_wait(struct ehci_pipe *pipe, uint32_t start_us,
 {
 	int ret;
 
-	while ((ret = ehci_pipe_done(pipe)) == EHCI_ERROR_BUSY) {
+	while ((ret = ehci_pipe_done(pipe)) == USB_ERROR_BUSY) {
 		if (timer_get_us() - start_us > timeout_us) {
 			ehci_pipe_abort(pipe);
-			return EHCI_ERROR_TIMEOUT;
+			return USB_ERROR_TIMEOUT;
 		}
 	}
 
