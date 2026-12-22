@@ -177,8 +177,8 @@ struct udc {
  * and the GPIO clock. The controller starts detached, udc_poll() attaches it
  * when a host shows up. The PSTV has no bus 2.
  */
-int udc_init(struct udc *udc, enum udc_bus bus,
-	     const struct udc_driver *driver);
+[[nodiscard]] int udc_init(struct udc *udc, enum udc_bus bus,
+			   const struct udc_driver *driver);
 /* Take the device off the bus and stop the controller */
 void udc_stop(struct udc *udc);
 /* Attach, detach, and handle what the host asked for since the last call */
@@ -190,8 +190,9 @@ bool udc_vbus_present(const struct udc *udc);
  * Turn an endpoint on, from the set_config callback. address has USB_DIR_IN
  * for an IN endpoint.
  */
-int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
-		  uint16_t max_packet, enum udc_transfer transfer);
+[[nodiscard]] int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
+				uint16_t max_packet,
+				enum udc_transfer transfer);
 void udc_ep_disable(struct udc *udc, uint8_t address);
 /*
  * End the IN transfers of an endpoint that fill their last packet with a
@@ -205,14 +206,15 @@ void udc_ep_set_zlp(struct udc *udc, uint8_t address, bool zlp);
  * udc_ep_done() gives the bytes moved. An OUT transfer ends with a short
  * packet or when size bytes came in. The buffer has to stay until it ends.
  */
-int udc_ep_start(struct udc *udc, uint8_t address, void *buf, uint32_t size);
+[[nodiscard]] int udc_ep_start(struct udc *udc, uint8_t address, void *buf,
+			       uint32_t size);
 /* UDC_ERROR_BUSY while the transfer runs, then the bytes moved or an error */
-int udc_ep_done(const struct udc *udc, uint8_t address);
+[[nodiscard]] int udc_ep_done(const struct udc *udc, uint8_t address);
 /* Stop a transfer, the endpoint takes new ones after this */
 void udc_ep_abort(struct udc *udc, uint8_t address);
 
 /* Start a transfer and poll until it ends or timeout_us goes by */
-int udc_ep_transfer(struct udc *udc, uint8_t address, void *buf, uint32_t size,
-		    uint32_t timeout_us);
+[[nodiscard]] int udc_ep_transfer(struct udc *udc, uint8_t address, void *buf,
+				  uint32_t size, uint32_t timeout_us);
 
 #endif

@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-int uart_init(int bus, uint32_t baudrate);
+[[nodiscard]] int uart_init(int bus, uint32_t baudrate);
 void uart_wait_ready(int bus);
 void uart_write(int bus, uint32_t data);
 uint32_t uart_read_fifo_data_available(int bus);

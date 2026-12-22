@@ -116,7 +116,7 @@ struct ohci {
  * ehci_init(), which clocks both. The root port gets its power, it stays
  * empty until the EHCI hands a device over.
  */
-int ohci_init(struct ohci *ohci, const struct ehci *ehci);
+[[nodiscard]] int ohci_init(struct ohci *ohci, const struct ehci *ehci);
 /* Stop the controller, before ehci_fini(). The open pipes are gone. */
 void ohci_fini(struct ohci *ohci);
 
@@ -130,9 +130,10 @@ enum ohci_port_state ohci_port_poll(struct ohci *ohci, int port);
  * attributes, packet size and interval its descriptor gives. An interrupt
  * endpoint is polled at least that often. The packets start at DATA0.
  */
-int ohci_pipe_open(struct ohci *ohci, struct ohci_pipe *pipe, uint8_t address,
-		   bool low_speed, uint8_t endpoint, uint8_t attributes,
-		   uint16_t max_packet, uint8_t interval);
+[[nodiscard]] int ohci_pipe_open(struct ohci *ohci, struct ohci_pipe *pipe,
+				 uint8_t address, bool low_speed,
+				 uint8_t endpoint, uint8_t attributes,
+				 uint16_t max_packet, uint8_t interval);
 /* Take the endpoint off the schedule, with the transfer it runs */
 int ohci_pipe_close(struct ohci_pipe *pipe);
 
@@ -141,11 +142,12 @@ int ohci_pipe_close(struct ohci_pipe *pipe);
  * bytes in the direction of the request. A bulk or interrupt transfer ends
  * with a short packet or after size bytes, at most OHCI_MAX_TRANSFER for all.
  */
-int ohci_control_start(struct ohci_pipe *pipe, const struct usb_setup *setup,
-		       void *buf);
-int ohci_data_start(struct ohci_pipe *pipe, void *buf, uint32_t size);
+[[nodiscard]] int ohci_control_start(struct ohci_pipe *pipe,
+				     const struct usb_setup *setup, void *buf);
+[[nodiscard]] int ohci_data_start(struct ohci_pipe *pipe, void *buf,
+				  uint32_t size);
 /* USB_ERROR_BUSY while it runs, then the bytes moved or an error */
-int ohci_pipe_done(struct ohci_pipe *pipe);
+[[nodiscard]] int ohci_pipe_done(struct ohci_pipe *pipe);
 /* Stop the transfer, the endpoint stays open */
 int ohci_pipe_abort(struct ohci_pipe *pipe);
 /*
@@ -153,16 +155,17 @@ int ohci_pipe_abort(struct ohci_pipe *pipe);
  * device needs a CLEAR_FEATURE of its endpoint halt first. A control endpoint
  * does this by itself.
  */
-int ohci_pipe_clear_halt(struct ohci_pipe *pipe);
+[[nodiscard]] int ohci_pipe_clear_halt(struct ohci_pipe *pipe);
 
 /*
  * The same, waiting until it is done and aborting it after timeout_us. Data
  * takes any size here, in pieces, and a short packet ends it. Both give the
  * bytes moved or an error.
  */
-int ohci_control(struct ohci_pipe *pipe, const struct usb_setup *setup,
-		 void *buf, uint32_t timeout_us);
-int ohci_data(struct ohci_pipe *pipe, void *buf, uint32_t size,
-	      uint32_t timeout_us);
+[[nodiscard]] int ohci_control(struct ohci_pipe *pipe,
+			       const struct usb_setup *setup, void *buf,
+			       uint32_t timeout_us);
+[[nodiscard]] int ohci_data(struct ohci_pipe *pipe, void *buf, uint32_t size,
+			    uint32_t timeout_us);
 
 #endif

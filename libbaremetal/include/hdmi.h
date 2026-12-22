@@ -114,7 +114,7 @@ enum hdmi_hotplug_event {
 #define HDMI_CEC_FRAME_SIZE 16
 
 /* Returns -1 when syscon or the chip does not answer */
-int hdmi_init(void);
+[[nodiscard]] int hdmi_init(void);
 int hdmi_get_hpd_state(void);
 
 /*
@@ -124,16 +124,16 @@ int hdmi_get_hpd_state(void);
  * Byte 126 of block 0 counts the blocks after it, read no further: a block
  * past them is not reported as an error.
  */
-int hdmi_read_edid_block(uint32_t block, uint8_t *buf);
+[[nodiscard]] int hdmi_read_edid_block(uint32_t block, uint8_t *buf);
 /*
  * Start the link and HDCP for the DSI_VIC_* the head sends, -1 when the video
  * goes out without HDCP. Retail units only show encrypted frames, the TV then
  * gets a black image.
  */
-int hdmi_connect(uint32_t vic);
+[[nodiscard]] int hdmi_connect(uint32_t vic);
 void hdmi_connect_start(struct hdmi_connect *connect, uint32_t vic);
 /* HDMI_CONNECT_BUSY, then what hdmi_connect() returns */
-int hdmi_connect_poll(struct hdmi_connect *connect);
+[[nodiscard]] int hdmi_connect_poll(struct hdmi_connect *connect);
 /*
  * Regenerate the sync in the ADV7533 from a timing that matches the one of
  * the DSI stream, or with nullptr take it from the stream.
@@ -158,7 +158,7 @@ void hdmi_set_refresh_rate(uint32_t hz);
  * Authenticate the TV and encrypt the frames, hdmi_connect() does it. -1 when
  * the TV did not answer or failed, the TV is then left muted.
  */
-int hdmi_hdcp_start(void);
+[[nodiscard]] int hdmi_hdcp_start(void);
 /* Send plain frames and unmute the TV, a retail unit then shows black */
 void hdmi_hdcp_stop(void);
 
@@ -196,19 +196,19 @@ void hdmi_cec_set_logical_address(uint8_t addr);
  * 0 when it was acknowledged, -1 when it was not after the retransmissions,
  * -2 when another initiator won the bus.
  */
-int hdmi_cec_transmit(const uint8_t *frame, uint32_t len);
+[[nodiscard]] int hdmi_cec_transmit(const uint8_t *frame, uint32_t len);
 /*
  * The same in steps: start sending the frame, -1 for a bad length, then
  * poll until it is out. Only one frame goes out at a time.
  */
-int hdmi_cec_transmit_start(struct hdmi_cec_tx *tx, const uint8_t *frame,
-			    uint32_t len);
+[[nodiscard]] int hdmi_cec_transmit_start(struct hdmi_cec_tx *tx,
+					  const uint8_t *frame, uint32_t len);
 /* HDMI_CEC_TX_BUSY, then what hdmi_cec_transmit() returns */
-int hdmi_cec_transmit_poll(const struct hdmi_cec_tx *tx);
+[[nodiscard]] int hdmi_cec_transmit_poll(const struct hdmi_cec_tx *tx);
 /*
  * Take the oldest received frame, HDMI_CEC_FRAME_SIZE bytes at most, and
  * return its length. 0 when no frame came.
  */
-int hdmi_cec_receive(uint8_t *frame);
+[[nodiscard]] int hdmi_cec_receive(uint8_t *frame);
 
 #endif

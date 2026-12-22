@@ -130,10 +130,10 @@ struct sdif_detect {
 	uint32_t inserts;    /* Cards that stayed through the debounce */
 };
 
-int sdif_init(struct sdif_device *dev, enum sdif_host host);
+[[nodiscard]] int sdif_init(struct sdif_device *dev, enum sdif_host host);
 /* The same with SDIF_INIT_* options, sdif_init() uses none */
-int sdif_init_flags(struct sdif_device *dev, enum sdif_host host,
-		    uint32_t flags);
+[[nodiscard]] int sdif_init_flags(struct sdif_device *dev, enum sdif_host host,
+				  uint32_t flags);
 bool sdif_is_card_inserted(enum sdif_host host);
 /* Decode the CID of the card sdif_init() brought up, SD or MMC */
 void sdif_get_cid(const struct sdif_device *dev, struct sdif_cid *cid);
@@ -165,8 +165,9 @@ enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect);
  * at a time fills it. A command moves up to count * 128 sectors, more than
  * SDIF_DMA_MAX_DESCRIPTORS are not used. A null desc goes back to the FIFO.
  */
-int sdif_set_dma_descriptors(struct sdif_device *dev,
-			     struct sdhci_adma2_desc *desc, uint32_t count);
+[[nodiscard]] int sdif_set_dma_descriptors(struct sdif_device *dev,
+					   struct sdhci_adma2_desc *desc,
+					   uint32_t count);
 /*
  * Move sectors by ADMA2 once the device has descriptors, the default, or
  * through the FIFO. Buffers that are not 4 byte aligned always go through
@@ -178,22 +179,25 @@ void sdif_set_dma(struct sdif_device *dev, bool enabled);
  * found an SDIO card. Function 0 holds the CCCR, the FBRs and the CIS.
  * A function past 7 or an address past 0x1FFFF is SDIF_ERROR_ARGUMENT.
  */
-int sdif_io_read_byte(const struct sdif_device *dev, uint8_t function,
-		      uint32_t addr, uint8_t *value);
-int sdif_io_write_byte(const struct sdif_device *dev, uint8_t function,
-		       uint32_t addr, uint8_t value);
+[[nodiscard]] int sdif_io_read_byte(const struct sdif_device *dev,
+				    uint8_t function, uint32_t addr,
+				    uint8_t *value);
+[[nodiscard]] int sdif_io_write_byte(const struct sdif_device *dev,
+				     uint8_t function, uint32_t addr,
+				     uint8_t value);
 /*
  * Read count sectors of the MMC user area or SD card into buf, after sdif_init(). buf
  * may have any alignment. A count of 0 returns SDIF_ERROR_OK, a range past
  * the end SDIF_ERROR_ARGUMENT.
  */
-int sdif_read_sectors(const struct sdif_device *dev, uint32_t sector,
-		      uint32_t count, void *buf);
+[[nodiscard]] int sdif_read_sectors(const struct sdif_device *dev,
+				    uint32_t sector, uint32_t count, void *buf);
 /*
  * Write count sectors of the MMC user area or SD card from buf, after
  * sdif_init(), and wait until the card has programmed them. Same rules as sdif_read_sectors().
  */
-int sdif_write_sectors(const struct sdif_device *dev, uint32_t sector,
-		       uint32_t count, const void *buf);
+[[nodiscard]] int sdif_write_sectors(const struct sdif_device *dev,
+				     uint32_t sector, uint32_t count,
+				     const void *buf);
 
 #endif

@@ -78,8 +78,8 @@ struct cdc_acm {
  * Set the serial port up on a bus, see udc_init(). transfer says how the
  * data endpoints move their bytes.
  */
-int cdc_acm_init(struct cdc_acm *acm, enum udc_bus bus,
-		 enum udc_transfer transfer);
+[[nodiscard]] int cdc_acm_init(struct cdc_acm *acm, enum udc_bus bus,
+			       enum udc_transfer transfer);
 void cdc_acm_stop(struct cdc_acm *acm);
 /* Run the controller and take what the host sends, call it often */
 void cdc_acm_poll(struct cdc_acm *acm);

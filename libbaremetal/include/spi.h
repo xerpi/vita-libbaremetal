@@ -51,24 +51,25 @@ void spi_resume(enum spi_bus bus);
  */
 void spi_rx_drain(enum spi_bus bus);
 bool spi_rx_pending(enum spi_bus bus);
-bool spi_rx_pop(enum spi_bus bus, uint32_t *word);
-bool spi_tx_push(enum spi_bus bus, uint32_t word);
+[[nodiscard]] bool spi_rx_pop(enum spi_bus bus, uint32_t *word);
+[[nodiscard]] bool spi_tx_push(enum spi_bus bus, uint32_t word);
 void spi_transfer_start(enum spi_bus bus, uint32_t control);
-bool spi_transfer_flush(enum spi_bus bus);
-bool spi_transfer_stop(enum spi_bus bus);
+[[nodiscard]] bool spi_transfer_flush(enum spi_bus bus);
+[[nodiscard]] bool spi_transfer_stop(enum spi_bus bus);
 
 /*
  * Plain transfers: the data goes through the FIFOs as little endian 16 bit
  * words. spi_write() returns false when the TX FIFO stays full, spi_read() how
  * many bytes came in, or 0 when the transfer does not end.
  */
-bool spi_write(enum spi_bus bus, const void *buffer, size_t size);
+[[nodiscard]] bool spi_write(enum spi_bus bus, const void *buffer, size_t size);
 size_t spi_read(enum spi_bus bus, void *buffer, size_t size);
 
 /*
  * Full duplex transfer after spi_init_bytes(): one byte per FIFO word, the
  * byte received while each byte goes out lands in rx. Returns 0 or -1.
  */
-int spi_transfer(enum spi_bus bus, const void *tx, void *rx, size_t size);
+[[nodiscard]] int spi_transfer(enum spi_bus bus, const void *tx, void *rx,
+			       size_t size);
 
 #endif

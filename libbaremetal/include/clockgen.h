@@ -9,6 +9,6 @@ void clockgen_init(void);
  * Only some clock generators gate it, the others keep it running and this
  * does nothing. Returns 0, or -1 on an I2C error.
  */
-int clockgen_set_wlan_bt_clock(bool enable);
+[[nodiscard]] int clockgen_set_wlan_bt_clock(bool enable);
 
 #endif

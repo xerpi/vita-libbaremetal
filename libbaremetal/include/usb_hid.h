@@ -56,13 +56,13 @@ struct usb_hid {
  * Configure the device that usb_device_init() found and start listening.
  * USB_HID_ERROR_NONE leaves it as it was.
  */
-int usb_hid_init(struct usb_hid *hid, struct usb_device *dev);
+[[nodiscard]] int usb_hid_init(struct usb_hid *hid, struct usb_device *dev);
 /* Before usb_device_fini() */
 void usb_hid_fini(struct usb_hid *hid);
 /*
  * 1 when a new report came, 0 when there is nothing new, without waiting. An
  * error stays until usb_hid_init() starts over.
  */
-int usb_hid_poll(struct usb_hid *hid);
+[[nodiscard]] int usb_hid_poll(struct usb_hid *hid);
 
 #endif

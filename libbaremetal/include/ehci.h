@@ -157,7 +157,7 @@ struct ehci_info {
  * bring the PHY up, then reset the controller and run it with no pipes. The
  * root port stays unpowered. Do not run udc on the same bus meanwhile.
  */
-int ehci_init(struct ehci *ehci, enum ehci_bus bus);
+[[nodiscard]] int ehci_init(struct ehci *ehci, enum ehci_bus bus);
 /*
  * Power the ports off, halt and reset the controller, and park the bus,
  * which gives the PHY back to the device controller. The open pipes are gone.
@@ -185,8 +185,9 @@ enum ehci_port_state ehci_port_poll(struct ehci *ehci, int port);
  * address, attributes and packet size its descriptor gives. Only control and
  * bulk endpoints. The packets start at DATA0.
  */
-int ehci_pipe_open(struct ehci *ehci, struct ehci_pipe *pipe, uint8_t address,
-		   uint8_t endpoint, uint8_t attributes, uint16_t max_packet);
+[[nodiscard]] int ehci_pipe_open(struct ehci *ehci, struct ehci_pipe *pipe,
+				 uint8_t address, uint8_t endpoint,
+				 uint8_t attributes, uint16_t max_packet);
 /* Take the endpoint off the schedule, with the transfer it runs */
 int ehci_pipe_close(struct ehci_pipe *pipe);
 
@@ -195,11 +196,12 @@ int ehci_pipe_close(struct ehci_pipe *pipe);
  * bytes in the direction of the request. A bulk transfer ends with a short
  * packet or after size bytes, at most EHCI_MAX_TRANSFER for both.
  */
-int ehci_control_start(struct ehci_pipe *pipe, const struct usb_setup *setup,
-		       void *buf);
-int ehci_bulk_start(struct ehci_pipe *pipe, void *buf, uint32_t size);
+[[nodiscard]] int ehci_control_start(struct ehci_pipe *pipe,
+				     const struct usb_setup *setup, void *buf);
+[[nodiscard]] int ehci_bulk_start(struct ehci_pipe *pipe, void *buf,
+				  uint32_t size);
 /* USB_ERROR_BUSY while it runs, then the bytes moved or an error */
-int ehci_pipe_done(struct ehci_pipe *pipe);
+[[nodiscard]] int ehci_pipe_done(struct ehci_pipe *pipe);
 /* Stop the transfer, the endpoint stays open */
 int ehci_pipe_abort(struct ehci_pipe *pipe);
 /*
@@ -207,16 +209,17 @@ int ehci_pipe_abort(struct ehci_pipe *pipe);
  * device needs a CLEAR_FEATURE of its endpoint halt first. A control endpoint
  * does this by itself.
  */
-int ehci_pipe_clear_halt(struct ehci_pipe *pipe);
+[[nodiscard]] int ehci_pipe_clear_halt(struct ehci_pipe *pipe);
 
 /*
  * The same, waiting until it is done and aborting it after timeout_us. Bulk
  * takes any size here, in pieces, and a short packet ends it. Both give the
  * bytes moved or an error.
  */
-int ehci_control(struct ehci_pipe *pipe, const struct usb_setup *setup,
-		 void *buf, uint32_t timeout_us);
-int ehci_bulk(struct ehci_pipe *pipe, void *buf, uint32_t size,
-	      uint32_t timeout_us);
+[[nodiscard]] int ehci_control(struct ehci_pipe *pipe,
+			       const struct usb_setup *setup, void *buf,
+			       uint32_t timeout_us);
+[[nodiscard]] int ehci_bulk(struct ehci_pipe *pipe, void *buf, uint32_t size,
+			    uint32_t timeout_us);
 
 #endif

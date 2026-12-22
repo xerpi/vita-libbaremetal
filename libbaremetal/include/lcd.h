@@ -43,14 +43,14 @@ struct lcd {
 	uint8_t panel_mode; /* LCD_PANEL_MODE_* */
 };
 
-int lcd_init(struct lcd *lcd);
-int lcd_set_brightness(struct lcd *lcd, uint32_t brightness);
+[[nodiscard]] int lcd_init(struct lcd *lcd);
+[[nodiscard]] int lcd_set_brightness(struct lcd *lcd, uint32_t brightness);
 /*
  * Sent at once while the display is on, an off display takes the mode when it
  * comes back on
  */
-int lcd_set_color_mode(struct lcd *lcd, uint8_t mode);
-int lcd_set_panel_mode(struct lcd *lcd, uint8_t mode);
+[[nodiscard]] int lcd_set_color_mode(struct lcd *lcd, uint8_t mode);
+[[nodiscard]] int lcd_set_panel_mode(struct lcd *lcd, uint8_t mode);
 /*
  * DCS get_power_mode: 1 when the panel shows a picture, 0 when it does not,
  * -1 when the read fails

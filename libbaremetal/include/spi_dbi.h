@@ -22,18 +22,19 @@
 #define SPI_DBI_READ_MAX 16
 
 /* These return -1 when the panel does not answer */
-int spi_dbi_command_buf(enum spi_bus bus, uint8_t cmd, const uint8_t *data,
-			size_t size);
+[[nodiscard]] int spi_dbi_command_buf(enum spi_bus bus, uint8_t cmd,
+				      const uint8_t *data, size_t size);
 /* The reply in packed bytes from the bit after the command word */
-int spi_dbi_command_read(enum spi_bus bus, uint8_t cmd, uint8_t *buffer,
-			 size_t size);
+[[nodiscard]] int spi_dbi_command_read(enum spi_bus bus, uint8_t cmd,
+				       uint8_t *buffer, size_t size);
 /*
  * The reply in 9 bit slots, one byte each after the first bit of the slot,
  * from the second slot after the command word on
  */
-int spi_dbi_command_read_slots(enum spi_bus bus, uint8_t cmd, uint8_t *buffer,
-			       size_t size);
-int spi_dbi_write_cmdlist(enum spi_bus bus, const uint8_t *cmdlist);
+[[nodiscard]] int spi_dbi_command_read_slots(enum spi_bus bus, uint8_t cmd,
+					     uint8_t *buffer, size_t size);
+[[nodiscard]] int spi_dbi_write_cmdlist(enum spi_bus bus,
+					const uint8_t *cmdlist);
 
 /*
  * Send a command with its parameters given inline, for example

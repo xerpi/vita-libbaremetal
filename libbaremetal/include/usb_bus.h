@@ -43,7 +43,7 @@ struct usb_pipe {
 };
 
 /* Bring both controllers up, with the port off, see ehci_init() */
-int usb_bus_init(struct usb_bus *bus, enum ehci_bus number);
+[[nodiscard]] int usb_bus_init(struct usb_bus *bus, enum ehci_bus number);
 /* Power the port and both controllers down. The open pipes are gone. */
 void usb_bus_fini(struct usb_bus *bus);
 void usb_bus_set_power(struct usb_bus *bus, bool on);
@@ -55,9 +55,10 @@ enum usb_bus_state usb_bus_poll(struct usb_bus *bus);
  * Control and bulk endpoints at every speed, interrupt ones only at full and
  * low speed. The packets start at DATA0.
  */
-int usb_pipe_open(struct usb_bus *bus, struct usb_pipe *pipe, uint8_t address,
-		  uint8_t endpoint, uint8_t attributes, uint16_t max_packet,
-		  uint8_t interval);
+[[nodiscard]] int usb_pipe_open(struct usb_bus *bus, struct usb_pipe *pipe,
+				uint8_t address, uint8_t endpoint,
+				uint8_t attributes, uint16_t max_packet,
+				uint8_t interval);
 int usb_pipe_close(struct usb_pipe *pipe);
 
 /*
@@ -66,20 +67,22 @@ int usb_pipe_close(struct usb_pipe *pipe);
  * then the bytes moved or an error.
  */
 #define USB_MAX_TRANSFER OHCI_MAX_TRANSFER
-int usb_pipe_start(struct usb_pipe *pipe, void *buf, uint32_t size);
-int usb_pipe_done(struct usb_pipe *pipe);
+[[nodiscard]] int usb_pipe_start(struct usb_pipe *pipe, void *buf,
+				 uint32_t size);
+[[nodiscard]] int usb_pipe_done(struct usb_pipe *pipe);
 int usb_pipe_abort(struct usb_pipe *pipe);
 /* Only the host side of it, see usb_device_clear_halt() */
-int usb_pipe_clear_halt(struct usb_pipe *pipe);
+[[nodiscard]] int usb_pipe_clear_halt(struct usb_pipe *pipe);
 
 /*
  * Move data of any size and wait for it, at most timeout_us. A short packet
  * ends it. Returns the bytes moved or an error.
  */
-int usb_pipe_transfer(struct usb_pipe *pipe, void *buf, uint32_t size,
-		      uint32_t timeout_us);
+[[nodiscard]] int usb_pipe_transfer(struct usb_pipe *pipe, void *buf,
+				    uint32_t size, uint32_t timeout_us);
 /* A control transfer of setup->length bytes, the same way */
-int usb_pipe_control(struct usb_pipe *pipe, const struct usb_setup *setup,
-		     void *buf, uint32_t timeout_us);
+[[nodiscard]] int usb_pipe_control(struct usb_pipe *pipe,
+				   const struct usb_setup *setup, void *buf,
+				   uint32_t timeout_us);
 
 #endif

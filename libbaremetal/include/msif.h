@@ -99,19 +99,19 @@ enum msif_detect_state msif_detect_poll(struct msif_detect *detect);
  * Memory Stick PRO storage, MSIF_ERROR_AUTH for one that failed the
  * authentication.
  */
-int msif_setup(void);
+[[nodiscard]] int msif_setup(void);
 /*
  * Read the write protection and the capacity after msif_setup(). Returns
  * MSIF_OK or a negative enum msif_error, MSIF_ERROR_UNSUPPORTED when the
  * card's attributes do not give a capacity. The fields not read are 0 then.
  */
-int msif_get_info(struct msif_info *info);
+[[nodiscard]] int msif_get_info(struct msif_info *info);
 /*
  * One sector through the FIFO, buff may have any alignment. Like the
  * functions below, they return MSIF_OK or a negative enum msif_error.
  */
-int msif_read_sector(uint32_t sector, void *buff);
-int msif_write_sector(uint32_t sector, const void *buff);
+[[nodiscard]] int msif_read_sector(uint32_t sector, void *buff);
+[[nodiscard]] int msif_write_sector(uint32_t sector, const void *buff);
 /*
  * Read count sectors, at most MSIF_MAX_SECTORS, into buff, with the
  * sequencer and DMA once the device has descriptors.
@@ -124,15 +124,17 @@ int msif_write_sector(uint32_t sector, const void *buff);
  * sectors may have moved, and msif_setup() should run again before the next
  * transfer.
  */
-int msif_read_sectors(const struct msif_device *dev, uint32_t sector,
-		      uint32_t count, void *buff);
+[[nodiscard]] int msif_read_sectors(const struct msif_device *dev,
+				    uint32_t sector, uint32_t count,
+				    void *buff);
 /*
  * The same for a write from buff. A write protected card gets
  * MSIF_ERROR_WRITE_PROTECTED before any data moves, msif_write_sector()
  * checks the same. A failed write may have changed some of the sectors.
  */
-int msif_write_sectors(const struct msif_device *dev, uint32_t sector,
-		       uint32_t count, const void *buff);
+[[nodiscard]] int msif_write_sectors(const struct msif_device *dev,
+				     uint32_t sector, uint32_t count,
+				     const void *buff);
 /*
  * Give the device count DMA descriptors for its sector transfers, after
  * msif_init(). The table stays the caller's: it must be MSIF_DMA_ALIGN
@@ -142,8 +144,9 @@ int msif_write_sectors(const struct msif_device *dev, uint32_t sector,
  * used. A null desc goes back to the FIFO. Returns MSIF_OK, or
  * MSIF_ERROR_ARGUMENT for a table that is empty or not aligned.
  */
-int msif_set_dma_descriptors(struct msif_device *dev,
-			     struct msif_dma_desc *desc, uint32_t count);
+[[nodiscard]] int msif_set_dma_descriptors(struct msif_device *dev,
+					   struct msif_dma_desc *desc,
+					   uint32_t count);
 /*
  * DMA for msif_read_sectors() and msif_write_sectors() once the device has
  * descriptors, the default. When off they go through the FIFO, one sector
@@ -151,9 +154,10 @@ int msif_set_dma_descriptors(struct msif_device *dev,
  */
 void msif_set_dma(struct msif_device *dev, bool enabled);
 /* One page of MSIF_SECTOR_SIZE bytes of the attributes, address counts pages */
-int msif_read_atrb(uint32_t address, void *buff);
+[[nodiscard]] int msif_read_atrb(uint32_t address, void *buff);
 /* size is 32, 64, 128 or 256, else MSIF_ERROR_ARGUMENT */
-int msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
-int msif_write_short_data(uint8_t cmd, const void *buff, uint32_t size);
+[[nodiscard]] int msif_read_short_data(uint8_t cmd, void *buff, uint32_t size);
+[[nodiscard]] int msif_write_short_data(uint8_t cmd, const void *buff,
+					uint32_t size);
 
 #endif

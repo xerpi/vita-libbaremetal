@@ -191,7 +191,7 @@ struct cec_event {
  * address is taken, the device then only receives broadcast frames. Call it
  * again after a replug, the address depends on the port of the TV.
  */
-int cec_init(struct cec_device *cec, const char *osd_name);
+[[nodiscard]] int cec_init(struct cec_device *cec, const char *osd_name);
 /*
  * Switch the TV on and to this input, it then forwards its remote keys. The
  * frames go out while cec_poll() runs.
@@ -202,7 +202,7 @@ void cec_set_active_source(struct cec_device *cec);
  * the TV and return true with an event for keys and standby. Call it often,
  * a key press comes in a frame of its own. It never waits for the bus.
  */
-bool cec_poll(struct cec_device *cec, struct cec_event *event);
+[[nodiscard]] bool cec_poll(struct cec_device *cec, struct cec_event *event);
 /* A readable name for a CEC_OP_UI_CMD_*, "Unknown" for others */
 const char *cec_ui_cmd_name(uint8_t cmd);
 

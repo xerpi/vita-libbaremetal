@@ -37,7 +37,7 @@ struct ctrl_data {
  * Both return 0, or -1 when syscon does not answer. A failed read gives no
  * buttons and centred sticks.
  */
-int ctrl_read(struct ctrl_data *data);
-int ctrl_set_analog_sampling(bool enable);
+[[nodiscard]] int ctrl_read(struct ctrl_data *data);
+[[nodiscard]] int ctrl_set_analog_sampling(bool enable);
 
 #endif

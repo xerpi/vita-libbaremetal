@@ -41,7 +41,7 @@ void fat_disk_usb(struct fat_disk *disk, struct usb_storage *storage,
  * f_mount() can mount it. The disk stays the caller's and must stay valid
  * until fat_detach(). Returns 0, or -1 for a drive past FF_VOLUMES.
  */
-int fat_attach(uint8_t drive, const struct fat_disk *disk);
+[[nodiscard]] int fat_attach(uint8_t drive, const struct fat_disk *disk);
 void fat_detach(uint8_t drive);
 
 #endif

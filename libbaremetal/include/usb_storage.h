@@ -54,7 +54,8 @@ struct usb_storage {
  * USB_STORAGE_ERROR_NONE when it has no storage interface, it is then left as
  * it was. This waits up to a few seconds for a slow disk.
  */
-int usb_storage_init(struct usb_storage *storage, struct usb_device *dev);
+[[nodiscard]] int usb_storage_init(struct usb_storage *storage,
+				   struct usb_device *dev);
 /* Close the endpoints, before usb_device_fini() */
 void usb_storage_fini(struct usb_storage *storage);
 
@@ -62,10 +63,11 @@ void usb_storage_fini(struct usb_storage *storage);
  * Move count sectors of the medium. The buffer may have any alignment. A write
  * can stay in the cache of the device until usb_storage_flush().
  */
-int usb_storage_read(struct usb_storage *storage, uint32_t sector,
-		     uint32_t count, void *buf);
-int usb_storage_write(struct usb_storage *storage, uint32_t sector,
-		      uint32_t count, const void *buf);
-int usb_storage_flush(struct usb_storage *storage);
+[[nodiscard]] int usb_storage_read(struct usb_storage *storage, uint32_t sector,
+				   uint32_t count, void *buf);
+[[nodiscard]] int usb_storage_write(struct usb_storage *storage,
+				    uint32_t sector, uint32_t count,
+				    const void *buf);
+[[nodiscard]] int usb_storage_flush(struct usb_storage *storage);
 
 #endif

@@ -124,25 +124,28 @@ static inline bool syscon_hardware_info_is_vita2k(uint32_t hardware_info)
 	       model == SYSCON_HARDWARE_INFO_MODEL_VITA2K_LATE;
 }
 
-int syscon_init(void);
+[[nodiscard]] int syscon_init(void);
 /*
  * Returns 0, or -1 when syscon does not answer or the command fails. The reply
  * is zero filled past the data syscon sent, and all zero on failure.
  */
-int syscon_cmd(uint16_t cmd, const void *params, size_t params_size,
-	       void *reply, size_t reply_size);
-int syscon_scratchpad_read(uint16_t offset, void *buffer, size_t size);
-int syscon_scratchpad_write(uint16_t offset, const void *buffer, size_t size);
+[[nodiscard]] int syscon_cmd(uint16_t cmd, const void *params,
+			     size_t params_size, void *reply,
+			     size_t reply_size);
+[[nodiscard]] int syscon_scratchpad_read(uint16_t offset, void *buffer,
+					 size_t size);
+[[nodiscard]] int syscon_scratchpad_write(uint16_t offset, const void *buffer,
+					  size_t size);
 uint32_t syscon_get_baryon_version(void);
 uint32_t syscon_get_hardware_info(void);
 const uint8_t *syscon_get_hardware_flags(void);
-int syscon_rtc_get_count(uint32_t *count);
+[[nodiscard]] int syscon_rtc_get_count(uint32_t *count);
 /*
  * Read the clock in microseconds since 0001-01-01 00:00 UTC. Returns -1 when
  * syscon does not answer or the base was never set.
  */
-int syscon_rtc_get_time(uint64_t *time_us);
-int syscon_rtc_set_count(uint32_t count);
+[[nodiscard]] int syscon_rtc_get_time(uint64_t *time_us);
+[[nodiscard]] int syscon_rtc_set_count(uint32_t count);
 
 /* Split a time in microseconds since 0001-01-01 00:00 UTC into its date */
 void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);
@@ -151,7 +154,7 @@ void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);
  * counter, add what it had counted to the carry, and keep the time as the new
  * base. The base holds 2^19 us steps, so the time is cut to about 0.5 s.
  */
-int syscon_rtc_set_time(uint64_t time_us);
+[[nodiscard]] int syscon_rtc_set_time(uint64_t time_us);
 void syscon_reset_device(int type, int mode);
 /*
  * Reset the whole device with the syscon command. It only returns when that
@@ -159,36 +162,37 @@ void syscon_reset_device(int type, int mode);
  */
 void syscon_cold_reset(void);
 /* These return 0, or -1 when syscon does not answer or refuses */
-int syscon_set_hdmi_cdc_hpd(bool enable);
-int syscon_ctrl_device_reset(uint8_t device, uint8_t state);
+[[nodiscard]] int syscon_set_hdmi_cdc_hpd(bool enable);
+[[nodiscard]] int syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 /* The supplies: 0, or -1 when syscon does not answer or refuses */
-int syscon_msif_set_power(bool enable);
+[[nodiscard]] int syscon_msif_set_power(bool enable);
 /*
  * The game card slot supply. syscon takes about 1.14 s to turn it off and
  * answers a power on in that time as still busy, so a power on sent sooner
  * than about 140 ms after the off returns -1 and the slot stays off.
  */
-int syscon_gc_set_power(bool enable);
-int syscon_wlan_bt_set_power(bool enable);
-int syscon_motion_set_power(bool enable);
+[[nodiscard]] int syscon_gc_set_power(bool enable);
+[[nodiscard]] int syscon_wlan_bt_set_power(bool enable);
+[[nodiscard]] int syscon_motion_set_power(bool enable);
 /*
  * VBUS of the USB ports when they work as a host: the accessory port of the
  * handhelds on bus 0, the multi connector on bus 2, and the Ethernet adapter on
  * bus 2 of the PSTV. See usb_phy.h and ehci.h.
  */
-int syscon_acc_usb_set_power(bool enable);
-int syscon_multi_cn_usb_set_power(bool enable);
-int syscon_dolce_usb_set_power(bool enable);
+[[nodiscard]] int syscon_acc_usb_set_power(bool enable);
+[[nodiscard]] int syscon_multi_cn_usb_set_power(bool enable);
+[[nodiscard]] int syscon_dolce_usb_set_power(bool enable);
 
 /*
  * Read the power status (SYSCON_POWER_STATUS_*) and the reply status
  * (SYSCON_STATUS_*). Either pointer can be null.
  */
-int syscon_get_power_status(uint32_t *power_status, uint8_t *status);
+[[nodiscard]] int syscon_get_power_status(uint32_t *power_status,
+					  uint8_t *status);
 /*
  * Read the battery state. Without a battery, as on the PSTV, only present,
  * charging and external_power are filled in and the rest stays zero.
  */
-int syscon_get_battery(struct syscon_battery *battery);
+[[nodiscard]] int syscon_get_battery(struct syscon_battery *battery);
 
 #endif

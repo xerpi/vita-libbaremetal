@@ -41,13 +41,13 @@ struct display {
  * hdmi_connect() failed. The head and the planes run anyway, and
  * hdmi_hotplug_poll() connects later.
  */
-int display_init(struct display *display, enum display_type type);
+[[nodiscard]] int display_init(struct display *display, enum display_type type);
 /*
  * The same for HDMI in a DSI_VIC_* mode, the framebuffer then has the size of
  * the mode. display_init() starts HDMI in DSI_VIC_720P60. A VIC without a
  * mode returns -1 before anything starts.
  */
-int display_init_hdmi(struct display *display, uint32_t vic);
+[[nodiscard]] int display_init_hdmi(struct display *display, uint32_t vic);
 /*
  * Show the BGRX8888 framebuffer at paddr right away. pitch is in pixels and
  * at least the width aligned to 16, 0 picks that.
@@ -61,13 +61,14 @@ void display_set_framebuffer(struct display *display, uint32_t paddr,
  */
 void display_flip(struct display *display, uint32_t paddr);
 /* Wait until the last flip is on screen, false if that takes over 100 ms */
-bool display_wait_flip(const struct display *display);
+[[nodiscard]] bool display_wait_flip(const struct display *display);
 /*
  * The brightness of the OLED or LCD panel, up to DISPLAY_BRIGHTNESS_MAX. 0
  * turns the panel off and any other value back on. -1 on HDMI, which has no
  * brightness, and when the panel does not take it.
  */
-int display_set_brightness(struct display *display, uint32_t brightness);
+[[nodiscard]] int display_set_brightness(struct display *display,
+					 uint32_t brightness);
 /*
  * The RGB range sent over HDMI, limited (the default) or full. Full range
  * sends the framebuffer unscaled and tells the TV so. CEA-861 allows it only

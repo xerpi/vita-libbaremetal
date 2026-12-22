@@ -107,8 +107,8 @@ struct part_fs_info {
  * are left out. Returns 0, or -1 with PART_FORMAT_NONE when the sector holds
  * neither table.
  */
-int part_read_table(const uint8_t sector[PART_SECTOR_SIZE],
-		    struct part_table *table);
+[[nodiscard]] int part_read_table(const uint8_t sector[PART_SECTOR_SIZE],
+				  struct part_table *table);
 /* The mount name of an SCE partition, like os0 or ux0, or "?" */
 const char *part_code_name(uint8_t code);
 /* A short name for a partition type, like FAT16 or Linux, or "?" */

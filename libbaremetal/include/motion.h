@@ -40,16 +40,16 @@ struct motion_device {
 };
 
 /* Those that return an int return 0, or -1 when syscon or the sensor fails */
-int motion_init(struct motion_device *dev);
+[[nodiscard]] int motion_init(struct motion_device *dev);
 void motion_get_info(const struct motion_device *dev, struct motion_info *info);
 int motion_fini(const struct motion_device *dev);
-int motion_start(struct motion_device *dev);
+[[nodiscard]] int motion_start(struct motion_device *dev);
 int motion_stop(struct motion_device *dev);
 /*
  * Read the samples taken since the last call, oldest first. Returns how many
  * were stored, at most max, or -1.
  */
-int motion_read(struct motion_device *dev, struct motion_sample *samples,
-		int max);
+[[nodiscard]] int motion_read(struct motion_device *dev,
+			      struct motion_sample *samples, int max);
 
 #endif
