@@ -34,6 +34,7 @@ void gpio_port_set(enum gpio_bus bus, int port);
 void gpio_port_clear(enum gpio_bus bus, int port);
 void gpio_set_intr_mode(enum gpio_bus bus, int port, int mode);
 int gpio_query_intr(enum gpio_bus bus, int port);
-int gpio_acquire_intr(enum gpio_bus bus, int port);
+/* Clear the interrupt of a port */
+void gpio_ack_intr(enum gpio_bus bus, int port);
 
 #endif

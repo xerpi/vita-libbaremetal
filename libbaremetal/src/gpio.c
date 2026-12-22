@@ -94,17 +94,11 @@ int gpio_query_intr(enum gpio_bus bus, int port)
 	return (1 << port) & gpio_pending_intr(base);
 }
 
-int gpio_acquire_intr(enum gpio_bus bus, int port)
+void gpio_ack_intr(enum gpio_bus bus, int port)
 {
-	uint32_t ret;
-	const uint32_t mask = 1 << port;
 	void *base = gpio_bases[bus];
 
-	ret = mask & gpio_pending_intr(base);
-
 	for (int i = 0; i < GPIO_INT_GATES; i++)
-		write32(mask, base + GPIO_REG_INT_STATUS(i));
+		write32(1 << port, base + GPIO_REG_INT_STATUS(i));
 	dsb();
-
-	return ret;
 }

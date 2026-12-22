@@ -79,7 +79,7 @@ static int syscon_raw_read(uint8_t *buffer, size_t size)
 		return -1;
 	}
 
-	gpio_acquire_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN);
+	gpio_ack_intr(GPIO_BUS_0, GPIO_PORT_SYSCON_IN);
 
 	size = spi_read(SPI_BUS_SYSCON, buffer, size);
 
