@@ -47,11 +47,15 @@
 #define USB_DT_ENDPOINT_SIZE  7
 #define USB_DT_QUALIFIER_SIZE 10
 
+/* The packet size of endpoint 0 of every high speed device, section 5.5.3 */
+#define USB_MAX_PACKET_SIZE0_HS 64
+
 #define USB_CONFIG_ATT_ONE	 0x80
 #define USB_CONFIG_ATT_SELFPOWER 0x40
 #define USB_CONFIG_ATT_WAKEUP	 0x20
 
 #define USB_ENDPOINT_NUMBER_MASK  0x0F
+#define USB_ENDPOINT_XFER_MASK	  0x03
 #define USB_ENDPOINT_XFER_CONTROL 0
 #define USB_ENDPOINT_XFER_ISOC	  1
 #define USB_ENDPOINT_XFER_BULK	  2
