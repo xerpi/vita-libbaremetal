@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include "board.h"
+#include "clockgen.h"
 #include "syscon.h"
 #include "sysroot.h"
+#include "timer.h"
 #include "utils.h"
 
 /* I2C speeds: models before the Vita 2000 and from it on */
@@ -14,6 +16,11 @@
 /* And on SoC revision 1, before the Vita 2000 and from it on */
 #define BOARD_MSIF_REV1_EARLY	 0x35000C
 #define BOARD_MSIF_REV1_LATE	 0x7000A
+
+/* The WLAN/BT chip wants its clock this long before its power */
+#define BOARD_WLAN_BT_CLOCK_MS 5
+/* And to be held in reset this long, and as long again after it */
+#define BOARD_WLAN_BT_RESET_MS 10
 
 /* The model and the board revision under it */
 #define BOARD_HARDWARE_INFO_BOARD_MASK 0xFFFF00
@@ -79,6 +86,33 @@ static struct lcd_backlight_info board_lcd_backlight(void)
 	return BOARD_BACKLIGHT(board_backlight_late);
 }
 
+/*
+ * The WLAN/BT chip has its own supply and reset line on syscon, and its
+ * reference clock on the clock generator. It is powered off first, so that
+ * it starts from reset even when it was left on.
+ */
+static int board_wlan_bt_set_power(bool enable)
+{
+	int ret;
+
+	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 0);
+	ret = syscon_wlan_bt_set_power(false);
+	clockgen_init();
+	clockgen_set_wlan_bt_clock(enable);
+	if (!enable)
+		return ret;
+
+	mdelay(BOARD_WLAN_BT_CLOCK_MS);
+	ret = syscon_wlan_bt_set_power(true);
+	if (ret < 0)
+		return ret;
+	mdelay(BOARD_WLAN_BT_RESET_MS);
+	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 1);
+	mdelay(BOARD_WLAN_BT_RESET_MS);
+
+	return 0;
+}
+
 void board_init(const struct kbl_param *kbl_param)
 {
 	sysroot_init(kbl_param);
@@ -95,6 +129,45 @@ void board_init(const struct kbl_param *kbl_param)
 					  : BOARD_MSIF_REV0_HANDHELD,
 			.soc_rev1 = vita2k_or_later ? BOARD_MSIF_REV1_LATE
 						    : BOARD_MSIF_REV1_EARLY,
+		},
+		.sdif = {
+			[SDIF_HOST_EMMC] = {
+				.voltages = MMC_VDD_165_195,
+				.cards = SDIF_SLOT_MMC,
+				.non_removable = true,
+				.bus_width = 8,
+				.config_rev0 = 0x200,
+				.mode_rev1 = vita2k_or_later ? 5 : 4,
+			},
+			[SDIF_HOST_GC] = {
+				.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
+				/*
+				 * Game cards are MMC, and an adapter can hold
+				 * an SD card
+				 */
+				.cards = SDIF_SLOT_MMC | SDIF_SLOT_SD,
+				.bus_width = 4,
+				.set_power = syscon_gc_set_power,
+				.config_rev0 = dolce ? 0 : 0x200,
+				/* TODO: mode 6 when it holds an SD card */
+				.mode_rev1 = vita2k_or_later ? 3 : 2,
+			},
+			[SDIF_HOST_WLAN_BT] = {
+				.voltages = MMC_VDD_165_195,
+				.cards = SDIF_SLOT_SDIO,
+				.bus_width = 4,
+				.set_power = board_wlan_bt_set_power,
+				.config_rev0 = dolce ? 0 : SDIF_NO_SETTING,
+				.mode_rev1 = vita2k_or_later ? 3 : 2,
+			},
+			[SDIF_HOST_MICRO_SD] = {
+				.voltages = MMC_VDD_32_33 | MMC_VDD_33_34,
+				.cards = SDIF_SLOT_SD,
+				/* A microSD card has 4 data lines */
+				.bus_width = 4,
+				.config_rev0 = dolce ? 0 : SDIF_NO_SETTING,
+				.mode_rev1 = SDIF_NO_SETTING,
+			},
 		},
 		.lcd_backlight = board_lcd_backlight(),
 	};

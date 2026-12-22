@@ -26,12 +26,39 @@ enum sdif_error {
 	((SDIF_MAX_BLOCKS * SDIF_SECTOR_SIZE + SDHCI_ADMA2_MAX_LEN - 1) / \
 	 SDHCI_ADMA2_MAX_LEN)
 
+/* The kinds of card a slot takes */
+#define SDIF_SLOT_MMC  (1 << 0)
+#define SDIF_SLOT_SD   (1 << 1)
+#define SDIF_SLOT_SDIO (1 << 2)
+
+/* No pervasive setting for this host */
+#define SDIF_NO_SETTING (-1)
+
 enum sdif_host {
 	SDIF_HOST_EMMC = 0,
 	SDIF_HOST_GC = 1,
 	SDIF_HOST_WLAN_BT = 2,
 	SDIF_HOST_MICRO_SD = 3,
 	SDIF_HOST__MAX
+};
+
+/*
+ * What the board has on a host. The controllers are all the same and report
+ * the same capabilities, so this is what tells them apart.
+ */
+struct sdif_slot {
+	uint32_t voltages;  /* MMC_VDD_* the slot supplies */
+	uint8_t cards;	    /* SDIF_SLOT_* */
+	bool non_removable; /* Soldered on, the card is always there */
+	uint8_t bus_width;  /* Data lines wired to the card, 4 or 8 */
+	/*
+	 * Switches the slot supply, when it does not come with the board.
+	 * Negative when it did not switch.
+	 */
+	int (*set_power)(bool enable);
+	/* Pervasive config on SoC revision 0 and mode on revision 1 */
+	int16_t config_rev0;
+	int8_t mode_rev1;
 };
 
 /* One host and the card on it, filled in by sdif_init() */
