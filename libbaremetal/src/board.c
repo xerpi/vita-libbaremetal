@@ -160,21 +160,25 @@ static struct lcd_backlight_info board_lcd_backlight(void)
  */
 static int board_wlan_bt_set_power(bool enable)
 {
-	int ret;
+	int ret = 0;
 
-	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 0);
-	ret = syscon_wlan_bt_set_power(false);
+	/* Do every step of the power off, also when one of them fails */
+	if (syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 0) < 0)
+		ret = -1;
+	if (syscon_wlan_bt_set_power(false) < 0)
+		ret = -1;
 	clockgen_init();
-	clockgen_set_wlan_bt_clock(enable);
-	if (!enable)
+	if (clockgen_set_wlan_bt_clock(enable) < 0)
+		ret = -1;
+	if (!enable || ret < 0)
 		return ret;
 
 	mdelay(BOARD_WLAN_BT_CLOCK_MS);
-	ret = syscon_wlan_bt_set_power(true);
-	if (ret < 0)
-		return ret;
+	if (syscon_wlan_bt_set_power(true) < 0)
+		return -1;
 	mdelay(BOARD_WLAN_BT_RESET_MS);
-	syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 1);
+	if (syscon_ctrl_device_reset(SYSCON_DEVICE_WLAN_BT, 1) < 0)
+		return -1;
 	mdelay(BOARD_WLAN_BT_RESET_MS);
 
 	return 0;
