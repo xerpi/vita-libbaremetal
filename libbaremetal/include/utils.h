@@ -95,7 +95,7 @@ static inline void clrbits32(volatile void *addr, uint32_t clear)
 	write32(read32(addr) & ~clear, addr);
 }
 
-/* Byte by byte loads, for fields at any alignment */
+/* Byte by byte loads and stores, for fields at any alignment */
 static inline uint16_t le_u16_load(const void *addr)
 {
 	const uint8_t *p = addr;
@@ -115,6 +115,33 @@ static inline uint32_t le_u32_load(const void *addr)
 	const uint8_t *p = addr;
 
 	return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static inline void le_u32_store(void *addr, uint32_t val)
+{
+	uint8_t *p = addr;
+
+	p[0] = val;
+	p[1] = val >> 8;
+	p[2] = val >> 16;
+	p[3] = val >> 24;
+}
+
+static inline uint32_t be_u32_load(const void *addr)
+{
+	const uint8_t *p = addr;
+
+	return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+}
+
+static inline void be_u32_store(void *addr, uint32_t val)
+{
+	uint8_t *p = addr;
+
+	p[0] = val >> 24;
+	p[1] = val >> 16;
+	p[2] = val >> 8;
+	p[3] = val;
 }
 
 /* Big endian 64 bit values in a single access, addr must be 8 byte aligned */
