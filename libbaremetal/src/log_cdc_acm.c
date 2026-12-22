@@ -3,26 +3,37 @@
 #include "log.h"
 #include "utils.h"
 
+/* Twice a log message, enough for one with a line end on every byte */
+#define LOG_CDC_ACM_BUF_SIZE 512
+
 static void log_cdc_acm_write(struct log_backend *backend, const char *buf,
 			      size_t len)
 {
 	const struct log_cdc_acm *usb =
 		container_of(backend, struct log_cdc_acm, backend);
-	size_t start = 0;
+	char out[LOG_CDC_ACM_BUF_SIZE];
+	size_t n = 0;
 
-	/* No terminal reads it, drop it rather than fill the ring */
+	/* No terminal reads it, drop it rather than wait */
 	if (!cdc_acm_open(usb->acm))
 		return;
 
+	/* Terminals want \r\n, in as few transfers as fit */
 	for (size_t i = 0; i < len; i++) {
-		if (buf[i] != '\n')
-			continue;
-		cdc_acm_write(usb->acm, &buf[start], i - start,
-			      usb->timeout_us);
-		cdc_acm_write(usb->acm, "\r\n", 2, usb->timeout_us);
-		start = i + 1;
+		if (n > sizeof(out) - 2) {
+			const size_t sent = cdc_acm_write(usb->acm, out, n,
+							  usb->timeout_us);
+
+			/* A host that missed part would miss the rest */
+			if (sent < n)
+				return;
+			n = 0;
+		}
+		if (buf[i] == '\n')
+			out[n++] = '\r';
+		out[n++] = buf[i];
 	}
-	cdc_acm_write(usb->acm, &buf[start], len - start, usb->timeout_us);
+	cdc_acm_write(usb->acm, out, n, usb->timeout_us);
 }
 
 static void log_cdc_acm_poll(struct log_backend *backend)
