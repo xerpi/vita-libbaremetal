@@ -160,7 +160,8 @@ void syscon_reset_device(int type, int mode);
  */
 int syscon_cold_reset(void);
 void syscon_set_hdmi_cdc_hpd(bool enable);
-void syscon_msif_set_power(bool enable);
+/* The supplies: 0, or -1 when syscon does not answer or refuses */
+int syscon_msif_set_power(bool enable);
 /*
  * The game card slot supply. syscon takes about 1.14 s to turn it off and
  * answers a power on in that time as still busy, so a power on sent sooner

@@ -398,43 +398,32 @@ void syscon_set_hdmi_cdc_hpd(bool enable)
 		   0);
 }
 
-void syscon_msif_set_power(bool enable)
-{
-	const uint8_t param = enable;
-
-	syscon_cmd(SYSCON_CMD_MSIF_SET_POWER, &param, sizeof(param), nullptr,
-		   0);
-}
-
-int syscon_gc_set_power(bool enable)
-{
-	const uint8_t param = enable;
-
-	return syscon_cmd(SYSCON_CMD_GC_SET_POWER, &param, sizeof(param),
-			  nullptr, 0);
-}
-
-int syscon_wlan_bt_set_power(bool enable)
-{
-	const uint8_t param = enable;
-
-	return syscon_cmd(SYSCON_CMD_WLAN_BT_SET_POWER, &param, sizeof(param),
-			  nullptr, 0);
-}
-
-int syscon_motion_set_power(bool enable)
-{
-	const uint8_t param = enable;
-
-	return syscon_cmd(SYSCON_CMD_MOTION_SET_POWER, &param, sizeof(param),
-			  nullptr, 0);
-}
-
+/* Turn one of the supplies syscon switches on or off */
 static int syscon_set_power(uint16_t cmd, bool enable)
 {
 	const uint8_t param = enable;
 
 	return syscon_cmd(cmd, &param, sizeof(param), nullptr, 0);
+}
+
+int syscon_msif_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_MSIF_SET_POWER, enable);
+}
+
+int syscon_gc_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_GC_SET_POWER, enable);
+}
+
+int syscon_wlan_bt_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_WLAN_BT_SET_POWER, enable);
+}
+
+int syscon_motion_set_power(bool enable)
+{
+	return syscon_set_power(SYSCON_CMD_MOTION_SET_POWER, enable);
 }
 
 int syscon_acc_usb_set_power(bool enable)
