@@ -95,6 +95,43 @@ void fat_disk_msif(struct fat_disk *disk, const struct msif_device *dev,
 	};
 }
 
+/* The caller gave the device without const, see fat_disk_usb() */
+static struct usb_storage *fat_usb_storage(const void *ctx)
+{
+	return (struct usb_storage *)ctx;
+}
+
+static int fat_usb_read(const void *ctx, uint32_t sector, uint32_t count,
+			void *buf)
+{
+	return usb_storage_read(fat_usb_storage(ctx), sector, count, buf);
+}
+
+static int fat_usb_write(const void *ctx, uint32_t sector, uint32_t count,
+			 const void *buf)
+{
+	return usb_storage_write(fat_usb_storage(ctx), sector, count, buf);
+}
+
+static int fat_usb_sync(const void *ctx)
+{
+	return usb_storage_flush(fat_usb_storage(ctx));
+}
+
+/* cppcheck-suppress constParameterPointer */
+void fat_disk_usb(struct fat_disk *disk, struct usb_storage *storage,
+		  uint32_t start, uint32_t sectors)
+{
+	*disk = (struct fat_disk){
+		.read = fat_usb_read,
+		.write = fat_usb_write,
+		.sync = fat_usb_sync,
+		.ctx = storage,
+		.start = start,
+		.sectors = sectors,
+	};
+}
+
 int fat_attach(uint8_t drive, const struct fat_disk *disk)
 {
 	if (drive >= FF_VOLUMES)
@@ -173,9 +210,8 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
 		return RES_NOTRDY;
 
 	switch (cmd) {
-	/* Writes finish before the transfer functions return */
 	case CTRL_SYNC:
-		return RES_OK;
+		return disk->sync && disk->sync(disk->ctx) ? RES_ERROR : RES_OK;
 	case GET_SECTOR_COUNT:
 		*(LBA_t *)buff = disk->sectors;
 		return RES_OK;
