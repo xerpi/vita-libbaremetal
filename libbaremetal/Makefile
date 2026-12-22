@@ -6,7 +6,7 @@ PRINTF	= external/printf/src
 FATFS	= external/fatfs/source
 OBJS	= libc.o utils.o timer.o pervasive.o cdram.o smc.o uart.o gpio.o i2c.o iftu.o dsi.o display.o spi.o spi_dbi.o \
 	  syscon.o hdmi.o oled.o lcd.o ctrl.o sysroot.o board.o msif.o sdif.o part.o touch.o motion.o draw.o font.o \
-	  printf.o font_data.o aes.o des.o cec.o clockgen.o udc.o usb_phy.o ehci.o cdc_acm.o log.o log_uart.o log_cdc_acm.o \
+	  printf.o font_data.o aes.o des.o cec.o clockgen.o udc.o usb_phy.o ehci.o usb_device.o cdc_acm.o log.o log_uart.o log_cdc_acm.o \
 	  fat.o ff.o ffunicode.o version.o
 
 ifneq ($(shell command -v arm-none-eabi-gcc),)
