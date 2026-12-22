@@ -51,6 +51,18 @@ static volatile void *const ehci_bases[EHCI_BUS_COUNT] = {
 
 #define EHCI_CONFIGFLAG_ROUTE BIT(0) /* The ports go to the EHCI */
 
+/*
+ * Packet buffer thresholds in words, a register the Synopsys cores have after
+ * the port ones. An OUT packet goes out once the OUT threshold is buffered,
+ * all of a high speed packet, and an IN packet goes to memory in bursts of the
+ * IN threshold. The STi EHCI driver of Linux sets the same register.
+ */
+#define EHCI_REG_INSNREG01		0x84
+#define EHCI_INSNREG01_OUT_THRESHOLD(x) ((x) << 16)
+#define EHCI_INSNREG01_IN_THRESHOLD(x)	(x)
+#define EHCI_OUT_THRESHOLD_WORDS	256
+#define EHCI_IN_THRESHOLD_WORDS		16
+
 /* The bits of PORTSC that a write of 1 clears */
 #define EHCI_PORTSC_CHANGES                                       \
 	(EHCI_PORTSC_CONNECT_CHANGE | EHCI_PORTSC_ENABLE_CHANGE | \
@@ -140,6 +152,11 @@ int ehci_init(struct ehci *ehci, enum ehci_bus bus)
 		usb_phy_park(&ehci->phy);
 		return ret;
 	}
+
+	ehci_write(ehci,
+		   EHCI_INSNREG01_OUT_THRESHOLD(EHCI_OUT_THRESHOLD_WORDS) |
+			   EHCI_INSNREG01_IN_THRESHOLD(EHCI_IN_THRESHOLD_WORDS),
+		   EHCI_REG_INSNREG01);
 
 	/* Running with no schedules, the root port needs it for a reset */
 	ehci_write(ehci, EHCI_USBSTS_ALL, EHCI_REG_USBSTS);
