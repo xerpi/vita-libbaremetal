@@ -39,9 +39,10 @@ struct motion_device {
 	uint32_t last_frame_us; /* timer_get_us() after its last frame */
 };
 
+/* Those that return an int return 0, or -1 when syscon or the sensor fails */
 int motion_init(struct motion_device *dev);
 void motion_get_info(const struct motion_device *dev, struct motion_info *info);
-void motion_fini(const struct motion_device *dev);
+int motion_fini(const struct motion_device *dev);
 int motion_start(struct motion_device *dev);
 int motion_stop(struct motion_device *dev);
 /*

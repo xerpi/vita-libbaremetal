@@ -360,12 +360,16 @@ static int icm20608_read_fifo(struct motion_sample *samples, int max)
 	return count;
 }
 
-static void motion_mcu_reset(void)
+static int motion_mcu_reset(void)
 {
-	syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 0);
+	if (syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 0) < 0)
+		return -1;
 	mdelay(MOTION_MCU_RESET_MS);
-	syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 1);
+	if (syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 1) < 0)
+		return -1;
 	mdelay(MOTION_MCU_START_MS);
+
+	return 0;
 }
 
 /*
@@ -499,7 +503,8 @@ static int motion_mcu_init(struct motion_device *dev)
 	spi_init_bytes(SPI_BUS_MOTION, MOTION_MCU_CLOCK_DIV);
 
 	gpio_port_set(GPIO_BUS_0, GPIO_PORT_MOTION_OUT);
-	motion_mcu_reset();
+	if (motion_mcu_reset() < 0)
+		return -1;
 
 	dev->last_frame_us = timer_get_us();
 
@@ -542,10 +547,12 @@ static int motion_mcu_wake(struct motion_device *dev)
 	if (!dev->stopped)
 		return 0;
 
-	if (motion_mcu_streams(dev))
-		motion_mcu_reset();
-	else if (motion_mcu_transfer(dev, nullptr, 0, reply) < 0)
+	if (motion_mcu_streams(dev)) {
+		if (motion_mcu_reset() < 0)
+			return -1;
+	} else if (motion_mcu_transfer(dev, nullptr, 0, reply) < 0) {
 		return -1;
+	}
 
 	dev->stopped = false;
 	return 0;
@@ -670,14 +677,19 @@ void motion_get_info(const struct motion_device *dev, struct motion_info *info)
 	*info = dev->info;
 }
 
-void motion_fini(const struct motion_device *dev)
+int motion_fini(const struct motion_device *dev)
 {
+	int ret = 0;
+
 	if (dev->info.sensor != MOTION_SENSOR_ICM20608) {
-		syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 0);
+		ret = syscon_ctrl_device_reset(SYSCON_DEVICE_MOTION, 0);
 		gpio_port_clear(GPIO_BUS_0, GPIO_PORT_MOTION_OUT);
 	}
 
-	syscon_motion_set_power(false);
+	/* Off even when the reset failed */
+	if (syscon_motion_set_power(false) < 0)
+		return -1;
+	return ret;
 }
 
 int motion_start(struct motion_device *dev)
