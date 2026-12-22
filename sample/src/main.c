@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include <inttypes.h>
+#include <baremetal/board.h>
 #include <baremetal/cdram.h>
 #include <baremetal/ctrl.h>
 #include <baremetal/display.h>
@@ -229,7 +230,7 @@ int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 		while (1)
 			wfe();
 
-	sysroot_init(kbl_param);
+	board_init(kbl_param);
 	sample_init_hw();
 
 	/* The PSTV has no touch panels and no motion sensor, but HDMI */

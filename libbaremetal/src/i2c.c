@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "i2c.h"
-#include "syscon.h"
-#include "sysroot.h"
+#include "board.h"
 #include "utils.h"
 
 #define I2C0_BASE ((void *)0xE0500000)
@@ -28,10 +27,7 @@
 #define I2C_INT_EVENTS \
 	(I2C_INT_DONE | I2C_INT_NACK | I2C_INT_STOP | I2C_INT_RESTART)
 
-#define I2C_FIFO_RESET	1
-/* SPEED values: models below SYSCON_HARDWARE_INFO_MODEL_VITA2K and the rest */
-#define I2C_SPEED_EARLY 5
-#define I2C_SPEED_LATE	4
+#define I2C_FIFO_RESET 1
 
 /* Commands, with the byte count in bits 8 and up */
 #define I2C_CMD_COUNT(n) ((n) << 8)
@@ -93,12 +89,7 @@ void i2c_init_bus(enum i2c_bus bus)
 	write32(read32(base + I2C_REG_INT_STATUS), base + I2C_REG_INT_STATUS);
 	write32(I2C_INT_BIT24, base + I2C_REG_INT_ENABLE);
 
-	if ((sysroot_get_hardware_info() & SYSCON_HARDWARE_INFO_MODEL_MASK) <
-	    SYSCON_HARDWARE_INFO_MODEL_VITA2K) {
-		write32(I2C_SPEED_EARLY, base + I2C_REG_SPEED);
-	} else {
-		write32(I2C_SPEED_LATE, base + I2C_REG_SPEED);
-	}
+	write32(board_get()->i2c_speed, base + I2C_REG_SPEED);
 }
 
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,

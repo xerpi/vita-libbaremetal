@@ -89,6 +89,12 @@ bool sysroot_model_is_vita2k(void)
 	       syscon_hardware_info_is_vita2k(kbl->hardware_info);
 }
 
+bool sysroot_model_is_vita2k_or_later(void)
+{
+	return (kbl->hardware_info & SYSCON_HARDWARE_INFO_MODEL_MASK) >=
+	       SYSCON_HARDWARE_INFO_MODEL_VITA2K;
+}
+
 bool sysroot_model_is_diag(void)
 {
 	const uint16_t product_sub_code = bswap16(kbl->pscode.product_sub_code);

@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef BOARD_H
+#define BOARD_H
+
+#include <stdint.h>
+
+struct kbl_param;
+
+/*
+ * What the board has and how it is wired, in the terms of the driver that
+ * uses each part, like the nodes of a device tree. The drivers take these
+ * values as they are. Only board.c knows which models they belong to.
+ */
+struct board {
+	uint8_t i2c_speed; /* SPEED register of the I2C controllers */
+};
+
+/*
+ * Find out which board this is from the boot parameters and describe it. Call
+ * it before any driver, it also runs sysroot_init().
+ */
+void board_init(const struct kbl_param *kbl_param);
+/* The description, valid after board_init() */
+const struct board *board_get(void);
+
+#endif

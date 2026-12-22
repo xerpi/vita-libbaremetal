@@ -12,7 +12,7 @@ enum i2c_bus {
 	I2C_BUS_LCD_BACKLIGHT = I2C_BUS_1,
 };
 
-/* Call after sysroot_init(), the speed depends on the board model */
+/* Call after board_init(), the speed depends on the board */
 void i2c_init_bus(enum i2c_bus bus);
 /* The transfers return -1 if the controller stays busy */
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
