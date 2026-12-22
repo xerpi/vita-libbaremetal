@@ -34,6 +34,8 @@ enum msif_error {
 	MSIF_ERROR_AUTH = -7,
 	/* Not a Memory Stick PRO storage card, or its attributes are odd */
 	MSIF_ERROR_UNSUPPORTED = -8,
+	/* syscon did not switch the supply of the card */
+	MSIF_ERROR_POWER = -9,
 };
 
 /* What msif_get_info() reads from the card */

@@ -1265,9 +1265,11 @@ int msif_setup(void)
 	 * A card that an earlier payload set up fails the setup with
 	 * MSIF_ERROR_CARD until it is powered off, so start from power on
 	 */
-	syscon_msif_set_power(false);
+	if (syscon_msif_set_power(false) < 0)
+		return MSIF_ERROR_POWER;
 	mdelay(MSIF_POWER_OFF_MS);
-	syscon_msif_set_power(true);
+	if (syscon_msif_set_power(true) < 0)
+		return MSIF_ERROR_POWER;
 	mdelay(MSIF_POWER_ON_MS);
 
 	ret = msif_reset();
