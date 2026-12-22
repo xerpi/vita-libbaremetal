@@ -40,6 +40,12 @@
 #define SDIF_DETECT_TIMEOUT_MS	    100
 /* How long a new card has to stay, Linux sdhci waits as long */
 #define SDIF_DETECT_DEBOUNCE_MS	    200
+/*
+ * A card that comes back waits this long after the last one went, for the
+ * slot supply to finish turning off. syscon takes about 1.14 s on the game
+ * card slot.
+ */
+#define SDIF_SLOT_POWER_OFF_MS	    1200
 /* JESD84 gives an MMC 1 s to finish powering up */
 #define SDIF_MMC_OP_COND_TIMEOUT_MS 1000
 /* The address the host gives an MMC */
@@ -1740,9 +1746,18 @@ static void sdif_detect_set_state(struct sdif_detect *detect,
 	detect->since_us = timer_get_us();
 }
 
+/* The supply of the slot had time to turn off since the last card went */
+static bool sdif_detect_slot_off(const struct sdif_detect *detect)
+{
+	return !sdif_hosts[detect->host].set_power || !detect->removed ||
+	       timer_get_us() - detect->removed_us >=
+		       SDIF_SLOT_POWER_OFF_MS * 1000;
+}
+
 void sdif_detect_init(struct sdif_detect *detect, enum sdif_host host)
 {
 	detect->host = host;
+	detect->removed = false;
 	detect->inserts = 0;
 	sdif_detect_set_state(detect, sdif_is_card_inserted(host)
 					      ? SDIF_CARD_INSERTED
@@ -1767,14 +1782,18 @@ enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect)
 		if (!present) {
 			sdif_detect_set_state(detect, SDIF_CARD_EMPTY);
 		} else if (timer_get_us() - detect->since_us >=
-			   SDIF_DETECT_DEBOUNCE_MS * 1000) {
+				   SDIF_DETECT_DEBOUNCE_MS * 1000 &&
+			   sdif_detect_slot_off(detect)) {
 			detect->inserts++;
 			sdif_detect_set_state(detect, SDIF_CARD_INSERTED);
 		}
 		break;
 	case SDIF_CARD_INSERTED:
-		if (!present)
+		if (!present) {
 			sdif_detect_set_state(detect, SDIF_CARD_EMPTY);
+			detect->removed_us = detect->since_us;
+			detect->removed = true;
+		}
 		break;
 	}
 

@@ -79,8 +79,10 @@ enum sdif_detect_state {
 struct sdif_detect {
 	enum sdif_host host;
 	enum sdif_detect_state state;
-	uint32_t since_us; /* timer_get_us() when the state began */
-	uint32_t inserts;  /* Cards that stayed through the debounce */
+	uint32_t since_us;   /* timer_get_us() when the state began */
+	uint32_t removed_us; /* And when the last card went */
+	bool removed;	     /* A card went since sdif_detect_init() */
+	uint32_t inserts;    /* Cards that stayed through the debounce */
 };
 
 int sdif_init(struct sdif_device *dev, enum sdif_host host);
@@ -103,7 +105,9 @@ void sdif_detect_init(struct sdif_detect *detect, enum sdif_host host);
 /*
  * Follow the card detect without waiting. A card that goes brings the slot
  * back to empty at once, the caller then powers it down with
- * sdif_power_off().
+ * sdif_power_off(). On a slot with its own supply, a card that comes back
+ * stays in debounce until that supply had time to turn off, so that
+ * sdif_init() can turn it on again at once.
  */
 enum sdif_detect_state sdif_detect_poll(struct sdif_detect *detect);
 /*
