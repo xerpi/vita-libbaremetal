@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "sysroot.h"
 #include "usb_phy.h"
 
 /*
@@ -283,8 +282,6 @@ struct udc_stats {
 struct udc {
 	enum udc_bus bus;
 	volatile void *base;
-	/* How the multi connector is wired, none when VBUS comes straight in */
-	enum sysroot_multi_connector board;
 	struct usb_phy phy;
 	const struct udc_driver *driver;
 	enum udc_state state;
@@ -319,7 +316,7 @@ struct udc {
 };
 
 /*
- * Set the bus up for the gadget driver, after sysroot_init(), syscon_init()
+ * Set the bus up for the gadget driver, after board_init(), syscon_init()
  * and the GPIO clock. The controller starts detached, udc_poll() attaches it
  * when a host shows up. The PSTV has no bus 2.
  */

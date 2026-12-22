@@ -17,19 +17,6 @@
 /* Either bit set: the main screen is an LCD, not an OLED */
 #define SYSROOT_HARDWARE_FLAGS0_PANEL_LCD	  0x9
 
-/* Which multi connector wiring a board has, from the hardware info */
-static const struct {
-	uint32_t mask;
-	uint32_t value;
-	enum sysroot_multi_connector kind;
-} sysroot_multi_connectors[] = {
-	{ 0xDF0000, 0x400000, SYSROOT_MULTI_CONNECTOR_KIND1 },
-	{ 0xFF0000, 0x300000, SYSROOT_MULTI_CONNECTOR_KIND1 },
-	/* The Vita 2000 boards, see syscon_hardware_info_is_vita2k() */
-	{ 0xFD0000, 0x800000, SYSROOT_MULTI_CONNECTOR_KIND2 },
-	{ 0xFF0000, 0x900000, SYSROOT_MULTI_CONNECTOR_KIND2 },
-};
-
 static const struct kbl_param *kbl;
 
 static bool sysroot_hardware_info_is_dolce(void)
@@ -116,16 +103,4 @@ bool sysroot_is_au_codec_ic_conexant(void)
 bool sysroot_panel_is_lcd(void)
 {
 	return kbl->hardware_flags[0] & SYSROOT_HARDWARE_FLAGS0_PANEL_LCD;
-}
-
-enum sysroot_multi_connector sysroot_get_multi_connector(void)
-{
-	for (size_t i = 0; i < ARRAY_SIZE(sysroot_multi_connectors); i++) {
-		if ((kbl->hardware_info & sysroot_multi_connectors[i].mask) ==
-		    sysroot_multi_connectors[i].value) {
-			return sysroot_multi_connectors[i].kind;
-		}
-	}
-
-	return SYSROOT_MULTI_CONNECTOR_NONE;
 }

@@ -52,6 +52,20 @@ struct usb_phy_info {
 	bool has_switch;
 	enum gpio_bus switch_gpio_bus;
 	int switch_gpio_port; /* High connects */
+	/* The port can work as a device, for a bus with a device controller */
+	bool has_device_port;
+	/*
+	 * The pins that tell a device what is on the connector. Without them
+	 * VBUS comes straight from the PHY.
+	 */
+	bool has_detect;
+	enum gpio_bus detect_gpio_bus;
+	int power_gpio_port; /* Low with power on the connector */
+	int host_gpio_port;  /* High once a host drives the data lines */
+	/* A line that is high from the bus reset until the speed is known */
+	bool has_bus_reset;
+	enum gpio_bus bus_reset_gpio_bus;
+	int bus_reset_gpio_port;
 	/* The two PHY config registers, see pervasive_usb_set_phy_config() */
 	bool has_tuning;
 	uint32_t tuning[2][2]; /* By enum usb_phy_mode, then config 0 and 1 */
@@ -68,6 +82,8 @@ struct usb_phy {
  * mode. The controller driver calls it once, before it powers the bus up.
  */
 void usb_phy_init(struct usb_phy *phy, int bus, enum usb_phy_mode mode);
+/* True when the board has a connector for the device controller on bus */
+bool usb_phy_has_device_port(int bus);
 /*
  * Connect the PHY to the device controller or to the host controller. Call
  * it with both controllers held in reset. It does not change the tuning.
@@ -84,5 +100,14 @@ void usb_phy_park(const struct usb_phy *phy);
  * on the connector, or open it again. Nothing to do without a switch.
  */
 void usb_phy_connect(const struct usb_phy *phy, bool connect);
+/*
+ * For a device: whether the connector has power, and whether a host is on its
+ * data lines. A charger gives the first one only. Both are true on a board
+ * without the pins.
+ */
+bool usb_phy_connector_powered(const struct usb_phy *phy);
+bool usb_phy_connector_has_host(const struct usb_phy *phy);
+/* Drive the bus reset line of the connector, when the board has one */
+void usb_phy_set_bus_reset(const struct usb_phy *phy, bool active);
 
 #endif

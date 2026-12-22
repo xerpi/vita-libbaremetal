@@ -24,6 +24,10 @@
 
 /* The USB port of the handhelds goes to this bus */
 #define BOARD_USB_MULTI_CONNECTOR_BUS 2
+/* GPIO0, the pins of that port. The reset line is only on the first kind */
+#define BOARD_USB_POWER_PORT	      5
+#define BOARD_USB_HOST_PORT	      12
+#define BOARD_USB_BUS_RESET_PORT      24
 /* GPIO1, high, the multi connector data lines go to the PHY */
 #define BOARD_USB_SWITCH_PORT	      3
 
@@ -65,6 +69,30 @@ static const struct lcd_backlight_cmd board_backlight_late[] = {
 	{ 0x03, 0x05 },
 	{ 0x05, 0xFF },
 	{ 0x07, 0x72 },
+};
+
+/*
+ * How the board wires the USB port of a handheld, the multi connector or the
+ * micro USB port depending on the model. Both kinds have a power pin and a
+ * host pin, the first one also a bus reset line. The PSTV has no such port.
+ */
+enum board_multi_connector {
+	BOARD_MULTI_CONNECTOR_NONE,
+	BOARD_MULTI_CONNECTOR_KIND1,
+	BOARD_MULTI_CONNECTOR_KIND2,
+};
+
+/* Which multi connector wiring a board has, from the hardware info */
+static const struct {
+	uint32_t mask;
+	uint32_t value;
+	enum board_multi_connector kind;
+} board_multi_connectors[] = {
+	{ 0xDF0000, 0x400000, BOARD_MULTI_CONNECTOR_KIND1 },
+	{ 0xFF0000, 0x300000, BOARD_MULTI_CONNECTOR_KIND1 },
+	/* The Vita 2000 boards, see syscon_hardware_info_is_vita2k() */
+	{ 0xFD0000, 0x800000, BOARD_MULTI_CONNECTOR_KIND2 },
+	{ 0xFF0000, 0x900000, BOARD_MULTI_CONNECTOR_KIND2 },
 };
 
 static struct board board;
@@ -125,14 +153,43 @@ static int board_wlan_bt_set_power(bool enable)
 	return 0;
 }
 
+static enum board_multi_connector board_multi_connector(void)
+{
+	const uint32_t info = sysroot_get_hardware_info();
+
+	for (size_t i = 0; i < ARRAY_SIZE(board_multi_connectors); i++) {
+		if ((info & board_multi_connectors[i].mask) ==
+		    board_multi_connectors[i].value) {
+			return board_multi_connectors[i].kind;
+		}
+	}
+
+	return BOARD_MULTI_CONNECTOR_NONE;
+}
+
 static void board_describe_usb(struct usb_phy_info *phys)
 {
 	struct usb_phy_info *multi = &phys[BOARD_USB_MULTI_CONNECTOR_BUS];
+	const enum board_multi_connector kind = board_multi_connector();
 
-	if (sysroot_get_multi_connector() != SYSROOT_MULTI_CONNECTOR_NONE) {
+	phys[1].has_device_port = true;
+	/* The PSTV has a device of its own on this bus */
+	multi->has_device_port = !sysroot_model_is_dolce();
+
+	if (kind != BOARD_MULTI_CONNECTOR_NONE) {
+		multi->has_detect = true;
+		multi->detect_gpio_bus = GPIO_BUS_0;
+		multi->power_gpio_port = BOARD_USB_POWER_PORT;
+		multi->host_gpio_port = BOARD_USB_HOST_PORT;
 		multi->has_switch = true;
 		multi->switch_gpio_bus = GPIO_BUS_1;
 		multi->switch_gpio_port = BOARD_USB_SWITCH_PORT;
+	}
+
+	if (kind == BOARD_MULTI_CONNECTOR_KIND1) {
+		multi->has_bus_reset = true;
+		multi->bus_reset_gpio_bus = GPIO_BUS_0;
+		multi->bus_reset_gpio_port = BOARD_USB_BUS_RESET_PORT;
 	}
 
 	if (sysroot_model_is_vita2k()) {

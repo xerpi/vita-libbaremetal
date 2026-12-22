@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "udc.h"
-#include "gpio.h"
 #include "libc.h"
 #include "pervasive.h"
-#include "sysroot.h"
 #include "timer.h"
 #include "utils.h"
 
@@ -148,15 +146,8 @@
 #define UDC_PHY_TIMEOUT_MS 10
 #define UDC_DETACH_MS	   10
 
-/*
- * The multi connector, see sysroot_get_multi_connector(). The power pin is
- * low with power on the connector, the host pin is high once a host drives
- * the data lines.
- */
-#define UDC_GPIO_POWER	   5
-#define UDC_GPIO_HOST	   12
-#define UDC_GPIO_BUS_RESET 24 /* Kind 1, high until the speed is known */
-#define UDC_HOST_CHECK_MS  500
+/* How long a host may take to show up on the connector */
+#define UDC_HOST_CHECK_MS 500
 
 static uint32_t udc_read(const struct udc *udc, uint32_t reg)
 {
@@ -166,14 +157,6 @@ static uint32_t udc_read(const struct udc *udc, uint32_t reg)
 static void udc_write(const struct udc *udc, uint32_t val, uint32_t reg)
 {
 	write32(val, udc->base + reg);
-}
-
-static enum sysroot_multi_connector udc_board(enum udc_bus bus)
-{
-	if (bus != UDC_BUS_2)
-		return SYSROOT_MULTI_CONNECTOR_NONE;
-
-	return sysroot_get_multi_connector();
 }
 
 static bool udc_command_done(const struct udc *udc, uint32_t ep, uint32_t cmd)
@@ -230,17 +213,10 @@ static bool udc_bus_break(const struct udc *udc)
 	return udc_read(udc, UDC_REG_STATUS) & UDC_STATUS_BREAK;
 }
 
-static bool udc_power_pin(void)
-{
-	return gpio_port_read(GPIO_BUS_0, UDC_GPIO_POWER) == 0;
-}
-
 bool udc_vbus_present(const struct udc *udc)
 {
-	if (udc->board != SYSROOT_MULTI_CONNECTOR_NONE && !udc_power_pin())
-		return false;
-
-	return pervasive_usb_vbus(udc->bus);
+	return usb_phy_connector_powered(&udc->phy) &&
+	       pervasive_usb_vbus(udc->bus);
 }
 
 static void udc_ep_reset_state(struct udc_ep *ep)
@@ -292,8 +268,7 @@ static void udc_detach(struct udc *udc, enum udc_state state)
 {
 	udc_unconfigure(udc);
 	udc_reset_ep0(udc);
-	if (udc->board == SYSROOT_MULTI_CONNECTOR_KIND1)
-		gpio_port_clear(GPIO_BUS_0, UDC_GPIO_BUS_RESET);
+	usb_phy_set_bus_reset(&udc->phy, false);
 	usb_phy_connect(&udc->phy, false);
 	usb_phy_park(&udc->phy);
 	udc->state = state;
@@ -339,8 +314,7 @@ static int udc_attach(struct udc *udc)
 	udc_command(udc, 0, UDC_CMD_USB_READY);
 	udc->attach_us = timer_get_us();
 	udc->host_checked = false;
-	if (udc->board == SYSROOT_MULTI_CONNECTOR_KIND1)
-		gpio_port_set(GPIO_BUS_0, UDC_GPIO_BUS_RESET);
+	usb_phy_set_bus_reset(&udc->phy, true);
 	udc->stats.attaches++;
 
 	return 0;
@@ -352,29 +326,16 @@ int udc_init(struct udc *udc, enum udc_bus bus, const struct udc_driver *driver)
 	    !driver->device || !driver->config[0]) {
 		return UDC_ERROR_ARGUMENT;
 	}
-	/* Bus 2 drives the multi connector, the PSTV has none */
-	if (bus == UDC_BUS_2 && sysroot_model_is_dolce())
+	if (!usb_phy_has_device_port(bus))
 		return UDC_ERROR_ARGUMENT;
 
 	memset(udc, 0, sizeof(*udc));
 	udc->bus = bus;
 	udc->base = bus == UDC_BUS_1 ? UDC_BUS1_BASE : UDC_BUS2_BASE;
-	udc->board = udc_board(bus);
 	udc->driver = driver;
 	udc->charger_check = true;
 	udc->int_config = UDC_INT_CONFIG;
 
-	if (udc->board != SYSROOT_MULTI_CONNECTOR_NONE) {
-		gpio_set_port_mode(GPIO_BUS_0, UDC_GPIO_POWER,
-				   GPIO_PORT_MODE_INPUT);
-		gpio_set_port_mode(GPIO_BUS_0, UDC_GPIO_HOST,
-				   GPIO_PORT_MODE_INPUT);
-		if (udc->board == SYSROOT_MULTI_CONNECTOR_KIND1) {
-			gpio_set_port_mode(GPIO_BUS_0, UDC_GPIO_BUS_RESET,
-					   GPIO_PORT_MODE_OUTPUT);
-			gpio_port_clear(GPIO_BUS_0, UDC_GPIO_BUS_RESET);
-		}
-	}
 	usb_phy_init(&udc->phy, bus, USB_PHY_MODE_DEVICE);
 
 	/* Off the bus first, so that the host sees whatever ran before go */
@@ -890,8 +851,7 @@ static void udc_handle_status(struct udc *udc)
 
 static void udc_handle_bus_reset(struct udc *udc)
 {
-	if (udc->board == SYSROOT_MULTI_CONNECTOR_KIND1)
-		gpio_port_set(GPIO_BUS_0, UDC_GPIO_BUS_RESET);
+	usb_phy_set_bus_reset(&udc->phy, true);
 	udc_write(udc, UDC_EVENT_BUS_RESET, UDC_REG_EVENTS);
 
 	udc_unconfigure(udc);
@@ -907,8 +867,7 @@ static void udc_handle_bus_reset(struct udc *udc)
 static void udc_handle_speed(struct udc *udc)
 {
 	udc_write(udc, UDC_EVENT_SPEED, UDC_REG_EVENTS);
-	if (udc->board == SYSROOT_MULTI_CONNECTOR_KIND1)
-		gpio_port_clear(GPIO_BUS_0, UDC_GPIO_BUS_RESET);
+	usb_phy_set_bus_reset(&udc->phy, false);
 	if (udc->speed != UDC_SPEED_UNKNOWN)
 		return;
 
@@ -1082,12 +1041,11 @@ void udc_poll(struct udc *udc)
 	 * VBUS but no host on the data lines, or the power pin already gone:
 	 * a charger. It stays one until VBUS goes away.
 	 */
-	if (udc->board != SYSROOT_MULTI_CONNECTOR_NONE && udc->charger_check &&
-	    !udc->host_checked &&
+	if (udc->charger_check && !udc->host_checked &&
 	    timer_get_us() - udc->attach_us >= UDC_HOST_CHECK_MS * 1000) {
 		udc->host_checked = true;
-		if (!udc_power_pin() ||
-		    gpio_port_read(GPIO_BUS_0, UDC_GPIO_HOST) == 0) {
+		if (!usb_phy_connector_powered(&udc->phy) ||
+		    !usb_phy_connector_has_host(&udc->phy)) {
 			udc_detach(udc, UDC_STATE_CHARGER);
 			return;
 		}
