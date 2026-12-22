@@ -150,9 +150,22 @@ static void sdif_misc_setup(const struct sdif_device *dev)
 		if (slot->config_rev0 != SDIF_NO_SETTING)
 			pervasive_sdif_set_config(host, slot->config_rev0);
 	} else if (soc == PERVASIVE_SOC_REVISION_1) {
-		if (slot->mode_rev1 != SDIF_NO_SETTING)
-			pervasive_sdif_set_mode(host, slot->mode_rev1);
+		const int mode =
+			dev->sd_mode ? slot->sd_mode_rev1 : slot->mode_rev1;
+
+		if (mode != SDIF_NO_SETTING)
+			pervasive_sdif_set_mode(host, mode);
 	}
+}
+
+/* Whether an SD card needs another mode than the one the slot started with */
+static bool sdif_needs_sd_mode(const struct sdif_device *dev)
+{
+	const uint32_t soc =
+		pervasive_get_soc_revision() & PERVASIVE_SOC_REVISION_MASK;
+
+	return soc == PERVASIVE_SOC_REVISION_1 &&
+	       sdif_slot(dev->host)->sd_mode_rev1 && !dev->sd_mode;
 }
 
 /*
@@ -322,6 +335,23 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 	}
 
 	return 0;
+}
+
+/* Power the card with the highest voltage the slot has */
+static int sdif_card_power_up(const struct sdif_device *dev)
+{
+	uint8_t voltage;
+
+	if (dev->voltages & (MMC_VDD_32_33 | MMC_VDD_33_34))
+		voltage = SDHCI_POWER_330;
+	else if (dev->voltages & (MMC_VDD_29_30 | MMC_VDD_30_31))
+		voltage = SDHCI_POWER_300;
+	else if (dev->voltages & MMC_VDD_165_195)
+		voltage = SDHCI_POWER_180;
+	else
+		voltage = 0;
+
+	return sdif_bus_voltage_select(dev->host, voltage);
 }
 
 static void sdhci_cmd_done(enum sdif_host host, struct mmc_cmd *cmd)
@@ -1259,21 +1289,18 @@ static int sdif_sd_set_bus(struct sdif_device *dev)
 }
 
 /*
- * Power up an SD card, then identify it, take the address it publishes and
- * select it. A card from version 2 of the spec echoes CMD8, an older card or
- * an MMC does not, and only an SD card answers ACMD41.
+ * Power up an SD card. A card from version 2 of the spec echoes CMD8, an older
+ * card or an MMC does not, and only an SD card answers ACMD41.
  */
-static int sdif_sd_identify(struct sdif_device *dev)
+static int sdif_sd_power_up(struct sdif_device *dev)
 {
-	const enum sdif_host host = dev->host;
-	struct mmc_cmd cmd;
 	int ret;
 
 	ret = sdif_mmc_go_idle(dev);
 	if (ret)
 		return ret;
 
-	ret = sdif_set_clock(host, SDIF_CLOCK_DIV_IDENTIFY);
+	ret = sdif_set_clock(dev->host, SDIF_CLOCK_DIV_IDENTIFY);
 	if (ret)
 		return ret;
 
@@ -1281,9 +1308,51 @@ static int sdif_sd_identify(struct sdif_device *dev)
 	if (ret && ret != SDIF_ERROR_TIMEOUT)
 		return ret;
 
-	ret = sdif_sd_send_op_cond(dev);
+	return sdif_sd_send_op_cond(dev);
+}
+
+/*
+ * Start the host over in the mode for SD cards, then power the card up again.
+ * The mode is set before a host reset, but which card is in the slot is known
+ * only once it answered.
+ */
+static int sdif_sd_switch_mode(struct sdif_device *dev)
+{
+	int ret;
+
+	dev->sd_mode = true;
+	dev->version = 0;
+	dev->ocr = 0;
+
+	ret = sdif_reset(dev, SDIF_RESET_HW | SDIF_RESET_SW);
 	if (ret)
 		return ret;
+
+	ret = sdif_card_power_up(dev);
+	if (ret)
+		return ret;
+
+	return sdif_sd_power_up(dev);
+}
+
+/*
+ * Power up an SD card, then identify it, take the address it publishes and
+ * select it
+ */
+static int sdif_sd_identify(struct sdif_device *dev)
+{
+	struct mmc_cmd cmd;
+	int ret;
+
+	ret = sdif_sd_power_up(dev);
+	if (ret)
+		return ret;
+
+	if (sdif_needs_sd_mode(dev)) {
+		ret = sdif_sd_switch_mode(dev);
+		if (ret)
+			return ret;
+	}
 
 	cmd.cmdidx = MMC_CMD_ALL_SEND_CID;
 	cmd.cmdarg = 0;
@@ -1402,18 +1471,7 @@ int sdif_init_flags(struct sdif_device *dev, enum sdif_host host,
 	}
 
 	if (sdif_is_card_inserted(host)) {
-		uint8_t voltage;
-
-		if (dev->voltages & (MMC_VDD_32_33 | MMC_VDD_33_34))
-			voltage = SDHCI_POWER_330;
-		else if (dev->voltages & (MMC_VDD_29_30 | MMC_VDD_30_31))
-			voltage = SDHCI_POWER_300;
-		else if (dev->voltages & MMC_VDD_165_195)
-			voltage = SDHCI_POWER_180;
-		else
-			voltage = 0;
-
-		ret = sdif_bus_voltage_select(host, voltage);
+		ret = sdif_card_power_up(dev);
 		if (ret)
 			return ret;
 

@@ -59,6 +59,8 @@ struct sdif_slot {
 	/* Pervasive config on SoC revision 0 and mode on revision 1 */
 	int16_t config_rev0;
 	int8_t mode_rev1;
+	/* The mode once a card answered as an SD card, 0 to keep mode_rev1 */
+	int8_t sd_mode_rev1;
 };
 
 /* Options of sdif_init_flags() */
@@ -79,6 +81,7 @@ struct sdif_device {
 	enum sdif_host host;
 	uint32_t flags;	   /* SDIF_INIT_* */
 	bool ready;	   /* The card is up */
+	bool sd_mode;	   /* The slot is in its mode for SD cards */
 	uint32_t voltages; /* MMC_VDD_* the host supplies */
 	uint32_t version;  /* SD_VERSION() of an SD card, from its SCR */
 	uint32_t ocr;	   /* The MMC or SDIO OCR, MMC_OCR_* and more */

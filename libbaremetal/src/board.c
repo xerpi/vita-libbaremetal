@@ -266,8 +266,8 @@ void board_init(const struct kbl_param *kbl_param)
 				.bus_width = 4,
 				.set_power = syscon_gc_set_power,
 				.config_rev0 = dolce ? 0 : 0x200,
-				/* TODO: mode 6 when it holds an SD card */
 				.mode_rev1 = vita2k_or_later ? 3 : 2,
+				.sd_mode_rev1 = vita2k_or_later ? 6 : 0,
 			},
 			[SDIF_HOST_WLAN_BT] = {
 				.voltages = MMC_VDD_165_195,
