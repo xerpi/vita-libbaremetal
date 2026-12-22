@@ -26,6 +26,9 @@ static alignas(MSIF_DMA_ALIGN) struct msif_dma_desc msif_dma_desc[16];
 /* ADMA2 descriptors for the eMMC, 32 move up to 4096 sectors per command */
 static alignas(SDHCI_ADMA2_ALIGN) struct sdhci_adma2_desc emmc_dma_desc[32];
 
+/* And for the game card */
+static alignas(SDHCI_ADMA2_ALIGN) struct sdhci_adma2_desc gc_dma_desc[32];
+
 static alignas(SDHCI_ADMA2_ALIGN) uint8_t
 	emmc_fifo_buf[EMMC_TEST_SECTORS * SDIF_SECTOR_SIZE];
 static alignas(SDHCI_ADMA2_ALIGN) uint8_t
@@ -194,15 +197,20 @@ static struct emmc_result emmc_test(void)
 }
 
 /*
- * Bring up the card in the game card slot and list its partitions. Game
- * cards are MMC, and their data needs an authentication this sample does not
- * do, so their reads fail. An SD card in an adapter reads like any other.
+ * Bring up the card in the game card slot, give it the ADMA2 descriptors and
+ * list its partitions. Game cards are MMC, and their data needs an
+ * authentication this sample does not do, so their reads fail. An SD card in
+ * an adapter reads like any other.
  */
 static struct card_result gc_test(void)
 {
 	struct card_result res = {};
 
 	res.ret = sdif_init(&res.dev, SDIF_HOST_GC);
+	if (!res.ret) {
+		res.ret = sdif_set_dma_descriptors(&res.dev, gc_dma_desc,
+						   ARRAY_SIZE(gc_dma_desc));
+	}
 	res.inserted = sdif_is_card_inserted(SDIF_HOST_GC);
 	if (!res.inserted) {
 		LOG("Game card: none\n");
