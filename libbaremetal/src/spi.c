@@ -15,6 +15,7 @@
 #define SPI_REG_START	      0x10
 #define SPI_REG_FORMAT	      0x14
 #define SPI_REG_FIFO_CLEAR    0x18
+#define SPI_REG_RX_TRIGGER    0x1C /* RX level that raises SPI_INT_RX_LEVEL */
 #define SPI_REG_INT_ENABLE    0x20 /* Same bits as INT_STATUS */
 #define SPI_REG_INT_STATUS    0x24 /* Write 1 to clear */
 #define SPI_REG_RX_FIFO_LEVEL 0x28
@@ -25,8 +26,13 @@
 /* Set to start a transfer, clear to stop it, reads back the state */
 #define SPI_START_RUN BIT(0)
 
-#define SPI_INT_STATUS_TRANSFER (BIT(9) | BIT(10))
-#define SPI_INT_STATUS_ALL	0xF01
+/* INT_STATUS and INT_ENABLE bits */
+#define SPI_INT_RX_LEVEL BIT(0)	 /* RX_TRIGGER words or more in the RX FIFO */
+#define SPI_INT_RX_EMPTY BIT(8)	 /* Word read from an empty RX FIFO */
+#define SPI_INT_RX_FULL	 BIT(9)	 /* Word received with the RX FIFO full */
+#define SPI_INT_BIT10	 BIT(10) /* Purpose unknown */
+#define SPI_INT_TX_FULL	 BIT(11) /* Word written to a full TX FIFO */
+#define SPI_INT_ALL	 0xF01
 
 /*
  * FORMAT values. The meaning of the bits is unknown, a FIFO word takes 16
@@ -104,7 +110,7 @@ int spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
 	write32(clock_div, base + SPI_REG_CLOCK_DIV);
 	write32(SPI_FORMAT_BYTES, base + SPI_REG_FORMAT);
 	write32(0, base + SPI_REG_INT_ENABLE);
-	write32(SPI_INT_STATUS_ALL, base + SPI_REG_INT_STATUS);
+	write32(SPI_INT_ALL, base + SPI_REG_INT_STATUS);
 
 	dsb();
 
@@ -195,7 +201,7 @@ void spi_write(enum spi_bus bus, const void *buffer, size_t size)
 	spi_rx_drain(bus);
 
 	read32(base + SPI_REG_TX_FIFO_LEVEL);
-	write32(SPI_INT_STATUS_TRANSFER, base + SPI_REG_INT_STATUS);
+	write32(SPI_INT_RX_FULL | SPI_INT_BIT10, base + SPI_REG_INT_STATUS);
 
 	for (i = 0; i < size; i += 2) {
 		uint32_t word = data[i];
