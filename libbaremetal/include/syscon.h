@@ -158,7 +158,9 @@ void syscon_reset_device(int type, int mode);
  * fails, because syscon does not answer or the device keeps running.
  */
 void syscon_cold_reset(void);
-void syscon_set_hdmi_cdc_hpd(bool enable);
+/* These return 0, or -1 when syscon does not answer or refuses */
+int syscon_set_hdmi_cdc_hpd(bool enable);
+int syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 /* The supplies: 0, or -1 when syscon does not answer or refuses */
 int syscon_msif_set_power(bool enable);
 /*
@@ -177,7 +179,6 @@ int syscon_motion_set_power(bool enable);
 int syscon_acc_usb_set_power(bool enable);
 int syscon_multi_cn_usb_set_power(bool enable);
 int syscon_dolce_usb_set_power(bool enable);
-void syscon_ctrl_device_reset(uint8_t device, uint8_t state);
 
 /*
  * Read the power status (SYSCON_POWER_STATUS_*) and the reply status

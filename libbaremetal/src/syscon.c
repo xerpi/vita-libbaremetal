@@ -393,12 +393,12 @@ void syscon_cold_reset(void)
 		mdelay(SYSCON_COLD_RESET_WAIT_MS);
 }
 
-void syscon_set_hdmi_cdc_hpd(bool enable)
+int syscon_set_hdmi_cdc_hpd(bool enable)
 {
 	const uint8_t param = enable;
 
-	syscon_cmd(SYSCON_CMD_SET_HDMI_CDC_HPD, &param, sizeof(param), nullptr,
-		   0);
+	return syscon_cmd(SYSCON_CMD_SET_HDMI_CDC_HPD, &param, sizeof(param),
+			  nullptr, 0);
 }
 
 /* Turn one of the supplies syscon switches on or off */
@@ -444,12 +444,12 @@ int syscon_dolce_usb_set_power(bool enable)
 	return syscon_set_power(SYSCON_CMD_DOLCE_USB_SET_POWER, enable);
 }
 
-void syscon_ctrl_device_reset(uint8_t device, uint8_t state)
+int syscon_ctrl_device_reset(uint8_t device, uint8_t state)
 {
 	const uint8_t params[2] = { state, device };
 
-	syscon_cmd(SYSCON_CMD_CTRL_DEVICE_RESET, params, sizeof(params),
-		   nullptr, 0);
+	return syscon_cmd(SYSCON_CMD_CTRL_DEVICE_RESET, params, sizeof(params),
+			  nullptr, 0);
 }
 
 int syscon_get_power_status(uint32_t *power_status, uint8_t *status)
