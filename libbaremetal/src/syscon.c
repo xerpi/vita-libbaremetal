@@ -37,8 +37,12 @@
 #define SYSCON_BACKGROUND_PACKET_DELAY_US 4000
 #define SYSCON_RESEND_DELAY_US		  20000
 
-/* How many resends to accept before giving up, a second of resend delays */
-#define SYSCON_MAX_TRIES 50
+/*
+ * How long syscon can answer a command as busy. A supply stays off for a while
+ * after a power off, up to 1.15 s on the game card slot, and a power on is busy
+ * until then.
+ */
+#define SYSCON_BUSY_TIMEOUT_MS 2000
 
 /* How long the device can keep running after syscon took a cold reset */
 #define SYSCON_COLD_RESET_WAIT_MS 1000
@@ -129,7 +133,8 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 	const uint8_t *p = params;
 	const size_t tx_size = SYSCON_TX_HEADER_SIZE + params_size;
 	size_t length, i;
-	int received, data_size, tries = SYSCON_MAX_TRIES;
+	int received, data_size;
+	uint32_t start;
 	uint8_t sum, result;
 	bool sent;
 
@@ -157,7 +162,8 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 					   ? SYSCON_BACKGROUND_PACKET_DELAY_US
 					   : SYSCON_PACKET_DELAY_US);
 
-	do {
+	start = timer_get_us();
+	for (;;) {
 		sent = syscon_raw_write(tx, tx_size + 1);
 		/* Read even after a failed write, that ends the transfer */
 		received = syscon_raw_read(rx, sizeof(rx));
@@ -170,10 +176,12 @@ static int syscon_cmd_status(uint16_t cmd, const void *params,
 		result = rx[SYSCON_RX_RESULT];
 		if (!syscon_must_resend(cmd, result))
 			break;
+		if (timer_get_us() - start >= SYSCON_BUSY_TIMEOUT_MS * 1000)
+			return -1;
 		syscon_wait_since_transfer(SYSCON_RESEND_DELAY_US);
-	} while (--tries);
+	}
 
-	if (!tries || (result & SYSCON_RESULT_ERROR))
+	if (result & SYSCON_RESULT_ERROR)
 		return -1;
 
 	if (status)

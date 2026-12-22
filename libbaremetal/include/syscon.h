@@ -167,9 +167,8 @@ void syscon_cold_reset(void);
 /* The supplies: 0, or -1 when syscon does not answer or refuses */
 [[nodiscard]] int syscon_msif_set_power(bool enable);
 /*
- * The game card slot supply. syscon takes about 1.14 s to turn it off and
- * answers a power on in that time as still busy, so a power on sent sooner
- * than about 140 ms after the off returns -1 and the slot stays off.
+ * The game card slot supply. It stays off for 1.15 s after a power off, a power
+ * on sent sooner waits for the rest of that time.
  */
 [[nodiscard]] int syscon_gc_set_power(bool enable);
 [[nodiscard]] int syscon_wlan_bt_set_power(bool enable);
