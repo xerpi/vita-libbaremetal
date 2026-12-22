@@ -154,10 +154,10 @@ void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);
 int syscon_rtc_set_time(uint64_t time_us);
 void syscon_reset_device(int type, int mode);
 /*
- * Reset the whole device with the syscon command. Does not return when syscon
- * takes it, returns -1 when syscon does not answer or the device keeps running.
+ * Reset the whole device with the syscon command. It only returns when that
+ * fails, because syscon does not answer or the device keeps running.
  */
-int syscon_cold_reset(void);
+void syscon_cold_reset(void);
 void syscon_set_hdmi_cdc_hpd(bool enable);
 /* The supplies: 0, or -1 when syscon does not answer or refuses */
 int syscon_msif_set_power(bool enable);

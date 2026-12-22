@@ -379,13 +379,10 @@ void syscon_reset_device(int type, int mode)
 	smc(SMC_RESET_DEVICE, type, mode, 0, 0);
 }
 
-int syscon_cold_reset(void)
+void syscon_cold_reset(void)
 {
-	if (syscon_cmd(SYSCON_CMD_COLD_RESET, nullptr, 0, nullptr, 0) < 0)
-		return -1;
-
-	mdelay(SYSCON_COLD_RESET_WAIT_MS);
-	return -1;
+	if (syscon_cmd(SYSCON_CMD_COLD_RESET, nullptr, 0, nullptr, 0) == 0)
+		mdelay(SYSCON_COLD_RESET_WAIT_MS);
 }
 
 void syscon_set_hdmi_cdc_hpd(bool enable)
