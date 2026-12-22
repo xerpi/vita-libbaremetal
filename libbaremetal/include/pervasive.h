@@ -30,9 +30,10 @@
 
 /*
  * What pervasive_msif_set_clock() takes: the clock for one memory card bus
- * mode, each one twice the one before, and PERVASIVE_MSIF_CLOCK_FAST. That
- * runs the clock 1.5 times faster, the bus modes need it for their full
- * rate.
+ * mode and PERVASIVE_MSIF_CLOCK_FAST. The clocks are 12, 24 and 48 MHz
+ * without it. With it they are 18.5, 37 and 55.5 MHz, less the spread
+ * spectrum of the 37 MHz clock the SoC gets, which its CPU clock comes from
+ * too. The bus modes use it for their full rate.
  */
 #define PERVASIVE_MSIF_CLOCK_SERIAL	0
 #define PERVASIVE_MSIF_CLOCK_PARALLEL_4 1
