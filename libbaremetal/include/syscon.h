@@ -2,7 +2,6 @@
 #ifndef SYSCON_H
 #define SYSCON_H
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 

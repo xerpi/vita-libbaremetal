@@ -2,7 +2,6 @@
 #ifndef USB_PHY_H
 #define USB_PHY_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "gpio.h"
 

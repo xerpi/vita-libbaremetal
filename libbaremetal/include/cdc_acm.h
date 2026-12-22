@@ -2,7 +2,6 @@
 #ifndef CDC_ACM_H
 #define CDC_ACM_H
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "udc.h"

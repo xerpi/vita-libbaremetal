@@ -2,7 +2,6 @@
 #ifndef CEC_H
 #define CEC_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "hdmi.h"
 

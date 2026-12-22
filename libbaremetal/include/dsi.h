@@ -2,7 +2,6 @@
 #ifndef DSI_H
 #define DSI_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 enum dsi_head {

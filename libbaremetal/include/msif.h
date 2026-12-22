@@ -2,7 +2,6 @@
 #ifndef MSIF_H
 #define MSIF_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #define MSIF_SECTOR_SIZE      512

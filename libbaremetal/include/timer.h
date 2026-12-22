@@ -2,7 +2,6 @@
 #ifndef TIMER_H
 #define TIMER_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 /* Microseconds from a free running 1 MHz counter, wraps every 71 minutes */

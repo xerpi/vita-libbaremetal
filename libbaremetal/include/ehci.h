@@ -2,7 +2,6 @@
 #ifndef EHCI_H
 #define EHCI_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "usb.h"
 #include "usb_phy.h"

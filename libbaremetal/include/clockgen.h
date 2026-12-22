@@ -2,8 +2,6 @@
 #ifndef CLOCKGEN_H
 #define CLOCKGEN_H
 
-#include <stdbool.h>
-
 /* Clock the I2C bus of the clock generator and set it up */
 void clockgen_init(void);
 /*

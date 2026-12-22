@@ -2,7 +2,6 @@
 #ifndef OHCI_H
 #define OHCI_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "ehci.h"
 #include "usb.h"

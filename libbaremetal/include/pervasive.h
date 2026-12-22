@@ -2,7 +2,6 @@
 #ifndef PERVASIVE_H
 #define PERVASIVE_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "utils.h"
 

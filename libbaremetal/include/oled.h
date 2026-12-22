@@ -2,7 +2,6 @@
 #ifndef OLED_H
 #define OLED_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 /* Brightness scale of oled_set_brightness(), 0 turns the display off */

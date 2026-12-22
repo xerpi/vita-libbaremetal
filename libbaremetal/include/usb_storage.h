@@ -2,7 +2,6 @@
 #ifndef USB_STORAGE_H
 #define USB_STORAGE_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "usb_bus.h"
 #include "usb_device.h"
