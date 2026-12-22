@@ -12,7 +12,9 @@ enum sdif_error {
 	SDIF_ERROR_TIMEOUT = -2,
 	SDIF_ERROR_NOTSUPP = -3,
 	SDIF_ERROR_INVALID_HOST = -4,
-	SDIF_ERROR_ARGUMENT = -5
+	SDIF_ERROR_ARGUMENT = -5,
+	/* The slot supply did not come on yet, try again later */
+	SDIF_ERROR_BUSY = -6
 };
 
 #define SDIF_SECTOR_SIZE 512

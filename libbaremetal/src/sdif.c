@@ -343,7 +343,8 @@ static int sdif_bus_voltage_select(enum sdif_host host, uint8_t voltage)
 
 	if (sdhci_readl(host, SDHCI_PRESENT_STATE) & SDHCI_CARD_PRESENT) {
 		if (sdif_hosts[host].set_power) {
-			sdif_hosts[host].set_power(true);
+			if (sdif_hosts[host].set_power(true) < 0)
+				return SDIF_ERROR_BUSY;
 			mdelay(SDIF_SLOT_POWER_ON_MS);
 		}
 
