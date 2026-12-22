@@ -1,8 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 #include <inttypes.h>
+#include <stdio.h>
+#include <baremetal/libc.h>
 #include <baremetal/syscon.h>
 #include "sample_log.h"
 #include "usb_host.h"
+
+/* Every root port has one device, so any address does */
+#define USB_HOST_ADDRESS     1
+#define USB_HOST_STRING_SIZE 32
 
 static const char *const usb_host_port_states[] = {
 	[EHCI_PORT_OFF] = "port off",
@@ -10,67 +16,133 @@ static const char *const usb_host_port_states[] = {
 	[EHCI_PORT_DEBOUNCE] = "device settling",
 	[EHCI_PORT_RESETTING] = "resetting the port",
 	[EHCI_PORT_RECOVERY] = "reset done",
-	[EHCI_PORT_ENABLED] = "high speed device enabled",
-	[EHCI_PORT_COMPANION] = "full or low speed, on the OHCI",
+	[EHCI_PORT_ENABLED] = "high speed device",
+	[EHCI_PORT_COMPANION] = "full or low speed device, on the OHCI",
 	[EHCI_PORT_ERROR] = "port reset failed",
 };
 
-void usb_host_init(struct usb_host *host)
+static void usb_host_port_init(struct usb_host_port *port, const char *label,
+			       enum screen_line line, enum ehci_bus bus)
 {
-	syscon_dolce_usb_set_power(true);
-	host->ret = ehci_init(&host->ehci, EHCI_BUS_2);
-	if (host->ret < 0) {
-		LOG("USB host: init failed: %d\n", host->ret);
+	struct ehci_info info;
+
+	port->label = label;
+	port->line = line;
+	port->bus = bus;
+	port->ret = ehci_init(&port->ehci, bus);
+	if (port->ret < 0) {
+		LOG("%s: bus %d init failed: %d\n", label, bus, port->ret);
 		return;
 	}
-	host->on = true;
+	port->on = true;
 
-	ehci_get_info(&host->ehci, &host->info);
-	LOG("USB host: EHCI %x.%02x, %u port, %u companion, OHCI revision "
+	ehci_get_info(&port->ehci, &info);
+	LOG("%s: bus %d EHCI %x.%02x, %u port, %u companion, OHCI revision "
 	    "0x%02" PRIX32 ", HCSPARAMS 0x%08" PRIX32 " HCCPARAMS 0x%08" PRIX32
 	    "\n",
-	    host->info.version >> 8, host->info.version & 0xFF,
-	    host->info.ports, host->info.companions, host->info.ohci_revision,
-	    host->info.hcsparams, host->info.hccparams);
+	    label, bus, info.version >> 8, info.version & 0xFF, info.ports,
+	    info.companions, info.ohci_revision, info.hcsparams,
+	    info.hccparams);
 
-	ehci_port_set_power(&host->ehci, 0, true);
+	ehci_port_set_power(&port->ehci, 0, true);
 }
 
-void usb_host_draw_label(const struct screen *screen)
+void usb_host_init(struct usb_host *host)
 {
-	screen_label(screen, LINE_USB_HOST, "USB Host");
+	const int ret = syscon_dolce_usb_set_power(true);
+
+	if (ret < 0)
+		LOG("USB power on failed: %d\n", ret);
+	usb_host_port_init(&host->ethernet, "Ethernet", LINE_USB_ETHERNET,
+			   EHCI_BUS_2);
+	usb_host_port_init(&host->port, "USB port", LINE_USB_PORT, EHCI_BUS_0);
+}
+
+void usb_host_draw_label(const struct screen *screen,
+			 const struct usb_host *host)
+{
+	screen_label(screen, host->ethernet.line, host->ethernet.label);
+	screen_label(screen, host->port.line, host->port.label);
+}
+
+/* Ask a new device who it is */
+static void usb_host_identify(struct usb_host_port *port)
+{
+	struct usb_device *dev = &port->device;
+	const struct usb_device_descriptor *desc = &dev->descriptor;
+	char maker[USB_HOST_STRING_SIZE], product[USB_HOST_STRING_SIZE];
+	const int ret = usb_device_init(dev, &port->ehci, USB_HOST_ADDRESS);
+
+	if (ret < 0) {
+		snprintf(port->name, sizeof(port->name),
+			 "device does not answer: %d", ret);
+		LOG("%s: %s\n", port->label, port->name);
+		return;
+	}
+	port->has_device = true;
+
+	/* Both are empty when the device has none */
+	usb_device_get_string(dev, desc->manufacturer_string, maker,
+			      sizeof(maker));
+	usb_device_get_string(dev, desc->product_string, product,
+			      sizeof(product));
+	snprintf(port->name, sizeof(port->name), "%04X:%04X %s %s",
+		 desc->vendor_id, desc->product_id, maker, product);
+	LOG("%s: %s, USB %x.%02x, class 0x%02X\n", port->label, port->name,
+	    desc->bcd_usb >> 8, desc->bcd_usb & 0xFF, desc->device_class);
+}
+
+static void usb_host_forget(struct usb_host_port *port)
+{
+	if (port->has_device)
+		usb_device_fini(&port->device);
+	port->has_device = false;
+	port->name[0] = '\0';
+}
+
+static void usb_host_port_poll(struct screen *screen,
+			       struct usb_host_port *port)
+{
+	enum ehci_port_state old, state;
+
+	if (!port->on) {
+		screen_text(screen, port->line, "init failed: %d", port->ret);
+		return;
+	}
+
+	old = port->ehci.port[0].state;
+	state = ehci_port_poll(&port->ehci, 0);
+	if (state != old) {
+		LOG("%s: %s, PORTSC 0x%08" PRIX32 "\n", port->label,
+		    usb_host_port_states[state],
+		    ehci_port_status(&port->ehci, 0));
+		usb_host_forget(port);
+		if (state == EHCI_PORT_ENABLED)
+			usb_host_identify(port);
+	}
+	screen_text(screen, port->line, "%s",
+		    port->name[0] ? port->name : usb_host_port_states[state]);
 }
 
 void usb_host_poll(struct screen *screen, struct usb_host *host)
 {
-	const uint32_t version = host->info.version;
-	const uint32_t ohci = host->info.ohci_revision;
-	enum ehci_port_state old, state;
+	usb_host_port_poll(screen, &host->ethernet);
+	usb_host_port_poll(screen, &host->port);
+}
 
-	if (!host->on) {
-		screen_text(screen, LINE_USB_HOST, "init failed: %d",
-			    host->ret);
+static void usb_host_port_fini(struct usb_host_port *port)
+{
+	if (!port->on)
 		return;
-	}
 
-	old = host->ehci.port[0].state;
-	state = ehci_port_poll(&host->ehci, 0);
-	if (state != old) {
-		LOG("USB host: %s, PORTSC 0x%08" PRIX32 "\n",
-		    usb_host_port_states[state],
-		    ehci_port_status(&host->ehci, 0));
-	}
-	screen_text(screen, LINE_USB_HOST,
-		    "EHCI %" PRIx32 ".%02" PRIx32 " OHCI %" PRIu32 ".%" PRIu32
-		    ", %s",
-		    version >> 8, version & 0xFF, ohci >> 4, ohci & 0xF,
-		    usb_host_port_states[state]);
+	usb_host_forget(port);
+	ehci_fini(&port->ehci);
+	port->on = false;
 }
 
 void usb_host_fini(struct usb_host *host)
 {
-	if (host->on)
-		ehci_fini(&host->ehci);
-	host->on = false;
+	usb_host_port_fini(&host->port);
+	usb_host_port_fini(&host->ethernet);
 	syscon_dolce_usb_set_power(false);
 }

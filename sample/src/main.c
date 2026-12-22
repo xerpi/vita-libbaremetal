@@ -132,7 +132,7 @@ static void sample_draw_layout(const struct sample_state *st,
 		screen_label(screen, LINE_USB, "USB");
 		screen_label(screen, LINE_USB_INPUT, "UART RX");
 	} else {
-		usb_host_draw_label(screen);
+		usb_host_draw_label(screen, &st->usb_host);
 	}
 }
 

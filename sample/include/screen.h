@@ -40,8 +40,9 @@ enum screen_line {
 	 */
 	LINE_REMOTE = LINE_STICKS,
 	LINE_REMOTE_LAST = LINE_ACCEL,
-	/* No touch either, but a USB host controller with a device */
-	LINE_USB_HOST = LINE_TOUCH,
+	/* No touch either, but two USB host ports instead of a serial one */
+	LINE_USB_ETHERNET = LINE_TOUCH,
+	LINE_USB_PORT = LINE_USB,
 };
 
 /*
