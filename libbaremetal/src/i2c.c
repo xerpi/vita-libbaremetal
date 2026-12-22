@@ -58,17 +58,31 @@ static inline bool i2c_wait_busy(const void *base)
 	return POLL_UNTIL(!read32(base + I2C_REG_BUSY), POLL_TRIES);
 }
 
+static void i2c_clear_status(void *base)
+{
+	write32(read32(base + I2C_REG_INT_STATUS), base + I2C_REG_INT_STATUS);
+}
+
 static void i2c_start(void *base, uint8_t addr)
 {
 	write32(I2C_FIFO_RESET, base + I2C_REG_TX_FIFO_RESET);
 	write32(I2C_FIFO_RESET, base + I2C_REG_RX_FIFO_RESET);
+	i2c_clear_status(base);
 	write32(addr >> 1, base + I2C_REG_ADDR);
 }
 
+/* False if the controller stays busy, on a NACK and on an error */
 static bool i2c_command(void *base, uint32_t cmd)
 {
+	uint32_t status;
+
 	write32(cmd, base + I2C_REG_COMMAND);
-	return i2c_wait_busy(base);
+	if (!i2c_wait_busy(base))
+		return false;
+
+	status = read32(base + I2C_REG_INT_STATUS);
+	write32(status, base + I2C_REG_INT_STATUS);
+	return !(status & (I2C_INT_NACK | I2C_INT_ERRORS));
 }
 
 static void i2c_push(void *base, const uint8_t *buffer, size_t size)
@@ -96,7 +110,7 @@ void i2c_init_bus(enum i2c_bus bus)
 
 	i2c_wait_busy(base);
 
-	write32(read32(base + I2C_REG_INT_STATUS), base + I2C_REG_INT_STATUS);
+	i2c_clear_status(base);
 	write32(I2C_INT_RX_TAKEN, base + I2C_REG_INT_MASK);
 
 	write32(board_get()->i2c_speed, base + I2C_REG_SPEED);
@@ -111,6 +125,7 @@ int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
 	i2c_start(base, addr);
 	i2c_push(base, buffer, size);
 	ok = i2c_command(base, I2C_CMD_COUNT(size) | I2C_CMD_WRITE);
+	/* Also after a failure, to free the bus */
 	ok &= i2c_command(base, I2C_CMD_STOP);
 
 	return ok ? 0 : -1;
@@ -123,7 +138,8 @@ int i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer, size_t size)
 
 	i2c_start(base, addr);
 	ok = i2c_command(base, I2C_CMD_COUNT(size) | I2C_CMD_READ);
-	i2c_pull(base, buffer, size);
+	if (ok)
+		i2c_pull(base, buffer, size);
 	ok &= i2c_command(base, I2C_CMD_STOP);
 
 	return ok ? 0 : -1;
@@ -138,10 +154,11 @@ int i2c_transfer_write_read(enum i2c_bus bus, uint8_t addr,
 
 	i2c_start(base, addr);
 	i2c_push(base, write_buffer, write_size);
-	ok = i2c_command(base, I2C_CMD_COUNT(write_size) | I2C_CMD_WRITE);
-	ok &= i2c_command(base, I2C_CMD_RESTART);
-	ok &= i2c_command(base, I2C_CMD_COUNT(read_size) | I2C_CMD_READ);
-	i2c_pull(base, read_buffer, read_size);
+	ok = i2c_command(base, I2C_CMD_COUNT(write_size) | I2C_CMD_WRITE) &&
+	     i2c_command(base, I2C_CMD_RESTART) &&
+	     i2c_command(base, I2C_CMD_COUNT(read_size) | I2C_CMD_READ);
+	if (ok)
+		i2c_pull(base, read_buffer, read_size);
 	ok &= i2c_command(base, I2C_CMD_STOP);
 
 	return ok ? 0 : -1;

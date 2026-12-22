@@ -14,7 +14,10 @@ enum i2c_bus {
 
 /* Call after board_init(), the speed depends on the board */
 void i2c_init_bus(enum i2c_bus bus);
-/* The transfers return -1 if the controller stays busy */
+/*
+ * The transfers return -1 when the device does not answer, on an error and if
+ * the controller stays busy
+ */
 int i2c_transfer_write(enum i2c_bus bus, uint8_t addr, const void *buffer,
 		       size_t size);
 int i2c_transfer_read(enum i2c_bus bus, uint8_t addr, void *buffer,
