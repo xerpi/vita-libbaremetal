@@ -123,26 +123,29 @@ static const uint8_t lcd_brightness_lut[] = {
 };
 /* clang-format on */
 
-static inline void lcd_i2c_bl_write_cmd(const struct lcd_backlight_cmd *cmd)
+static inline int lcd_i2c_bl_write_cmd(const struct lcd_backlight_cmd *cmd)
 {
-	i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, BD65B60_I2C_ADDR, cmd,
-			   sizeof(*cmd));
+	return i2c_transfer_write(I2C_BUS_LCD_BACKLIGHT, BD65B60_I2C_ADDR, cmd,
+				  sizeof(*cmd));
 }
 
-static void lcd_bl_write(uint8_t reg, uint8_t data)
+static int lcd_bl_write(uint8_t reg, uint8_t data)
 {
 	const struct lcd_backlight_cmd cmd = { .reg = reg, .data = data };
 
-	lcd_i2c_bl_write_cmd(&cmd);
+	return lcd_i2c_bl_write_cmd(&cmd);
 }
 
 /* The backlight setup depends on the board, told apart by the hardware info */
-static void lcd_bl_reset(void)
+static int lcd_bl_reset(void)
 {
 	const struct lcd_backlight_info *info = &board_get()->lcd_backlight;
 
 	for (size_t i = 0; i < info->init_count; i++)
-		lcd_i2c_bl_write_cmd(&info->init[i]);
+		if (lcd_i2c_bl_write_cmd(&info->init[i]) < 0)
+			return -1;
+
+	return 0;
 }
 
 static const uint8_t *lcd_color_mode_cmdlist(uint8_t mode)
@@ -221,26 +224,34 @@ static bool lcd_left_on(void)
  * Set the backlight PWM duty, 0 turns the backlight off. It goes up a step a
  * frame and down at once.
  */
-static void lcd_bl_set(struct lcd *lcd, uint8_t pwm)
+static int lcd_bl_set(struct lcd *lcd, uint8_t pwm)
 {
 	uint32_t duty = lcd->backlight;
 
 	if (pwm == 0) {
-		lcd_bl_write(BD65B60_REG_CURRENT, 0);
-		if (lcd->backlight != 0)
-			lcd_bl_write(BD65B60_REG_ENABLE, 0);
+		if (lcd_bl_write(BD65B60_REG_CURRENT, 0) < 0)
+			return -1;
+		if (lcd->backlight != 0 &&
+		    lcd_bl_write(BD65B60_REG_ENABLE, 0) < 0) {
+			return -1;
+		}
 	} else {
-		if (lcd->backlight == 0)
-			lcd_bl_write(BD65B60_REG_ENABLE, BD65B60_ENABLE_ON);
+		if (lcd->backlight == 0 &&
+		    lcd_bl_write(BD65B60_REG_ENABLE, BD65B60_ENABLE_ON) < 0) {
+			return -1;
+		}
 		while (duty + LCD_BL_RAMP_STEP < pwm) {
 			duty += LCD_BL_RAMP_STEP;
-			lcd_bl_write(BD65B60_REG_CURRENT, duty);
+			if (lcd_bl_write(BD65B60_REG_CURRENT, duty) < 0)
+				return -1;
 			udelay(LCD_BL_RAMP_US);
 		}
-		lcd_bl_write(BD65B60_REG_CURRENT, pwm);
+		if (lcd_bl_write(BD65B60_REG_CURRENT, pwm) < 0)
+			return -1;
 	}
 
 	lcd->backlight = pwm;
+	return 0;
 }
 
 int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
@@ -258,8 +269,7 @@ int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
 			}
 			lcd->on = false;
 		}
-		lcd_bl_set(lcd, 0);
-		return 0;
+		return lcd_bl_set(lcd, 0);
 	}
 
 	/* Display off also enters sleep, so wake the panel up first */
@@ -274,8 +284,7 @@ int lcd_set_brightness(struct lcd *lcd, uint32_t brightness)
 	else
 		pwm = lcd_brightness_lut[((brightness - 2) * 16) / 65534];
 
-	lcd_bl_set(lcd, pwm);
-	return 0;
+	return lcd_bl_set(lcd, pwm);
 }
 
 int lcd_init(struct lcd *lcd)
@@ -314,7 +323,8 @@ int lcd_init(struct lcd *lcd)
 	}
 	lcd->on = true;
 
-	lcd_bl_reset();
+	if (lcd_bl_reset() < 0)
+		return -1;
 
 	return lcd_set_brightness(lcd, LCD_BRIGHTNESS_INIT);
 }
