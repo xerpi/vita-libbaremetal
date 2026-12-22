@@ -54,7 +54,6 @@ enum screen_line {
 #define LINE(n)	     (4 + (n) * 19)
 #define TEXT_X	     8
 #define TEXT_W	     (SCREEN_WIDTH - 2 * TEXT_X)
-#define TEXT_COLS    64
 /* A grey label, then the value from this column */
 #define LABEL_COLS   9
 #define VALUE_X	     (TEXT_X + LABEL_COLS * 16)
@@ -70,7 +69,7 @@ enum screen_line {
 struct screen {
 	/* The framebuffer to draw into */
 	struct display_config fb;
-	char text[TEXT_LINES][TEXT_COLS];
+	char text[TEXT_LINES][VALUE_COLS + 1];
 };
 
 /* A dot drawn last frame, to erase it */

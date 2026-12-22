@@ -287,7 +287,7 @@ void cards_draw_info(const struct screen *screen, const struct cards *cards)
 			    emmc->same ? "matches" : "differs from");
 	}
 
-	char game_card[TEXT_COLS];
+	char game_card[VALUE_COLS + 1];
 
 	if (!gc->inserted) {
 		snprintf(game_card, sizeof(game_card), "none");
@@ -301,7 +301,7 @@ void cards_draw_info(const struct screen *screen, const struct cards *cards)
 			 gc->dev.clock_hz / HZ_PER_MHZ, gc->dev.bus_width);
 	}
 
-	char memory_card[TEXT_COLS];
+	char memory_card[VALUE_COLS + 1];
 
 	if (cards->ms_detect.state != MSIF_CARD_INSERTED) {
 		snprintf(memory_card, sizeof(memory_card), "none");
@@ -314,7 +314,8 @@ void cards_draw_info(const struct screen *screen, const struct cards *cards)
 	screen_info(screen, LINE_CARDS, "Cards", "memory %s, game %s",
 		    memory_card, game_card);
 
-	char emmc_parts[TEXT_COLS], ms_parts[TEXT_COLS], gc_parts[TEXT_COLS];
+	char emmc_parts[VALUE_COLS + 1], ms_parts[VALUE_COLS + 1],
+		gc_parts[VALUE_COLS + 1];
 
 	volumes_format(emmc_parts, sizeof(emmc_parts), &emmc->parts,
 		       !emmc->ret);

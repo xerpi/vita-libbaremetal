@@ -167,7 +167,7 @@ static void sample_draw_layout(const struct sample_state *st,
 /* The state and counters of the USB serial port, and what the host sent */
 static void sample_draw_usb(struct screen *screen)
 {
-	char usb_stats[TEXT_COLS];
+	char usb_stats[VALUE_COLS + 1];
 
 	sample_log_usb_stats(usb_stats, sizeof(usb_stats));
 	screen_text(screen, LINE_USB, "serial port %s", sample_log_usb_state());
