@@ -60,14 +60,15 @@ struct touch_port_info {
 };
 static_assert(sizeof(struct touch_port_info) == 10);
 
-static void touch_read_panel_info(struct touch_device *dev)
+static int touch_read_panel_info(struct touch_device *dev)
 {
 	struct touch_device_info info = {};
 	uint16_t fw_version;
 	int tries = TOUCH_INFO_TRIES;
+	int ret;
 
-	while (syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0, &info,
-			  sizeof(info)) >= 0 &&
+	while ((ret = syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO, nullptr, 0,
+				 &info, sizeof(info))) == 0 &&
 	       !(info.front_product_id && info.back_product_id) && --tries) {
 		mdelay(TOUCH_INFO_RETRY_MS);
 	}
@@ -78,29 +79,32 @@ static void touch_read_panel_info(struct touch_device *dev)
 	dev->back.info.product_id = bswap16(info.back_product_id);
 
 	if (syscon_get_baryon_version() <= TOUCH_BARYON_FW_VERSION)
-		return;
+		return ret;
 
 	/* Both replies are big endian */
 	if (syscon_cmd(SYSCON_CMD_TOUCH_GET_FRONT_FW_VERSION, nullptr, 0,
 		       &fw_version, sizeof(fw_version)) < 0) {
-		return;
+		return -1;
 	}
 	dev->front.info.fw_version = bswap16(fw_version);
 
 	if (syscon_cmd(SYSCON_CMD_TOUCH_GET_BACK_FW_VERSION, nullptr, 0,
 		       &fw_version, sizeof(fw_version)) < 0) {
-		return;
+		return -1;
 	}
 	dev->back.info.fw_version = bswap16(fw_version);
+
+	return ret;
 }
 
-static void touch_read_panel_info_ext(struct touch_device *dev)
+static int touch_read_panel_info_ext(struct touch_device *dev)
 {
 	struct touch_port_info info[2] = {};
 	int tries = TOUCH_INFO_TRIES;
+	int ret;
 
-	while (syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr, 0,
-			  info, sizeof(info)) >= 0 &&
+	while ((ret = syscon_cmd(SYSCON_CMD_TOUCH_GET_DEVICE_INFO_EXT, nullptr,
+				 0, info, sizeof(info))) == 0 &&
 	       !(info[0].product_id && info[1].product_id) && --tries) {
 		mdelay(TOUCH_INFO_RETRY_MS);
 	}
@@ -111,6 +115,8 @@ static void touch_read_panel_info_ext(struct touch_device *dev)
 	dev->back.info.vendor_id = bswap16(info[1].vendor_id);
 	dev->back.info.product_id = bswap16(info[1].product_id);
 	dev->back.info.fw_version = bswap16(info[1].fw_version);
+
+	return ret;
 }
 
 static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
@@ -135,21 +141,25 @@ static uint32_t touch_parse_reports(const struct touch_raw_report *raw,
 	return num;
 }
 
-void touch_init(struct touch_device *dev)
+int touch_init(struct touch_device *dev)
 {
 	const uint32_t baryon_version = syscon_get_baryon_version();
+	int ret = 0;
 
 	*dev = (struct touch_device){};
 
-	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 0);
+	if (syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 0) < 0)
+		ret = -1;
 	mdelay(TOUCH_RESET_MS);
-	syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 1);
+	if (syscon_ctrl_device_reset(SYSCON_DEVICE_TOUCH, 1) < 0)
+		ret = -1;
 	mdelay(TOUCH_START_MS);
 
-	if (baryon_version < TOUCH_BARYON_INFO_EXT)
-		touch_read_panel_info(dev);
-	else
-		touch_read_panel_info_ext(dev);
+	if ((baryon_version < TOUCH_BARYON_INFO_EXT
+		     ? touch_read_panel_info(dev)
+		     : touch_read_panel_info_ext(dev)) < 0) {
+		ret = -1;
+	}
 
 	dev->front.report_cfg = TOUCH_FRONT_REPORT_CFG;
 	if (dev->back.info.vendor_id == TOUCH_BACK_VENDOR_ID_800A)
@@ -157,8 +167,12 @@ void touch_init(struct touch_device *dev)
 	else
 		dev->back.report_cfg = TOUCH_BACK_REPORT_CFG;
 
-	if (baryon_version > TOUCH_BARYON_FW_VERSION)
-		touch_set_force_level(TOUCH_PORT_ALL, 0, 0);
+	if (baryon_version > TOUCH_BARYON_FW_VERSION &&
+	    touch_set_force_level(TOUCH_PORT_ALL, 0, 0) < 0) {
+		ret = -1;
+	}
+
+	return ret;
 }
 
 void touch_get_panel_info(const struct touch_device *dev, int port,
@@ -167,8 +181,8 @@ void touch_get_panel_info(const struct touch_device *dev, int port,
 	*info = port == TOUCH_PORT_BACK ? dev->back.info : dev->front.info;
 }
 
-void touch_configure(const struct touch_device *dev, int port_mask,
-		     uint8_t max_report_front, uint8_t max_report_back)
+int touch_configure(const struct touch_device *dev, int port_mask,
+		    uint8_t max_report_front, uint8_t max_report_back)
 {
 	uint8_t params[4];
 	uint8_t front_cfg, back_cfg;
@@ -188,12 +202,12 @@ void touch_configure(const struct touch_device *dev, int port_mask,
 	params[2] = (port_mask >> 1) & 1;
 	params[3] = back_cfg | max_report_back;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_CONFIGURE, params, sizeof(params), nullptr,
-		   0);
+	return syscon_cmd(SYSCON_CMD_TOUCH_CONFIGURE, params, sizeof(params),
+			  nullptr, 0);
 }
 
-void touch_set_force_level(int port_mask, uint8_t level_front,
-			   uint8_t level_back)
+int touch_set_force_level(int port_mask, uint8_t level_front,
+			  uint8_t level_back)
 {
 	uint8_t params[8] = {};
 
@@ -202,11 +216,11 @@ void touch_set_force_level(int port_mask, uint8_t level_front,
 	params[4] = (port_mask >> 1) & 1;
 	params[5] = level_back;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_SET_FORCE_LEVEL, params, sizeof(params),
-		   nullptr, 0);
+	return syscon_cmd(SYSCON_CMD_TOUCH_SET_FORCE_LEVEL, params,
+			  sizeof(params), nullptr, 0);
 }
 
-void touch_read(int port_mask, struct touch_data *data)
+int touch_read(int port_mask, struct touch_data *data)
 {
 	/* The reply holds the requested ports one after the other, front first */
 	struct touch_raw_report raw[2][TOUCH_RAW_PORT_REPORTS];
@@ -219,18 +233,25 @@ void touch_read(int port_mask, struct touch_data *data)
 	else
 		ports = port_mask & TOUCH_PORT_ALL;
 
-	syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, raw, sizeof(raw));
-
 	data->num_front = 0;
+	data->num_back = 0;
+
+	/* An empty reply would read as touches in the corner */
+	if (syscon_cmd(SYSCON_CMD_TOUCH_READ + ports, nullptr, 0, raw,
+		       sizeof(raw)) < 0) {
+		return -1;
+	}
+
 	if (port_mask & TOUCH_PORT_FRONT) {
 		data->num_front = touch_parse_reports(
 			raw[0], TOUCH_MAX_REPORT_FRONT, data->front);
 	}
 
 	back = (port_mask & TOUCH_PORT_FRONT) ? raw[1] : raw[0];
-	data->num_back = 0;
 	if (port_mask & TOUCH_PORT_BACK) {
 		data->num_back = touch_parse_reports(
 			back, TOUCH_MAX_REPORT_BACK, data->back);
 	}
+
+	return 0;
 }
