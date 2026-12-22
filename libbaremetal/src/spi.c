@@ -77,15 +77,13 @@ void spi_resume(enum spi_bus bus)
 	pervasive_spi_clock_enable(bus);
 }
 
-int spi_init(enum spi_bus bus)
+void spi_init(enum spi_bus bus)
 {
 	spi_power_on(bus);
 	spi_disable_interrupts(spi_bases[bus]);
-
-	return 0;
 }
 
-int spi_init_dbi(enum spi_bus bus, uint32_t clock_div)
+void spi_init_dbi(enum spi_bus bus, uint32_t clock_div)
 {
 	void *base = spi_bases[bus];
 
@@ -96,11 +94,9 @@ int spi_init_dbi(enum spi_bus bus, uint32_t clock_div)
 	write32(clock_div, base + SPI_REG_CLOCK_DIV);
 
 	spi_disable_interrupts(base);
-
-	return 0;
 }
 
-int spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
+void spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
 {
 	void *base = spi_bases[bus];
 
@@ -113,8 +109,6 @@ int spi_init_bytes(enum spi_bus bus, uint32_t clock_div)
 	write32(SPI_INT_ALL, base + SPI_REG_INT_STATUS);
 
 	dsb();
-
-	return 0;
 }
 
 /* Drop what is left in the RX FIFO from the previous transfer */

@@ -31,11 +31,11 @@ enum spi_bus {
 #define SPI_CLOCK_DIV_LCD  4 /* 3 MHz */
 
 /* The init functions turn the bus clock on, it stays on */
-int spi_init(enum spi_bus bus);
+void spi_init(enum spi_bus bus);
 /* Set the bus up for MIPI DBI panel commands */
-int spi_init_dbi(enum spi_bus bus, uint32_t clock_div);
+void spi_init_dbi(enum spi_bus bus, uint32_t clock_div);
 /* Set the bus up for spi_transfer() */
-int spi_init_bytes(enum spi_bus bus, uint32_t clock_div);
+void spi_init_bytes(enum spi_bus bus, uint32_t clock_div);
 
 /*
  * Gate the bus clock while the bus is idle, and turn it back on before the
