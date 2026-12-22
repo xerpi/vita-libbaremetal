@@ -220,7 +220,8 @@ static void sample_wait_frame(void)
 
 int main(const struct kbl_param *kbl_param, uint32_t cpu_id)
 {
-	struct sample_state st = {};
+	/* Off the stack, the USB controllers and their pipes are large */
+	static struct sample_state st;
 	unsigned int frame = 0;
 
 	if (cpu_id != 0)

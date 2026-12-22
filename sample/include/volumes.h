@@ -7,6 +7,7 @@
 #include <baremetal/fat.h>
 #include <baremetal/part.h>
 #include <baremetal/sdif.h>
+#include <baremetal/usb_storage.h>
 
 /* What volumes_list() found, for the screen */
 struct parts_result {
@@ -25,6 +26,8 @@ struct parts_result volumes_list(const char *name,
 				 const struct fat_disk *device);
 /* A read only disk over the whole card of an SDIF host */
 struct fat_disk volumes_sdif_disk(const struct sdif_device *dev);
+/* The same for a USB stick */
+struct fat_disk volumes_usb_disk(struct usb_storage *storage);
 /* A device's table on the screen: its format and entry count */
 void volumes_format(char *text, size_t size, const struct parts_result *parts,
 		    bool present);

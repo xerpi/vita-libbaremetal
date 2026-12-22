@@ -195,6 +195,15 @@ struct fat_disk volumes_sdif_disk(const struct sdif_device *dev)
 	return disk;
 }
 
+struct fat_disk volumes_usb_disk(struct usb_storage *storage)
+{
+	struct fat_disk disk;
+
+	fat_disk_usb(&disk, storage, 0, storage->sectors);
+	disk.write = nullptr;
+	return disk;
+}
+
 void volumes_format(char *text, size_t size, const struct parts_result *parts,
 		    bool present)
 {

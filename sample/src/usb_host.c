@@ -5,6 +5,7 @@
 #include <baremetal/syscon.h>
 #include "sample_log.h"
 #include "usb_host.h"
+#include "volumes.h"
 
 /* Every root port has one device, so any address does */
 #define USB_HOST_ADDRESS     1
@@ -68,7 +69,83 @@ void usb_host_draw_label(const struct screen *screen,
 	screen_label(screen, host->port.line, host->port.label);
 }
 
-/* Ask a new device who it is */
+/* A stick: show its size and list its volumes in the log, only reading */
+static bool usb_host_try_storage(struct usb_host_port *port)
+{
+	struct usb_storage *storage = &port->storage;
+	const int ret = usb_storage_init(storage, &port->device);
+
+	if (ret == USB_STORAGE_ERROR_NONE)
+		return false;
+	if (ret < 0) {
+		LOG("%s: storage init failed: %d, sense %X/%02X/%02X\n",
+		    port->label, ret, storage->sense.key, storage->sense.code,
+		    storage->sense.qualifier);
+		return true;
+	}
+	port->driver = USB_HOST_DRIVER_STORAGE;
+
+	LOG("%s: '%s' '%s', %" PRIu32 " sectors of %" PRIu32 " bytes\n",
+	    port->label, storage->vendor, storage->product, storage->sectors,
+	    storage->sector_size);
+	if (storage->sector_size != PART_SECTOR_SIZE)
+		return true;
+	snprintf(port->name, sizeof(port->name), "%s %s, %" PRIu32 " MiB",
+		 storage->vendor, storage->product,
+		 storage->sectors / SECTORS_PER_MIB);
+
+	const struct fat_disk disk = volumes_usb_disk(storage);
+
+	volumes_list(port->label, &disk);
+	return true;
+}
+
+static void usb_host_try_hid(struct usb_host_port *port)
+{
+	const int ret = usb_hid_init(&port->hid, &port->device);
+
+	if (ret == USB_HID_ERROR_NONE)
+		return;
+	if (ret < 0) {
+		LOG("%s: HID init failed: %d\n", port->label, ret);
+		return;
+	}
+	port->driver = USB_HOST_DRIVER_HID;
+	port->mouse_x = 0;
+	port->mouse_y = 0;
+	LOG("%s: a %s\n", port->label,
+	    port->hid.type == USB_HID_MOUSE ? "mouse" : "keyboard");
+}
+
+/* The keys held down, or where the mouse is */
+static void usb_host_poll_hid(struct usb_host_port *port)
+{
+	const struct usb_hid_keyboard *keyboard = &port->hid.keyboard;
+	const struct usb_hid_mouse *mouse = &port->hid.mouse;
+	const int ret = usb_hid_poll(&port->hid);
+
+	if (ret == 0)
+		return;
+	if (ret < 0) {
+		snprintf(port->name, sizeof(port->name), "input failed: %d",
+			 ret);
+	} else if (port->hid.type == USB_HID_MOUSE) {
+		port->mouse_x += mouse->dx;
+		port->mouse_y += mouse->dy;
+		snprintf(port->name, sizeof(port->name),
+			 "mouse %d %d, buttons %X, wheel %d", port->mouse_x,
+			 port->mouse_y, mouse->buttons, mouse->wheel);
+	} else {
+		snprintf(port->name, sizeof(port->name),
+			 "keys %02X %02X %02X %02X %02X %02X, modifiers %02X",
+			 keyboard->keys[0], keyboard->keys[1],
+			 keyboard->keys[2], keyboard->keys[3],
+			 keyboard->keys[4], keyboard->keys[5],
+			 keyboard->modifiers);
+	}
+}
+
+/* Ask a new device who it is, and find a driver for it */
 static void usb_host_identify(struct usb_host_port *port)
 {
 	struct usb_device *dev = &port->device;
@@ -94,10 +171,18 @@ static void usb_host_identify(struct usb_host_port *port)
 	LOG("%s: %s, %s, USB %x.%02x, class 0x%02X\n", port->label, port->name,
 	    usb_host_speeds[port->bus.speed], desc->bcd_usb >> 8,
 	    desc->bcd_usb & 0xFF, desc->device_class);
+
+	if (!usb_host_try_storage(port))
+		usb_host_try_hid(port);
 }
 
 static void usb_host_forget(struct usb_host_port *port)
 {
+	if (port->driver == USB_HOST_DRIVER_STORAGE)
+		usb_storage_fini(&port->storage);
+	else if (port->driver == USB_HOST_DRIVER_HID)
+		usb_hid_fini(&port->hid);
+	port->driver = USB_HOST_DRIVER_NONE;
 	if (port->has_device)
 		usb_device_fini(&port->device);
 	port->has_device = false;
@@ -124,6 +209,8 @@ static void usb_host_port_poll(struct screen *screen,
 		if (state == USB_BUS_READY)
 			usb_host_identify(port);
 	}
+	if (port->driver == USB_HOST_DRIVER_HID)
+		usb_host_poll_hid(port);
 	screen_text(screen, port->line, "%s",
 		    port->name[0] ? port->name : usb_host_states[state]);
 }
