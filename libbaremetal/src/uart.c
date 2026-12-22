@@ -51,6 +51,13 @@ struct uart_baudrate {
 	uint32_t clkgen;
 };
 
+/*
+ * The baud rate is the source clock / (16 * n), with n in bits 15:0. Bits
+ * 17:16 choose the source: 1 is the 48 MHz of the clock generator, 2 is
+ * 190.29 MHz made from its 37 MHz. So the two fast rates are 0.7 % low, and
+ * 1.2 % with the default spread spectrum. n must be 4 or more with source 2.
+ */
+
 /* clang-format off */
 static const struct uart_baudrate baudrate_table[] = {
 	{     300, 0x12710 },
