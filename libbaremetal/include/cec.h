@@ -199,10 +199,11 @@ struct cec_event {
 void cec_set_active_source(struct cec_device *cec);
 /*
  * Send the queued frames and handle one received frame: answer the queries of
- * the TV and return true with an event for keys and standby. Call it often,
- * a key press comes in a frame of its own. It never waits for the bus.
+ * the TV and fill in the event for keys and standby, else its type is
+ * CEC_EVENT_NONE. Call it often, a key press comes in a frame of its own. It
+ * never waits for the bus.
  */
-[[nodiscard]] bool cec_poll(struct cec_device *cec, struct cec_event *event);
+void cec_poll(struct cec_device *cec, struct cec_event *event);
 /* A readable name for a CEC_OP_UI_CMD_*, "Unknown" for others */
 const char *cec_ui_cmd_name(uint8_t cmd);
 

@@ -84,7 +84,8 @@ static void poll_cec(struct tv_state *tv)
 	struct cec_event ev;
 
 	for (int i = 0; i < TV_CEC_POLLS; i++) {
-		if (!cec_poll(&tv->cec, &ev))
+		cec_poll(&tv->cec, &ev);
+		if (ev.type == CEC_EVENT_NONE)
 			continue;
 		if (ev.type == CEC_EVENT_KEY_PRESSED) {
 			LOG("CEC key %s\n", cec_ui_cmd_name(ev.key));

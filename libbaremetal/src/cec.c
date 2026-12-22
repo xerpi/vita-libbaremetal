@@ -315,7 +315,7 @@ static void cec_route(struct cec_device *cec, const uint8_t *addr)
 		cec_active_source(cec);
 }
 
-bool cec_poll(struct cec_device *cec, struct cec_event *event)
+void cec_poll(struct cec_device *cec, struct cec_event *event)
 {
 	uint8_t frame[HDMI_CEC_FRAME_SIZE];
 	uint8_t from, to, opcode;
@@ -328,7 +328,7 @@ bool cec_poll(struct cec_device *cec, struct cec_event *event)
 
 	/* A frame without an opcode is a poll, the engine answered it */
 	if (len < 2)
-		return false;
+		return;
 
 	from = frame[0] >> 4;
 	to = frame[0] & 0x0F;
@@ -337,67 +337,67 @@ bool cec_poll(struct cec_device *cec, struct cec_event *event)
 
 	switch (opcode) {
 	case CEC_MSG_USER_CONTROL_PRESSED:
-		if (len < 3)
-			return false;
-		cec->last_key = frame[2];
-		event->type = CEC_EVENT_KEY_PRESSED;
-		event->key = frame[2];
-		return true;
+		if (len >= 3) {
+			cec->last_key = frame[2];
+			event->type = CEC_EVENT_KEY_PRESSED;
+			event->key = frame[2];
+		}
+		break;
 	case CEC_MSG_USER_CONTROL_RELEASED:
 		event->type = CEC_EVENT_KEY_RELEASED;
 		event->key = cec->last_key;
-		return true;
+		break;
 	case CEC_MSG_STANDBY:
 		cec->active_source = false;
 		event->type = CEC_EVENT_STANDBY;
-		return true;
+		break;
 	case CEC_MSG_GIVE_DEVICE_POWER_STATUS:
 		cec_reply(cec, from, CEC_MSG_REPORT_POWER_STATUS,
 			  CEC_OP_POWER_STATUS_ON);
-		return false;
+		break;
 	case CEC_MSG_GET_CEC_VERSION:
 		cec_reply(cec, from, CEC_MSG_CEC_VERSION,
 			  CEC_OP_CEC_VERSION_1_4);
-		return false;
+		break;
 	case CEC_MSG_GIVE_PHYSICAL_ADDR:
 		cec_report_phys_addr(cec);
-		return false;
+		break;
 	case CEC_MSG_GIVE_OSD_NAME:
 		cec_osd_name(cec, from);
-		return false;
+		break;
 	case CEC_MSG_MENU_REQUEST:
 		cec_reply(cec, from, CEC_MSG_MENU_STATUS,
 			  CEC_OP_MENU_STATE_ACTIVATED);
-		return false;
+		break;
 	case CEC_MSG_REQUEST_ACTIVE_SOURCE:
 		if (cec->active_source)
 			cec_active_source(cec);
-		return false;
+		break;
 	/* The TV switched to an input, take over when it is this one */
 	case CEC_MSG_SET_STREAM_PATH:
 	case CEC_MSG_ROUTING_INFORMATION:
 		if (len >= 4)
 			cec_route(cec, &frame[2]);
-		return false;
+		break;
 	case CEC_MSG_ROUTING_CHANGE:
 		if (len >= 6)
 			cec_route(cec, &frame[4]);
-		return false;
+		break;
 	case CEC_MSG_ACTIVE_SOURCE:
 		if (len >= 4)
 			cec->active_source = cec_is_new_source(cec, &frame[2]);
-		return false;
+		break;
 	case CEC_MSG_FEATURE_ABORT:
-		return false;
+		break;
+	default:
+		/* Directed messages this device does not handle get an answer */
+		if (to != CEC_LOG_ADDR_BROADCAST) {
+			cec_feature_abort(
+				cec, from, opcode,
+				opcode == CEC_MSG_ABORT
+					? CEC_OP_ABORT_REFUSED
+					: CEC_OP_ABORT_UNRECOGNIZED_OP);
+		}
+		break;
 	}
-
-	/* Directed messages this device does not handle get an answer */
-	if (to != CEC_LOG_ADDR_BROADCAST) {
-		cec_feature_abort(cec, from, opcode,
-				  opcode == CEC_MSG_ABORT
-					  ? CEC_OP_ABORT_REFUSED
-					  : CEC_OP_ABORT_UNRECOGNIZED_OP);
-	}
-
-	return false;
 }
