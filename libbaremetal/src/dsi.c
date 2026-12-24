@@ -127,7 +127,9 @@
 #define DSI_PROG_REPEAT_FOREVER(words) DSI_PROG_REPEAT(words, 0xFFFF)
 #define DSI_PROG_END		       0x0C000000
 #define DSI_PROG_SHORT(header)	       (0x10000000 | ((header) & 0xFFFFFF))
+/* Wait for any one of the events, or until all of them come at the same clock */
 #define DSI_PROG_WAIT(events)	       (0x28000000 | (events))
+#define DSI_PROG_WAIT_ALL(events)      DSI_PROG_WAIT(DSI_WAIT_ALL | (events))
 #define DSI_PROG_LONG(type, bytes) \
 	(0x40000000 | (((bytes) & 0xFFFF) << 8) | ((type) & 0xFF))
 #define DSI_PROG_CFG_WRITE(addr, data) \
@@ -142,8 +144,8 @@
 #define DSI_WAIT_HSYNC_END    0x000002
 #define DSI_WAIT_VSYNC_START  0x000004
 #define DSI_WAIT_VSYNC_END    0x000008
-#define DSI_WAIT_ACTIVE_END   0x000010
-#define DSI_WAIT_SECOND_FIELD 0x800000
+#define DSI_WAIT_ACTIVE_START 0x000010
+#define DSI_WAIT_ALL	      0x800000 /* Not an event, see DSI_PROG_WAIT_ALL */
 
 /* MIPI DSI data types and virtual channel */
 #define DSI_DT_VSYNC_START	0x01
@@ -515,7 +517,7 @@ static uint32_t dsi_build_progressive_program(uint32_t *program,
 				       DSI_WAIT_HSYNC_END, 0);
 	const uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
 				       (mode->hbp * pixel_size >> 3) - 10,
-				       DSI_WAIT_ACTIVE_END, 0);
+				       DSI_WAIT_ACTIVE_START, 0);
 	const uint32_t pixels = dsi_pixels(width, pixel_size, 0);
 
 	*p++ = DSI_PROG_REPEAT_FOREVER((flags & DSI_MODE_HFP_BLANKING) ? 23
@@ -606,7 +608,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 				       DSI_WAIT_HSYNC_END, vc);
 	const uint32_t hbp = dsi_blank(flags & DSI_MODE_HBP_BLANKING,
 				       (mode->hbp * pixel_size >> 3) - 10,
-				       DSI_WAIT_ACTIVE_END, vc);
+				       DSI_WAIT_ACTIVE_START, vc);
 	const uint32_t pixels = dsi_pixels(width, pixel_size, vc);
 	const uint32_t active = DSI_PROG_REPEAT(5, lines - 1);
 
@@ -614,8 +616,7 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 	*p++ = dsi_hdmi_video_control(lanes);
 
 	/* First field: vertical sync */
-	*p++ = DSI_PROG_WAIT(DSI_WAIT_SECOND_FIELD | DSI_WAIT_VSYNC_START |
-			     DSI_WAIT_HSYNC_START);
+	*p++ = DSI_PROG_WAIT_ALL(DSI_WAIT_VSYNC_START | DSI_WAIT_HSYNC_START);
 	*p++ = DSI_PROG_SHORT(DSI_DT_VSYNC_START | vc);
 	*p++ = hsw;
 	*p++ = DSI_PROG_SHORT(DSI_DT_HSYNC_END | vc);
