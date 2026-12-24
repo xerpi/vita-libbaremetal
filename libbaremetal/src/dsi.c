@@ -982,14 +982,14 @@ static void dsi_start_display_mode(enum dsi_head head,
 
 	if (interlaced) {
 		write32(DSI_LINE_CLOCKS(field, 1), base + DSI_REG_FIELD_START);
-		write32(DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1),
+		write32(DSI_LINE_CLOCKS(vblank - 1, 1),
 			base + DSI_REG_ACTIVE_START);
 		write32(DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) |
 				DSI_FIELD_CONTROL_BIT30,
 			base + DSI_REG_FIELD_CONTROL);
 		write32(DSI_LINE_CLOCKS(vtotal, 1),
 			base + DSI_REG_FIELD_START_EVEN);
-		write32(DSI_LINE_CLOCKS(vblank - 1, 1),
+		write32(DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1),
 			base + DSI_REG_ACTIVE_START_EVEN);
 		write32(DSI_LINE_CLOCKS(((vtotal + 1) * 3) >> 2, 1) |
 				DSI_FIELD_CONTROL_BIT30,
