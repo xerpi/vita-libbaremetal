@@ -44,9 +44,26 @@
 #define PERVASIVE_MSIF_CARD_REMOVED  BIT(0)
 #define PERVASIVE_MSIF_CARD_INSERTED BIT(1)
 
-/* Clock gate and reset bits of the display pipeline of a DSI port */
-#define PERVASIVE_DSI_CLOCK_ALL 0xF
-#define PERVASIVE_DSI_RESET_ALL 0x7
+/*
+ * Clock gate bits of the display pipeline of a DSI port. An access to the IFTU,
+ * its plane B or the DSI port hangs the bus without the clock of the IFTU, of
+ * plane B or of the timing generator.
+ */
+#define PERVASIVE_DSI_CLOCK_IFTU    BIT(0) /* The IFTU with both planes */
+#define PERVASIVE_DSI_CLOCK_TIMING  BIT(1) /* The timing generator */
+#define PERVASIVE_DSI_CLOCK_PACKET  BIT(2) /* The part that sends the packets */
+#define PERVASIVE_DSI_CLOCK_PLANE_B BIT(3) /* Plane B of the IFTU, needs IFTU */
+#define PERVASIVE_DSI_CLOCK_ALL                                  \
+	(PERVASIVE_DSI_CLOCK_IFTU | PERVASIVE_DSI_CLOCK_TIMING | \
+	 PERVASIVE_DSI_CLOCK_PACKET | PERVASIVE_DSI_CLOCK_PLANE_B)
+
+/* And its reset bits, plane B has none of its own */
+#define PERVASIVE_DSI_RESET_IFTU   BIT(0)
+#define PERVASIVE_DSI_RESET_TIMING BIT(1)
+#define PERVASIVE_DSI_RESET_PACKET BIT(2)
+#define PERVASIVE_DSI_RESET_ALL                                  \
+	(PERVASIVE_DSI_RESET_IFTU | PERVASIVE_DSI_RESET_TIMING | \
+	 PERVASIVE_DSI_RESET_PACKET)
 
 uint32_t pervasive_get_soc_revision(void);
 
@@ -63,6 +80,7 @@ void pervasive_spi_clock_enable(int port);
 void pervasive_spi_clock_disable(int port);
 void pervasive_spi_reset_disable(int port);
 
+/* Clock gate and reset bits of a DSI port, PERVASIVE_DSI_* masks */
 void pervasive_dsi_clock_enable(int port, uint32_t mask);
 void pervasive_dsi_reset_disable(int port, uint32_t mask);
 void pervasive_dsi_reset_enable(int port, uint32_t mask);
