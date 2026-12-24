@@ -111,8 +111,8 @@ struct pervasive_pixel_clock_entry {
 
 /*
  * Both PLLs of a pixel clock take the same three words:
- *   word 0: N - 1 in bits 7:0, K in bits 10:8, M - 1 in bits 31:16
- *   word 1: D in bits 2:0, P - 1 in bits 15:8
+ *   word 0: N - 1 in bits 6:0, K in bits 10:8, M - 1 in bits 22:16
+ *   word 1: D in bits 2:0, P - 1 in bits 11:8
  *   word 2: does not change the frequency
  * K and D are indexes into 1, 2, 3, 4, 5, 6, 8, 10.
  *
