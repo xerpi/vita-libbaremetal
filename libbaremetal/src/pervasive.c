@@ -178,6 +178,19 @@ static inline void pervasive_reset_clear(uint32_t dev, uint32_t mask)
 	pervasive_mask_and_not(PERVASIVE_RESET_BASE + 4 * dev, mask);
 }
 
+/* The gates are in the order of the addresses, and port 5 is in front of port 4 */
+static uint32_t pervasive_i2s_dev(int port)
+{
+	switch (port) {
+	case 4:
+		return PERVASIVE_DEV_I2S4;
+	case 5:
+		return PERVASIVE_DEV_I2S5;
+	default:
+		return PERVASIVE_DEV_I2S0 + port;
+	}
+}
+
 static const struct pervasive_pixel_clock *pervasive_find_pixel_clock(
 	uint32_t pixelclock)
 {
@@ -238,6 +251,46 @@ void pervasive_spi_clock_disable(int port)
 void pervasive_spi_reset_disable(int port)
 {
 	pervasive_reset_clear(PERVASIVE_DEV_SPI(port), 1);
+}
+
+void pervasive_i2s_clock_enable(int port)
+{
+	pervasive_gate_set(pervasive_i2s_dev(port), 1);
+}
+
+void pervasive_i2s_clock_disable(int port)
+{
+	pervasive_gate_clear(pervasive_i2s_dev(port), 1);
+}
+
+void pervasive_i2s_reset_enable(int port)
+{
+	pervasive_reset_set(pervasive_i2s_dev(port), 1);
+}
+
+void pervasive_i2s_reset_disable(int port)
+{
+	pervasive_reset_clear(pervasive_i2s_dev(port), 1);
+}
+
+void pervasive_spdif_clock_enable(void)
+{
+	pervasive_gate_set(PERVASIVE_DEV_SPDIF, 1);
+}
+
+void pervasive_spdif_clock_disable(void)
+{
+	pervasive_gate_clear(PERVASIVE_DEV_SPDIF, 1);
+}
+
+void pervasive_spdif_reset_enable(void)
+{
+	pervasive_reset_set(PERVASIVE_DEV_SPDIF, 1);
+}
+
+void pervasive_spdif_reset_disable(void)
+{
+	pervasive_reset_clear(PERVASIVE_DEV_SPDIF, 1);
 }
 
 void pervasive_dsi_clock_enable(int port, uint32_t mask)
@@ -453,6 +506,18 @@ void pervasive_dsi_control_set(int port)
 	}
 
 	dmb();
+}
+
+void pervasive_audio_codec_clock_set_enabled(bool enable)
+{
+	void *const reg = PERVASIVE_BASECLK_BASE + PERVASIVE_BASECLK_REG_AUDIO;
+
+	if (enable) {
+		pervasive_mask_or(reg, PERVASIVE_BASECLK_AUDIO_CODEC_ENABLE);
+	} else {
+		pervasive_mask_and_not(reg,
+				       PERVASIVE_BASECLK_AUDIO_CODEC_ENABLE);
+	}
 }
 
 void pervasive_cec_clock_out_set_enabled(bool enable)

@@ -80,6 +80,17 @@ void pervasive_spi_clock_enable(int port);
 void pervasive_spi_clock_disable(int port);
 void pervasive_spi_reset_disable(int port);
 
+/* The I2S ports of enum i2s_port, a reset puts the registers back */
+void pervasive_i2s_clock_enable(int port);
+void pervasive_i2s_clock_disable(int port);
+void pervasive_i2s_reset_enable(int port);
+void pervasive_i2s_reset_disable(int port);
+
+void pervasive_spdif_clock_enable(void);
+void pervasive_spdif_clock_disable(void);
+void pervasive_spdif_reset_enable(void);
+void pervasive_spdif_reset_disable(void);
+
 /* Clock gate and reset bits of a DSI port, PERVASIVE_DSI_* masks */
 void pervasive_dsi_clock_enable(int port, uint32_t mask);
 void pervasive_dsi_reset_disable(int port, uint32_t mask);
@@ -118,6 +129,9 @@ bool pervasive_usb_vbus(int port);
 void pervasive_dsi_set_pixel_clock(int port, int pixelclock);
 void pervasive_dsi_control_clear(int port);
 void pervasive_dsi_control_set(int port);
+
+/* The clock pin of the audio codec, 24.576 MHz */
+void pervasive_audio_codec_clock_set_enabled(bool enable);
 
 /* HDMI CEC clock output */
 void pervasive_cec_clock_out_set_enabled(bool enable);
