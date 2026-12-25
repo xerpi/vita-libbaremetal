@@ -133,12 +133,13 @@
  */
 #define DSI_INT_VIDEO_QUEUE_EMPTY  BIT(4)
 #define DSI_INT_VIDEO_QUEUE_LOW	   BIT(5)
-#define DSI_INT_RX_NOT_EMPTY   BIT(8) /* The first word of a reply is there */
-#define DSI_INT_UNK_9	       BIT(9)
-#define DSI_INT_RX_ALMOST_FULL BIT(10)
-#define DSI_INT_UNK_11	       BIT(11)
-#define DSI_INT_REPLY_DONE     BIT(12) /* The whole reply is there */
-#define DSI_INT_ENA_SIGNAL     BIT(13) /* Enable of DSI_INT_SIGNAL_MASK */
+#define DSI_INT_RX_NOT_EMPTY	BIT(8) /* The first word of a reply is there */
+/* A read left less than 2 words in the reply FIFO, or it was reset with more in it */
+#define DSI_INT_RX_ALMOST_EMPTY BIT(9)
+#define DSI_INT_RX_ALMOST_FULL	BIT(10)
+#define DSI_INT_UNK_11		BIT(11)
+#define DSI_INT_REPLY_DONE	BIT(12) /* The whole reply is there */
+#define DSI_INT_ENA_SIGNAL	BIT(13) /* Enable of DSI_INT_SIGNAL_MASK */
 /* The same for the queue of the command program */
 #define DSI_INT_COMMAND_QUEUE_EMPTY BIT(14)
 #define DSI_INT_COMMAND_QUEUE_LOW   BIT(15)
