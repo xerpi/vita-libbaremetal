@@ -11,6 +11,10 @@ enum iftu_bus {
 	IFTU_BUS_HDMI = IFTU_BUS_1,
 };
 
+/*
+ * The two display planes of a bus, B is on top of A. The colour planes of a
+ * picture (Y, Cb and Cr) have numbers and are always called colour planes.
+ */
 enum iftu_plane {
 	IFTU_PLANE_A = 0,
 	IFTU_PLANE_B = 1
@@ -37,20 +41,20 @@ enum iftu_pixelformat : uint32_t {
 	IFTU_PIXELFORMAT_RGBX8888 = 0x20,
 	IFTU_PIXELFORMAT_BGRA1010102 = 0x40,
 	IFTU_PIXELFORMAT_RGBA1010102 = 0x80,
-	IFTU_PIXELFORMAT_BGRP = 0x100, /* 3 planes: R, G, B */
+	IFTU_PIXELFORMAT_BGRP = 0x100, /* 3 colour planes: R, G, B */
 	IFTU_PIXELFORMAT_RGBX8888_MULT = 0x1000,
 	IFTU_PIXELFORMAT_BGRX8888_MULT = 0x2000,
 	IFTU_PIXELFORMAT_RGBA1010102_MULT = 0x4000,
 	IFTU_PIXELFORMAT_BGRA1010102_MULT = 0x8000,
 	IFTU_PIXELFORMAT_NV12 =
-		0x10000, /* 2 planes: Y, Cb and Cr interleaved */
-	IFTU_PIXELFORMAT_YUV420 = 0x20000,  /* 3 planes: Y, Cb, Cr */
-	IFTU_PIXELFORMAT_YUV422 = 0x200000, /* 3 planes: Y, Cb, Cr */
+		0x10000, /* 2 colour planes: Y, Cb and Cr interleaved */
+	IFTU_PIXELFORMAT_YUV420 = 0x20000,  /* 3 colour planes: Y, Cb, Cr */
+	IFTU_PIXELFORMAT_YUV422 = 0x200000, /* 3 colour planes: Y, Cb, Cr */
 };
 
 /* The vitasdk SceIftuFrameBuf, with a pitch instead of the padding */
 struct iftu_framebuf {
-	/* One per colour plane, the packed formats only have plane 0 */
+	/* One per colour plane, the packed formats only have number 0 */
 	uint32_t paddr0;
 	uint32_t paddr1;
 	uint32_t paddr2;
@@ -58,8 +62,8 @@ struct iftu_framebuf {
 	uint32_t width;
 	uint32_t height;
 	/*
-	 * In pixels, at least the width aligned to 16. The Cb and Cr planes of
-	 * YUV420 and YUV422 have half of it.
+	 * In pixels, at least the width aligned to 16. The colour planes Cb
+	 * and Cr of YUV420 and YUV422 have half of it.
 	 */
 	uint32_t pitch;
 };

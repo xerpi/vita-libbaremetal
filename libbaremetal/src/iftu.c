@@ -93,7 +93,7 @@
 #define IFTU_PLANE_BANK_CONTROL		0x4C
 #define IFTU_PLANE_BANK_CONTROL_DISABLE BIT(0)
 #define IFTU_PLANE_BANK_SRC_ROW_PAD	0x54 /* Bytes after each row */
-#define IFTU_PLANE_BANK_SRC_ROW_PAD_1_2 0x58 /* In planes 1 and 2 */
+#define IFTU_PLANE_BANK_SRC_ROW_PAD_1_2 0x58 /* In colour planes 1 and 2 */
 #define IFTU_PLANE_BANK_SRC_CROP_TOP	0x60
 #define IFTU_PLANE_BANK_SRC_CROP_BOTTOM 0x64
 #define IFTU_PLANE_BANK_SRC_CROP_LEFT	0x68
@@ -114,7 +114,7 @@ static void *const iftu_bases[] = {
 	[IFTU_BUS_1] = IFTU1_BASE,
 };
 
-/* Bytes per pixel in source plane 0 */
+/* Bytes per pixel in colour plane 0 of the source */
 static uint32_t iftu_bytes_per_pixel(enum iftu_pixelformat pixelformat)
 {
 	switch (pixelformat) {
@@ -142,7 +142,7 @@ static uint32_t iftu_bytes_per_pixel(enum iftu_pixelformat pixelformat)
 	}
 }
 
-/* Bytes that a number of pixels in a row takes in source planes 1 and 2 */
+/* Bytes that some pixels in a row take in colour planes 1 and 2 of the source */
 static uint32_t iftu_row_bytes_1_2(enum iftu_pixelformat pixelformat,
 				   uint32_t pixels)
 {
