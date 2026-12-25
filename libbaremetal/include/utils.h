@@ -9,9 +9,15 @@
 #define container_of(ptr, type, member) \
 	((type *)((char *)(ptr) - offsetof(type, member)))
 
-#define BIT(x)	      (1U << (x))
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-#define ALIGN(x, a)   (((x) + (a) - 1) & ~((a) - 1))
+#define BIT(x)		   (1U << (x))
+/* Bits high to low, both included. As in Linux, the high one comes first */
+#define GENMASK(high, low) ((~0U << (low)) & (~0U >> (31 - (high))))
+/* A value at the place of the field in mask, and the value of a field */
+#define FIELD_PREP(mask, val) \
+	(((uint32_t)(val) << __builtin_ctz(mask)) & (mask))
+#define FIELD_GET(mask, reg) (((reg) & (mask)) >> __builtin_ctz(mask))
+#define ARRAY_SIZE(x)	     (sizeof(x) / sizeof((x)[0]))
+#define ALIGN(x, a)	     (((x) + (a) - 1) & ~((a) - 1))
 
 /*
  * The smaller and the larger of two values, each argument is evaluated once.
