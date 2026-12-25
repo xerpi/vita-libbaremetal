@@ -100,12 +100,16 @@
 #define CSI_PACKET_ERROR_TYPE(channel)	BIT(3 + 8 * (channel))
 
 /* Interface. The words from 0x008 to 0x0C0 can be read at + 0x100 too */
-#define CIF_REG_STOP	     0x000
-#define CIF_REG_START	     0x004
-#define CIF_REG_STATUS	     0x008
-#define CIF_REG_INPUT_FORMAT 0x00C
-#define CIF_REG_UNK_010	     0x010 /* Bits 8, 4 and 0. No picture with 8 or 4 */
-#define CIF_REG_RANGE	     0x014
+#define CIF_REG_STOP		      0x000
+#define CIF_REG_START		      0x004
+#define CIF_REG_STATUS		      0x008
+#define CIF_REG_INPUT_FORMAT	      0x00C
+/*
+ * Bits 8, 4 and 0. 8 or 4 freeze the input at once, after them it goes on with the next
+ * frame. 0 changes nothing
+ */
+#define CIF_REG_UNK_010		      0x010
+#define CIF_REG_RANGE		      0x014
 #define CIF_REG_OUTPUT_ENABLE	      0x018 /* Bit 0 */
 #define CIF_REG_UNK_01C		      0x01C /* Bit 0 */
 #define CIF_REG_UNK_020		      0x020 /* Bits 9:8, 4 and 0 */
