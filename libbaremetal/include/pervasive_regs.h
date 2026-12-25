@@ -496,9 +496,11 @@ enum pervasive_dev {
 #define PERVASIVE_MISC_REG_ACCESS_B4 0x0B4 /* Secure, 8 bits */
 #define PERVASIVE_MISC_REG_UNK_C4    0x0C4 /* Secure, bit 0, of REGBUS */
 #define PERVASIVE_MISC_REG_UNK_D0    0x0D0 /* Bit 0 */
-#define PERVASIVE_MISC_REG_UNK_E0    0x0E0 /* Bit 0 */
-#define PERVASIVE_MISC_REG_UNK_E4    0x0E4 /* Bit 0 */
-#define PERVASIVE_MISC_REG_UNK_E8    0x0E8 /* Bit 0 */
+/*
+ * Over-current input of the USB port, bit 0. With 1 the EHCI and OHCI hosts report it and
+ * turn the power bit of their port off. 0 after a reset.
+ */
+#define PERVASIVE_MISC_REG_USB_OVER_CURRENT(port) (0x0E0 + 4 * (port))
 
 /*
  * The way of the input signals of a SDIF host, for the 4 ports, on SoC revision 0. DIRECT
