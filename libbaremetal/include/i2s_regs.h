@@ -17,6 +17,8 @@
  * it with PERVASIVE_BASECLK_AUDIO_HALF. A frame always has 32 bit clocks, 16 for each
  * channel, and CLOCK_DIVIDER sets how many audio clocks a frame takes.
  *
+ * A word of DATA is one frame, the left channel in bits 15:0 and the right one in 31:16.
+ *
  * The buffer holds 64 words in two halves of 32. An output sends whole halves only: 33
  * to 63 words send the first 32.
  *
@@ -37,18 +39,19 @@
 #define I2S_REG_FORMAT		0x10
 #define I2S_REG_STATUS		0x14
 #define I2S_REG_CLOCK		0x18
-#define I2S_REG_TRANSFER_MODE	0x20 /* Bits 1:0, see below */
-#define I2S_REG_TRANSFER_ENABLE 0x24 /* Bit 0, see below */
-#define I2S_REG_LEVEL		0x28 /* Read only, likely words in the buffer */
-#define I2S_REG_UNK_D8		0xD8 /* Read only, 1. Also 0xDC and 0xF4 */
-#define I2S_REG_UNK_E0		0xE0 /* Bits 9:0 can be written */
+#define I2S_REG_TRANSFER_MODE	0x20
+#define I2S_REG_TRANSFER_ENABLE 0x24
+#define I2S_REG_ERROR_POSITION	0x28 /* Read only, see below */
+/* Read only, 1 after a reset and 0 once the port is set up. Also 0xDC and 0xF4 */
+#define I2S_REG_UNK_D8		0xD8
+/* 0xE0 to 0xF0 change neither the rate nor the samples. Bits 9:0 can be written */
+#define I2S_REG_UNK_E0		0xE0
 #define I2S_REG_UNK_E4		0xE4 /* Bits 19:0 */
 #define I2S_REG_UNK_E8		0xE8 /* Bits 25:16 and 9:0 */
 #define I2S_REG_UNK_EC		0xEC /* Bits 19:0 */
 #define I2S_REG_UNK_F0		0xF0 /* Bits 15:0 */
-#define I2S_REG_INTERRUPT_CONTROL \
-	0xF8 /* Bits 2:0, likely one for each status bit */
-#define I2S_REG_DATA 0x100
+#define I2S_REG_FRAME_MODE	0xF8
+#define I2S_REG_DATA		0x100
 
 #define I2S_CONTROL_START BIT(0)
 #define I2S_CONTROL_STOP  BIT(8) /* Likely, written in front of a start */
@@ -56,26 +59,31 @@
 #define I2S_STATE_RUNNING BIT(1) /* The port is started and has a clock */
 
 /*
- * Bits 4:0, 11 and 16 change nothing in the clocks and in the use of the buffer, so
- * they are likely about the place of the bits on the wire. Not measured.
+ * Bits of a sample, 1 to 15. 0 and 16 to 31 are 16 bits. A shorter sample is in the high
+ * bits of its 16, an input reads 0 below it and an output sends 0 there. The frame keeps
+ * its 32 bit clocks. No effect on a port that gives the clock.
  */
-#define I2S_FORMAT_UNK_4_0_MASK	      GENMASK(4, 0)
-/* A word is one sample of one channel, not two of 16 bits. Not on port 3 */
+#define I2S_FORMAT_SAMPLE_BITS_MASK   GENMASK(4, 0)
+/* A word is one sample of one channel, in bits 31:16. Not on port 3 */
 #define I2S_FORMAT_WORD_PER_CHANNEL   BIT(5)
 /* No frames then, on the port itself or on the one that gives its clock */
 #define I2S_FORMAT_NO_CLOCK	      BIT(8)
-#define I2S_FORMAT_UNK_11	      BIT(11)
+/*
+ * 1: I2S, a sample starts one bit clock after the edge of the word clock. 0: left
+ * justified, it starts with the edge. The port that gives the clock needs the same value
+ */
+#define I2S_FORMAT_DATA_DELAY	      BIT(11)
 /* Audio clocks for one frame. Only the one of the port that gives the clock counts */
 #define I2S_FORMAT_CLOCK_DIVIDER_MASK GENMASK(13, 12)
 #define I2S_FORMAT_CLOCK_DIVIDER_256  0
 #define I2S_FORMAT_CLOCK_DIVIDER_384  1
 #define I2S_FORMAT_CLOCK_DIVIDER_512  2 /* 48 or 44.1 kHz */
 #define I2S_FORMAT_CLOCK_DIVIDER_1024 3
-#define I2S_FORMAT_UNK_16	      BIT(16)
+#define I2S_FORMAT_UNK_16	      BIT(16) /* No effect on the samples */
 #define I2S_FORMAT_DEFAULT                          \
 	(FIELD_PREP(I2S_FORMAT_CLOCK_DIVIDER_MASK,  \
 		    I2S_FORMAT_CLOCK_DIVIDER_512) | \
-	 I2S_FORMAT_UNK_11 | FIELD_PREP(I2S_FORMAT_UNK_4_0_MASK, 0x10))
+	 I2S_FORMAT_DATA_DELAY | FIELD_PREP(I2S_FORMAT_SAMPLE_BITS_MASK, 16))
 
 /* Input: 32 words came. Output: always 1 */
 #define I2S_STATUS_READY    BIT(0)
@@ -85,11 +93,35 @@
 #define I2S_STATUS_EMPTY    BIT(2)
 
 /*
- * 7 after a reset. No value changes the clock. A port that takes the clock of another
- * one usually has 1 here, together with TRANSFER_ENABLE at 1 and TRANSFER_MODE at 2 for
- * an output, but a port also sends with all of them at 0.
+ * 7 after a reset. No value changes the clock or the samples. A port that takes the clock
+ * of another one usually has 1 here.
  */
 #define I2S_CLOCK_UNK_2_0_MASK GENMASK(2, 0)
 #define I2S_CLOCK_UNK_16       BIT(16)
+
+#define I2S_TRANSFER_MODE_UNK_0 BIT(0) /* No effect */
+/*
+ * Ask the DMA controller for every half of the buffer, 128 bytes, on inputs and outputs.
+ * With 0 it only gets the first one. The requests are DMAC4_REQUEST_* in dmac_regs.h.
+ */
+#define I2S_TRANSFER_MODE_DMA	BIT(1)
+
+/*
+ * ERROR_POSITION: the byte in the buffer where the port was at the first OVERFLOW or EMPTY,
+ * 0 before that.
+ */
+
+/* Only read when the port starts. Of no use on the port that gives the clock */
+#define I2S_FRAME_MODE_SWAP_CHANNELS BIT(0)
+/* The data are one bit clock earlier on an output and later on an input */
+#define I2S_FRAME_MODE_SHIFT_BIT     BIT(1)
+/*
+ * One sample per frame, all on one channel. A word has the samples of two frames, the high
+ * half first, and an output is silent on the other channel.
+ */
+#define I2S_FRAME_MODE_MONO	     BIT(2)
+
+/* 0: the buffer is used as always, but an input reads zeros and an output is silent */
+#define I2S_TRANSFER_ENABLE_DATA BIT(0)
 
 #endif
