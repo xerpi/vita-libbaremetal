@@ -387,7 +387,10 @@ enum pervasive_dev {
 #define PERVASIVE_PLL_WORD0_UNK_27_24	       GENMASK(27, 24)
 #define PERVASIVE_PLL_WORD1_D_MASK	       GENMASK(2, 0)  /* PLL_FACTOR */
 #define PERVASIVE_PLL_WORD1_P_MASK	       GENMASK(11, 8) /* Minus 1 */
-/* K and D: 0 to 7 are 1, 2, 3, 4, 5, 6, 8, 10 */
+/*
+ * K and D: 0 to 7 are 1, 2, 3, 4, 5, 6, 8, 10. The oscillator, input * N * K * D / M,
+ * reaches about 89 to 3140 MHz.
+ */
 #define PERVASIVE_PLL_FACTOR_1		       0
 #define PERVASIVE_PLL_FACTOR_2		       1
 #define PERVASIVE_PLL_FACTOR_3		       2
@@ -397,15 +400,20 @@ enum pervasive_dev {
 #define PERVASIVE_PLL_FACTOR_8		       6
 #define PERVASIVE_PLL_FACTOR_10		       7
 /*
- * How the PLL settles, the frequency stays. Which field does what is not known, these
- * four are for a small to a big N * K * D. Too much and the PLL never gets steady.
+ * How the loop of the PLL works, the frequency stays. GAIN is how hard it reacts, too much
+ * and the output swings or never gets steady. It is not a plain number, 0 is the least and
+ * of its bits the lowest ones do the most. DAMPING is against swings, with 0 they are slow
+ * and long, with too much the clock never gets steady. LOCK has to be 3. The four below are
+ * for a small to a big N * K * D.
  */
-#define PERVASIVE_PLL_WORD2_MASK \
-	(GENMASK(28, 24) | GENMASK(20, 16) | GENMASK(9, 8) | GENMASK(2, 0))
-#define PERVASIVE_PLL_WORD2_SETTLE_0	   0x04180301
-#define PERVASIVE_PLL_WORD2_SETTLE_1	   0x08100301
-#define PERVASIVE_PLL_WORD2_SETTLE_2	   0x10000301
-#define PERVASIVE_PLL_WORD2_SETTLE_3	   0x10180301
+#define PERVASIVE_PLL_WORD2_UNK_2_0	 GENMASK(2, 0) /* 1, no effect found */
+#define PERVASIVE_PLL_WORD2_LOCK_MASK	 GENMASK(9, 8)
+#define PERVASIVE_PLL_WORD2_DAMPING_MASK GENMASK(20, 16)
+#define PERVASIVE_PLL_WORD2_GAIN_MASK	 GENMASK(28, 24)
+#define PERVASIVE_PLL_WORD2_SETTLE_0	 0x04180301
+#define PERVASIVE_PLL_WORD2_SETTLE_1	 0x08100301
+#define PERVASIVE_PLL_WORD2_SETTLE_2	 0x10000301
+#define PERVASIVE_PLL_WORD2_SETTLE_3	 0x10180301
 /* Word 3 is 0. With 1 or 3 in OPEN_LOOP the PLL ignores N, OPEN_RATE is for 3 */
 #define PERVASIVE_PLL_WORD3_OPEN_RATE_MASK GENMASK(2, 0)
 #define PERVASIVE_PLL_WORD3_OPEN_LOOP_MASK GENMASK(9, 8)
