@@ -24,28 +24,32 @@
  *
  * START: a 1 starts the port after its reset, before that nothing is sent. It reads 0,
  * and a 0 does nothing: a port that runs goes on until its reset.
+ *
+ * TX_BREAK: bit 0 sends a break after the byte that is going out. TX stays low while it is
+ * set, in whole frames, and the FIFO keeps its data until then.
  */
-#define UART_REG_START	  0x04
-#define UART_REG_RUNNING  0x08 /* Read only, 1 once it runs. Also 0x0C */
-#define UART_REG_DIVIDER  0x10 /* 0 stops, 1 is the UART clock */
-#define UART_REG_FRACTION 0x14 /* UART_FRACTION_*, not used with DIVIDER 1 */
-#define UART_REG_MODE	  0x20
-#define UART_REG_TX_HOLD 0x24 /* Bit 0: send nothing, the FIFO keeps its data */
-#define UART_REG_STATUS	 0x28
-#define UART_REG_FLOW	 0x30
+#define UART_REG_START	    0x04
+#define UART_REG_RUNNING    0x08 /* Read only, 1 once it runs. Also 0x0C */
+#define UART_REG_DIVIDER    0x10 /* 0 stops, 1 is the UART clock */
+#define UART_REG_FRACTION   0x14 /* UART_FRACTION_*, not used with DIVIDER 1 */
+#define UART_REG_MODE	    0x20
+#define UART_REG_TX_BREAK   0x24
+#define UART_REG_STATUS	    0x28
+#define UART_REG_FLOW	    0x30
 /* Event RX_TIMEOUT this many times 10 bits after the last byte, 0 is off */
-#define UART_REG_RX_TIMEOUT   0x40
+#define UART_REG_RX_TIMEOUT 0x40
 /* UART_INT_* bits. A 1 in the mask turns one off, it then also reads 0 */
-#define UART_REG_INT_MASK     0x50
-#define UART_REG_INT_CLEAR    0x54
-#define UART_REG_INT_STATUS   0x5C
+#define UART_REG_INT_MASK   0x50
+#define UART_REG_INT_CLEAR  0x54
+#define UART_REG_INT_STATUS 0x5C
 #define UART_REG_FIFO_TRIGGER 0x60
 #define UART_REG_FIFO_RESET   0x64 /* Write only */
 #define UART_REG_FIFO_LEVEL   0x68 /* Both FIFOs hold 32 bytes */
 #define UART_REG_TX_FIFO      0x70
 #define UART_REG_RX_FIFO      0x78
 
-#define UART_START BIT(0)
+#define UART_START    BIT(0)
+#define UART_TX_BREAK BIT(0)
 
 #define UART_DIVIDER_UART_CLOCK 1
 
