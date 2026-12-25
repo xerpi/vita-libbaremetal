@@ -124,6 +124,16 @@ static enum display_type board_display(void)
 	return sysroot_panel_is_lcd() ? DISPLAY_TYPE_LCD : DISPLAY_TYPE_OLED;
 }
 
+/* There is no driver for the codec of the boards with a Conexant one */
+static enum audio_type board_audio(void)
+{
+	if (sysroot_model_is_dolce())
+		return AUDIO_TYPE_HDMI;
+
+	return sysroot_is_au_codec_ic_conexant() ? AUDIO_TYPE_NONE
+						 : AUDIO_TYPE_WM8962;
+}
+
 /* The late Vita 2000 boards have the sensor itself on the SPI bus */
 static enum motion_sensor board_motion_sensor(void)
 {
@@ -241,6 +251,7 @@ void board_init(const struct kbl_param *kbl_param)
 
 	board = (struct board){
 		.display = board_display(),
+		.audio = board_audio(),
 		.has_battery = !dolce,
 		.i2c_speed = vita2k_or_later ? BOARD_I2C_SPEED_LATE
 					     : BOARD_I2C_SPEED_EARLY,
