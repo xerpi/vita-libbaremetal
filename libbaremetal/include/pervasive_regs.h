@@ -500,9 +500,16 @@ enum pervasive_dev {
 #define PERVASIVE_MISC_REG_UNK_E4    0x0E4 /* Bit 0 */
 #define PERVASIVE_MISC_REG_UNK_E8    0x0E8 /* Bit 0 */
 
-/* How the SDIF host samples the data, for the 4 ports */
+/*
+ * The way of the input signals of a SDIF host, for the 4 ports, on SoC revision 0. DIRECT
+ * takes a shorter one, all other values are the same. Replies are only right up to a card
+ * clock of 43 MHz then, and the sectors of the eMMC come as they are on the chip, where
+ * they are encrypted. Never write to the eMMC with DIRECT.
+ * The other bits of the word can be written, no effect found.
+ */
 #define PERVASIVE_MISC_REG_SDIF_CONFIG(port) (0x110 + 4 * (port))
-#define PERVASIVE_SDIF_CONFIG_MASK	     GENMASK(10, 8)
+#define PERVASIVE_SDIF_CONFIG_MASK	     GENMASK(14, 8)
+#define PERVASIVE_SDIF_CONFIG_DIRECT	     (7 << 8)
 /* 1 << port: the pins are at 1.8 V, else 3.3 V. Bit 8 can be written too */
 #define PERVASIVE_MISC_REG_SDIF_VOLTAGE	     0x124
 
