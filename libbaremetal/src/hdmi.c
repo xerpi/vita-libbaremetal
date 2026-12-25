@@ -61,6 +61,8 @@
  */
 #define HDMI_CEC_CLOCK_HZ      6750000
 #define HDMI_CEC_CLOCK_DIV     (HDMI_CEC_CLOCK_HZ / 750000 - 1)
+/* Clock regeneration for 48 kHz, what HDMI 1.4 recommends for most pixel clocks */
+#define HDMI_AUDIO_N_48000     6144
 /* Retransmissions of a frame the destination did not acknowledge */
 #define HDMI_CEC_TX_RETRIES    2
 /* A 16 byte frame and its retransmissions take about 1.3 s */
@@ -807,6 +809,27 @@ static uint32_t hdmi_refresh_rate(uint32_t vic, const struct dsi_timing *timing)
 	return (clock + frame / 2) / frame;
 }
 
+/*
+ * Take 48 kHz stereo from the S/PDIF input. The chip counts the pixel clocks itself, so
+ * N is the same for all modes. Without a signal it sends no samples.
+ */
+static void hdmi_setup_audio(void)
+{
+	for (int i = 0; i < 3; i++) {
+		hdmi_write(ADV7533_REG_AUDIO_N(i),
+			   HDMI_AUDIO_N_48000 >> (8 * (2 - i)) & 0xFF);
+	}
+	hdmi_update_bits(ADV7533_REG_AUDIO_SOURCE, ADV7533_AUDIO_SOURCE_MASK,
+			 FIELD_PREP(ADV7533_AUDIO_SOURCE_MASK,
+				    ADV7533_AUDIO_SOURCE_SPDIF));
+	hdmi_set_bit(ADV7533_REG_AUDIO_CONFIG,
+		     ADV7533_AUDIO_CONFIG_SPDIF_ENABLE);
+	hdmi_set_bit(ADV7533_REG_PACKET_ENABLE1,
+		     ADV7533_PACKET_ENABLE1_N_CTS |
+			     ADV7533_PACKET_ENABLE1_AUDIO_SAMPLE |
+			     ADV7533_PACKET_ENABLE1_AUDIO_INFOFRAME);
+}
+
 void hdmi_connect_start(struct hdmi_connect *connect, uint32_t vic)
 {
 	constexpr uint32_t lanes = 3;
@@ -888,6 +911,8 @@ void hdmi_connect_start(struct hdmi_connect *connect, uint32_t vic)
 	/* Name the source, TVs show the product and use the game picture mode */
 	hdmi_set_spd(HDMI_SPD_DEFAULT_VENDOR, HDMI_SPD_DEFAULT_PRODUCT,
 		     HDMI_SPD_SOURCE_GAME);
+
+	hdmi_setup_audio();
 
 	/* Set V1P2 Enable = +1.2V */
 	hdmi_set_bit(ADV7533_REG_V1P2, ADV7533_V1P2_ENABLE);
