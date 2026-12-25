@@ -101,6 +101,12 @@ void iftu_bus_alpha_blending_control(enum iftu_bus bus, uint32_t ctrl);
 
 void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 			  uint32_t alpha);
+/*
+ * The colour where a plane has no picture, 10-bit integers in the colour space of
+ * its pixels: 0, 0, 0 is black in RGB, 0x40, 0x200, 0x200 in limited range YCbCr
+ */
+void iftu_plane_set_background(enum iftu_bus bus, enum iftu_plane plane,
+			       uint32_t c0, uint32_t c1, uint32_t c2);
 void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
 				bool enabled);
 void iftu_plane_set_csc2(enum iftu_bus bus, enum iftu_plane plane,

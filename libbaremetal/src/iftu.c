@@ -28,6 +28,7 @@
 #define IFTU_PLANE_STATUS	       0x004
 #define IFTU_PLANE_STATUS_SCANOUT_BANK BIT(1) /* Bank on screen now */
 
+#define IFTU_PLANE_BACKGROUND(n)	 (0x080 + 4 * (n))
 #define IFTU_PLANE_ALPHA_VALUE		 0x08C
 #define IFTU_PLANE_ALPHA_CONTROL	 0x0A0
 #define IFTU_PLANE_ALPHA_CONTROL_DISABLE BIT(0)
@@ -241,6 +242,18 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 			? IFTU_PLANE_ALPHA_CONTROL_DISABLE
 			: 0,
 		regs + IFTU_PLANE_ALPHA_CONTROL);
+
+	dmb();
+}
+
+void iftu_plane_set_background(enum iftu_bus bus, enum iftu_plane plane,
+			       uint32_t c0, uint32_t c1, uint32_t c2)
+{
+	void *regs = IFTU_PLANE_BASE(bus, plane);
+
+	write32(c0, regs + IFTU_PLANE_BACKGROUND(0));
+	write32(c1, regs + IFTU_PLANE_BACKGROUND(1));
+	write32(c2, regs + IFTU_PLANE_BACKGROUND(2));
 
 	dmb();
 }
