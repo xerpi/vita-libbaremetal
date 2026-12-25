@@ -1,0 +1,151 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef DMAC_REGS_H
+#define DMAC_REGS_H
+
+#include <stdint.h>
+#include "utils.h"
+
+/*
+ * The DMA controllers. 0 to 3 are for copies, 4 has 16 channels and works with the sound
+ * blocks, 5 also has AES, DES, hashes and random numbers. 0 to 4 follow the main bus, 5
+ * PERVASIVE_BASECLK_REG_DMAC5. A sixth one at 0xE50C0000 is only in development kits.
+ *
+ * A single transfer: write 0 to START, 3 to INTERRUPT, then the first seven words, then 1
+ * to START, and wait until STATUS is 0. A chain: write the address of its first tag to
+ * CHAIN instead. The controllers do not see the caches of the ARM cores.
+ *
+ * An address where nothing answers keeps the channel busy for good. A stop does not help
+ * then, only a reset of the console. Address 0 is a read error.
+ */
+#define DMAC0_BASE ((void *)0xE3000000)
+#define DMAC1_BASE ((void *)0xE3010000)
+#define DMAC2_BASE ((void *)0xE5000000)
+#define DMAC3_BASE ((void *)0xE5010000)
+#define DMAC4_BASE ((void *)0xE0400000)
+#define DMAC5_BASE ((void *)0xE0410000)
+
+#define DMAC_CHANNELS	2
+#define DMAC4_CHANNELS	16
+#define DMAC_CHANNEL(n) (0x80 * (n)) /* Offset of a channel */
+#define DMAC0_INTERRUPT 112	     /* Channel 0 */
+#define DMAC5_INTERRUPT 124	     /* Channel 0 */
+
+/* A tag of a chain, the same words as the first eight registers of a channel */
+struct dmac_tag {
+	uint32_t source;
+	uint32_t destination;
+	uint32_t length;
+	uint32_t command;
+	uint32_t key_id;
+	uint32_t iv;
+	uint32_t block_size;
+	uint32_t next; /* The next tag or DMAC_CHAIN_END. 0 is a tag error */
+};
+
+#define DMAC_CHAIN_END 0xFFFFFFFF
+
+#define DMAC_REG_SOURCE		  0x00
+#define DMAC_REG_DESTINATION	  0x04
+#define DMAC_REG_LENGTH		  0x08 /* Bytes */
+#define DMAC_REG_COMMAND	  0x0C
+#define DMAC_REG_KEY_ID		  0x10 /* Slot of the key ring, DMAC5 */
+#define DMAC_REG_IV		  0x14 /* Address, DMAC5 */
+#define DMAC_REG_BLOCK_SIZE	  0x18 /* Source in 15:0, destination 31:16 */
+#define DMAC_REG_START		  0x1C /* 1 starts, 0 stops. Reads 0 */
+#define DMAC_REG_CHAIN		  0x20 /* A write starts the chain there */
+#define DMAC_REG_STATUS		  0x24
+#define DMAC_REG_INTERRUPT	  0x28
+#define DMAC_REG_COHERENCY	  0x2C /* Which L2 accesses, encoding unknown */
+#define DMAC_REG_IV_COHERENCY	  0x30 /* DMAC5 */
+#define DMAC_REG_FILL_VALUE	  0x34 /* The word of a fill */
+#define DMAC_REG_RANDOM		  0x3C /* DMAC5, another number at each read */
+/* Where a transfer ended early, and the bytes that were left */
+#define DMAC_REG_STOP_SOURCE	  0x40
+#define DMAC_REG_STOP_DESTINATION 0x44
+#define DMAC_REG_STOP_LENGTH	  0x48
+#define DMAC_REG_CURRENT_TAG	  0x4C		    /* Read only */
+#define DMAC5_REG_KEY(n)	  (0x200 + 4 * (n)) /* Of channel 0, 8 words */
+
+/*
+ * COMMAND. DMAC0 to 4 only know the bits FILL and INTERRUPT, all operations of DMAC5
+ * without FILL are copies there.
+ */
+#define DMAC_COMMAND_OPERATION_MASK  GENMASK(5, 0)
+#define DMAC_COMMAND_COPY	     0x00
+#define DMAC_COMMAND_FILL	     0x0C
+#define DMAC5_COMMAND_RANDOM	     0x04
+#define DMAC5_COMMAND_ENCRYPT_ECB    0x01
+#define DMAC5_COMMAND_ENCRYPT_CBC    0x09
+#define DMAC5_COMMAND_ENCRYPT_CTR    0x11
+#define DMAC5_COMMAND_DECRYPT_ECB    0x02
+#define DMAC5_COMMAND_DECRYPT_CBC    0x0A
+#define DMAC5_COMMAND_DECRYPT_CTR    0x12
+#define DMAC5_COMMAND_SHA1	     0x03
+#define DMAC5_COMMAND_SHA224	     0x0B
+#define DMAC5_COMMAND_SHA256	     0x13
+#define DMAC5_COMMAND_HMAC_SHA1	     0x23
+#define DMAC5_COMMAND_HMAC_SHA224    0x2B
+#define DMAC5_COMMAND_HMAC_SHA256    0x33
+#define DMAC5_COMMAND_DES	     BIT(6) /* DES for AES */
+#define DMAC5_COMMAND_KEY_REGISTERS  BIT(7) /* DMAC5_REG_KEY for the key ring */
+#define DMAC5_COMMAND_KEY_SIZE_MASK  GENMASK(9, 8)
+#define DMAC5_COMMAND_KEY_SIZE_64    0
+#define DMAC5_COMMAND_KEY_SIZE_128   1
+#define DMAC5_COMMAND_KEY_SIZE_192   2
+#define DMAC5_COMMAND_KEY_SIZE_256   3
+/*
+ * A hash in pieces, with its state at the address in IV. UPDATE reads the state and
+ * writes it back, so the first piece needs the start values of the hash there. FINAL
+ * reads it and writes the result. With both at 0 the data is one whole hash.
+ */
+#define DMAC5_COMMAND_HASH_UPDATE    BIT(10)
+#define DMAC5_COMMAND_HASH_FINAL     BIT(11)
+#define DMAC_COMMAND_INTERRUPT	     BIT(12) /* At the end of this tag */
+#define DMAC_COMMAND_UNK_13	     BIT(13)
+/* The device that asks for each block. Without effect from memory to memory */
+#define DMAC_COMMAND_REQUEST_MASK    GENMASK(23, 14)
+/* Accesses through the L2 cache of the ARM */
+#define DMAC_COMMAND_COHERENT_SOURCE BIT(24)
+#define DMAC_COMMAND_COHERENT_DESTINATION BIT(25)
+#define DMAC5_COMMAND_COHERENT_IV_READ	  BIT(26)
+#define DMAC5_COMMAND_COHERENT_IV_WRITE	  BIT(27)
+
+#define DMAC_STATUS_BUSY	 BIT(0)
+#define DMAC_STATUS_STOPPED	 BIT(1)
+#define DMAC_STATUS_READ_ERROR	 BIT(16)
+#define DMAC_STATUS_WRITE_ERROR	 BIT(17)
+#define DMAC_STATUS_CONFIG_ERROR BIT(18)
+#define DMAC_STATUS_TAG_ERROR	 BIT(19)
+#define DMAC_STATUS_LENGTH_ERROR BIT(20) /* A length of 0 */
+
+/* Write 1 to clear */
+#define DMAC_INTERRUPT_DONE  BIT(0)
+#define DMAC_INTERRUPT_ERROR BIT(1) /* Also without COMMAND_INTERRUPT */
+
+/*
+ * Behind the channels. ACCESS is secure, which channels the normal world can use. The
+ * first bus error, see bus_error.h.
+ */
+#define DMAC_REG_ACCESS(n)		     (0x100 + 4 * (n))
+#define DMAC_REG_BUS_ERROR_ADDRESS	     0x110
+#define DMAC_REG_BUS_ERROR_ATTRIBUTE	     0x114
+#define DMAC_REG_SECURE_BUS_ERROR_ADDRESS    0x118
+#define DMAC_REG_SECURE_BUS_ERROR_ATTRIBUTE  0x11C
+/* The same words of controller 4 */
+#define DMAC4_REG_ACCESS(n)		     (0x800 + 4 * (n))
+#define DMAC4_REG_BUS_ERROR_ADDRESS	     0x810
+#define DMAC4_REG_BUS_ERROR_ATTRIBUTE	     0x814
+#define DMAC4_REG_SECURE_BUS_ERROR_ADDRESS   0x818
+#define DMAC4_REG_SECURE_BUS_ERROR_ATTRIBUTE 0x81C
+/* One interrupt for four channels, group 0 has the channels 0 to 3 */
+#define DMAC4_REG_INTERRUPT_STATE(group)     (0x900 + 8 * (group))
+#define DMAC4_REG_INTERRUPT_MASK(group) (0x904 + 8 * (group)) /* Bits 3:0 */
+#define DMAC4_REG_SECURE_INTERRUPT_STATE(group) (0x920 + 8 * (group))
+#define DMAC4_REG_SECURE_INTERRUPT_MASK(group)	(0x924 + 8 * (group))
+
+/* The keys of DMAC5, 32 slots of 256 bits. Secure */
+#define DMAC5_KEY_RING_BASE	  ((void *)0xE04E0000)
+#define DMAC5_KEY_RING_SLOT(n)	  (0x20 * (n))
+#define DMAC5_KEY_RING_REG_ACCESS 0x400 /* Bit n: slot n for the normal world */
+
+#endif
