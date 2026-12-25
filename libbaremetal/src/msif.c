@@ -119,9 +119,15 @@
 #define MSIF_SEQ_TIMEOUT_US	   20000000
 #define MSIF_SEQ_CANCEL_TIMEOUT_US 1000000
 
+/*
+ * SoC revision 0: the signals to the card are late. From 54 MHz on the card takes no
+ * commands then, from 65 MHz on it does again and answers one clock later. All other bits
+ * of CONFIG can be written there, no effect found.
+ */
+#define MSIF_CONFIG_OUTPUT_LATE BIT(0)
 /* Config bits that stay as they are, on SoC revision 0 and 1 */
-#define MSIF_CONFIG_KEEP_REV0 0xFFFF80FF
-#define MSIF_CONFIG_KEEP_REV1 0xFF00FFF0
+#define MSIF_CONFIG_KEEP_REV0	0xFFFF80FF
+#define MSIF_CONFIG_KEEP_REV1	0xFF00FFF0
 
 /* Card power off and settle times for the power cycle in msif_setup() */
 #define MSIF_POWER_OFF_MS 10
