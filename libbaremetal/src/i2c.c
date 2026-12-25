@@ -78,7 +78,12 @@
 #define I2C_CORE_MODE_MASK  GENMASK(3, 2) /* 2 is I2C, 0 and 3 give a NACK */
 #define I2C_CORE_RESET_MASK GENMASK(1, 0) /* 2 and then 1 resets the core */
 
-/* CORE_STATUS only. Bits 3:1 stay 0, likely for a second master and the own address */
+/*
+ * CORE_STATUS only. Bits 2:1 stay 0, likely for the own address. When a device holds SDA
+ * low, BUS_BUSY is on without a transfer, and a command waits for the bus with no
+ * bit in INT_STATUS. A read without I2C_CMD_NACK before the STOP can cause that.
+ */
+#define I2C_CORE_LOST BIT(3) /* SDA was low for a 1, the core gave up the bus */
 #define I2C_CORE_LAST_BIT BIT(0) /* SDA as it was when SCL went high */
 
 /* INT_STATUS and INT_MASK bits */
@@ -86,12 +91,12 @@
 #define I2C_INT_NACK	 BIT(1)	 /* The device did not answer */
 #define I2C_INT_STOP	 BIT(2)	 /* The stop condition went out */
 #define I2C_INT_RESTART	 BIT(3)	 /* The repeated start went out */
-#define I2C_INT_UNK_8	 BIT(8)	 /* Seen once, on an INIT during a read */
+#define I2C_INT_OPEN	 BIT(8)	 /* INIT with no STOP before it */
 #define I2C_INT_TIMEOUT	 BIT(9)	 /* Longer than I2C_REG_TIMEOUT */
 #define I2C_INT_REFUSED	 BIT(10) /* Command unknown, or another one runs */
 #define I2C_INT_TX_SHORT BIT(12) /* Fewer bytes in the TX FIFO than the count */
 #define I2C_INT_TX_FULL	 BIT(13) /* Byte written to a full TX FIFO */
-/* Byte count of a read out of range, or a CONTINUE read of 1 byte */
+/* Read count out of range or no room in the RX FIFO, or a CONTINUE read of 1 byte */
 #define I2C_INT_COUNT	 BIT(14)
 #define I2C_INT_RX_EMPTY BIT(15) /* Byte read from an empty RX FIFO */
 #define I2C_INT_ERRORS	 (GENMASK(15, 12) | GENMASK(10, 8)) /* Bits 8 to 15 */
