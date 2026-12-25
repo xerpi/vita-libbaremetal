@@ -130,13 +130,16 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC4_LENGTH_WRAP_16_BYTES	   5
 
 /* As the source, a block is 128 bytes */
-#define DMAC4_REQUEST_I2S0  13
-#define DMAC4_REQUEST_I2S1  14
-#define DMAC4_REQUEST_I2S2  15
+#define DMAC4_REQUEST_I2S0		    13
+#define DMAC4_REQUEST_I2S1		    14
+#define DMAC4_REQUEST_I2S2		    15
 /* As the destination, a block is 128 bytes, or 256 for S/PDIF */
-#define DMAC4_REQUEST_I2S4  18
-#define DMAC4_REQUEST_I2S7  20
-#define DMAC4_REQUEST_SPDIF 27
+#define DMAC4_REQUEST_I2S4		    18
+#define DMAC4_REQUEST_I2S7		    20
+#define DMAC4_REQUEST_SPDIF		    27
+/* Converter n of src_regs.h, inputs are a destination and outputs a source, 16 or 32 bytes */
+#define DMAC4_REQUEST_SRC_INPUT(n, input)   (21 + 2 * (n) + (input))
+#define DMAC4_REQUEST_SRC_OUTPUT(n, output) (21 + 2 * (n) + (output))
 
 #define DMAC_STATUS_BUSY	 BIT(0)
 #define DMAC_STATUS_STOPPED	 BIT(1)
