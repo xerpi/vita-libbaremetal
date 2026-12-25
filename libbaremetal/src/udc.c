@@ -131,7 +131,10 @@
 #define UDC_EP_SIZE_DATA    BIT(12) /* The FIFO holds data */
 #define UDC_EP_SIZE_TX_ZERO BIT(15) /* An empty packet waits to go out */
 
-/* More packets in a microframe, for a fast isochronous or interrupt endpoint */
+/*
+ * More packets in a microframe, for a fast isochronous or interrupt endpoint. An isochronous
+ * IN endpoint sends one with all values.
+ */
 #define UDC_EP_STATUS_MORE_PACKETS_MASK GENMASK(1, 0)
 #define UDC_EP_STATUS_TYPE(t)		((t) << 2)
 #define UDC_EP_STATUS_IN		BIT(7)
@@ -178,7 +181,8 @@
  * list goes on after it. NO_SIZE, USED and BUS_ERROR stop the channel.
  */
 #define UDC_DMA_EVENT_DONE    BIT(0)
-#define UDC_DMA_EVENT_UNK_1   BIT(1)
+/* Isochronous IN: the host asked while the packet was on its way to the FIFO */
+#define UDC_DMA_EVENT_LATE    BIT(1)
 #define UDC_DMA_EVENT_UNK_2   BIT(2)
 #define UDC_DMA_EVENT_SHORT   BIT(3) /* A short packet ended an OUT transfer */
 #define UDC_DMA_EVENT_NO_SIZE BIT(4) /* OUT with a size of 0 */
@@ -188,8 +192,9 @@
 #define UDC_DMA_EVENT_BUS_ERROR BIT(7)
 #define UDC_DMA_EVENT_UNK_8	BIT(8)
 #define UDC_DMA_EVENT_LEFT BIT(16) /* The FIFO still has bytes after the end */
-#define UDC_DMA_EVENT_UNK_17 BIT(17)
-#define UDC_DMA_EVENT_RESET  BIT(18) /* ABORT, or the bus is not running */
+/* Isochronous IN: the host asked and there was no packet, comes each time */
+#define UDC_DMA_EVENT_NO_PACKET BIT(17)
+#define UDC_DMA_EVENT_RESET	BIT(18) /* ABORT, or the bus is not running */
 #define UDC_DMA_EVENTS_OUT_END                                            \
 	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_UNK_2 | UDC_DMA_EVENT_SHORT | \
 	 UDC_DMA_EVENT_NO_SIZE)
@@ -208,7 +213,10 @@
 #define UDC_DMA_DESC_EVENT	  BIT(2) /* EVENT_DONE after it */
 #define UDC_DMA_DESC_WRITE_RESULT BIT(3) /* Write RESULT and the size back */
 #define UDC_DMA_DESC_ISO	  BIT(4)
-/* IN: its end also ends the packet. Without it the next one goes on in the same packet */
+/*
+ * IN: its end also ends the packet. Without it the next one goes on in the same packet, but
+ * not on an isochronous endpoint.
+ */
 #define UDC_DMA_DESC_PACKET_END	  BIT(5)
 /* 0 at the start, then the bits 8:0 of the events. Any bit set is EVENT_USED */
 #define UDC_DMA_DESC_RESULT_MASK  GENMASK(24, 16)
