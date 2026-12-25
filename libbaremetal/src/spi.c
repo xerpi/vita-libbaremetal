@@ -35,11 +35,24 @@
 #define SPI_INT_ALL	 0xF01
 
 /*
- * FORMAT values. The meaning of the bits is unknown, a FIFO word takes 16
- * clocks with both.
+ * FORMAT fields. A FIFO word holds 1 to 16 bits, or 1 to 32 when it is WIDE,
+ * from bit 0 up and bit 0 goes first on the bus. It takes the time of 16 or 32
+ * clocks in any case.
  */
-#define SPI_FORMAT_DBI	 0xF
-#define SPI_FORMAT_BYTES 0x20007
+#define SPI_FORMAT_BITS_MASK  GENMASK(4, 0) /* Bits in a word - 1 */
+/*
+ * What happens in the clocks after the last bit of a shorter word: they are put
+ * out too and lost for the data, or only the bits have a clock and the next word
+ * goes on right after them. With none of the two there are 2 more clocks of
+ * time between the words, the motion sensor could not be read that way.
+ */
+#define SPI_FORMAT_CLOCK_ALL  BIT(16)
+#define SPI_FORMAT_CLOCK_BITS BIT(17)
+#define SPI_FORMAT_WIDE	      BIT(31) /* A FIFO word has 32 bits, not 16 */
+
+#define SPI_FORMAT_BITS(n) FIELD_PREP(SPI_FORMAT_BITS_MASK, (n) - 1)
+#define SPI_FORMAT_DBI	   SPI_FORMAT_BITS(16)
+#define SPI_FORMAT_BYTES   (SPI_FORMAT_CLOCK_BITS | SPI_FORMAT_BITS(8))
 
 #define SPI_FIFO_CLEAR_TX	 BIT(0)
 #define SPI_FIFO_CLEAR_RX	 BIT(1)
