@@ -45,6 +45,9 @@ struct [[gnu::aligned(32)]] dmac_tag {
 	uint32_t next; /* The next tag or DMAC_CHAIN_END. 0 is a tag error */
 };
 
+/* In the address of a tag, in CHAIN or next: read it through the data cache of the ARM */
+#define DMAC_TAG_COHERENT BIT(0)
+
 #define DMAC_CHAIN_END 0xFFFFFFFF
 
 #define DMAC_REG_SOURCE		0x00
@@ -58,8 +61,8 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC_REG_CHAIN		0x20 /* A write starts the chain there */
 #define DMAC_REG_STATUS		0x24
 #define DMAC_REG_INTERRUPT	0x28
-#define DMAC_REG_COHERENCY	0x2C /* Which L2 accesses, encoding unknown */
-#define DMAC_REG_IV_COHERENCY	0x30 /* DMAC5 */
+#define DMAC_REG_COHERENCY	0x2C /* DMAC_COHERENCY_* */
+#define DMAC_REG_IV_COHERENCY	0x30 /* DMAC5_IV_COHERENCY_* */
 #define DMAC_REG_FILL_VALUE	0x34 /* The word of a fill */
 #define DMAC_REG_RANDOM		0x3C /* DMAC5, another number at each read */
 /*
@@ -107,18 +110,32 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC5_COMMAND_HASH_UPDATE   BIT(10)
 #define DMAC5_COMMAND_HASH_FINAL    BIT(11)
 #define DMAC_COMMAND_INTERRUPT	    BIT(12) /* At the end of this tag */
-#define DMAC_COMMAND_UNK_13	    BIT(13)
+#define DMAC_COMMAND_UNK_13	    BIT(13) /* No effect found */
 /*
  * The device that asks for each block of BLOCK_SIZE, DMAC4_REQUEST_*. 0 does not wait, and
  * a request that never comes leaves the channel busy until it is stopped.
  */
 #define DMAC_COMMAND_SOURCE_REQUEST_MASK      GENMASK(18, 14)
 #define DMAC_COMMAND_DESTINATION_REQUEST_MASK GENMASK(23, 19)
-/* Accesses through the L2 cache of the ARM */
+/* Accesses through the caches of the ARM, with the signals in COHERENCY */
 #define DMAC_COMMAND_COHERENT_SOURCE	      BIT(24)
 #define DMAC_COMMAND_COHERENT_DESTINATION     BIT(25)
 #define DMAC5_COMMAND_COHERENT_IV_READ	      BIT(26)
 #define DMAC5_COMMAND_COHERENT_IV_WRITE	      BIT(27)
+
+/*
+ * COHERENCY and IV_COHERENCY, signals for the coherency port of the Cortex-A9. Each field has
+ * AxCACHE in its bits 3:0 and AxUSER in 8:4. The data cache is only looked at when the
+ * cacheable bit of AxCACHE and the shared bit of AxUSER are both set, DMAC_COHERENCY_SNOOP.
+ */
+#define DMAC_COHERENCY_SOURCE_MASK	GENMASK(8, 0)
+#define DMAC_COHERENCY_DESTINATION_MASK GENMASK(17, 9)
+#define DMAC_COHERENCY_TAG_MASK		GENMASK(26, 18)
+#define DMAC5_IV_COHERENCY_READ_MASK	GENMASK(8, 0)
+#define DMAC5_IV_COHERENCY_WRITE_MASK	GENMASK(24, 16)
+#define DMAC_COHERENCY_CACHE_MASK	GENMASK(3, 0) /* In each field */
+#define DMAC_COHERENCY_USER_MASK	GENMASK(8, 4)
+#define DMAC_COHERENCY_SNOOP		(BIT(1) | BIT(4))
 
 /*
  * LENGTH of controller 4: an address goes back to its start after 1 << (value - 1) bytes for
