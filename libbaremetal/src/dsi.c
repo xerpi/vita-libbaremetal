@@ -11,64 +11,171 @@
 /* Two frames of the slowest mode, 1080p at 24 Hz */
 #define DSI_STOP_TIMEOUT_US 100000
 
-/* Timing generator */
-#define DSI_REG_CONTROL		    0x000 /* Start mode, 0 stops the output */
-#define DSI_REG_VIDEO_MODE	    0x004
+/*
+ * Timing generator. It counts lines from 1 to V_TOTAL and in each line link clocks
+ * from 1 to H_TOTAL. A word can be written at any time, the new value is used from
+ * the next frame on. The formats of the words:
+ *   two clocks: 31:16 and 15:0
+ *   two lines: 28:16 and 12:0
+ *   a position: line 28:16, clock 15:0
+ */
+#define DSI_REG_CONTROL	     0x000 /* DSI_START_*, 0 stops after the frame */
+#define DSI_START_NOW	     1
+#define DSI_START_WITH_OTHER 2 /* With the next frame of the other head */
+/* Values from 3 on do not start the head */
+#define DSI_REG_VIDEO_MODE   0x004
 #define DSI_VIDEO_MODE_PROGRESSIVE  0
-#define DSI_VIDEO_MODE_INTERLACED   3
-#define DSI_VIDEO_MODE_PHASE_ADJUST BIT(8)
-#define DSI_REG_H_TOTAL		    0x008
-#define DSI_REG_V_TOTAL		    0x00C
+#define DSI_VIDEO_MODE_INTERLACED   3 /* 1 does the same, 2 is progressive */
+#define DSI_VIDEO_MODE_PHASE_ADJUST BIT(8) /* Even lines use the ADJUST words */
+#define DSI_REG_H_TOTAL		    0x008  /* Clocks of a line, 15:0 */
+#define DSI_REG_V_TOTAL		    0x00C  /* Lines: frame, first field */
+/* What the counters start with: the line in 28:16, the clock in 15:0 */
 #define DSI_REG_H_START		    0x010
-#define DSI_REG_H_ACTIVE	    0x014
+#define DSI_REG_H_ACTIVE	    0x014 /* Two clocks: start, end */
 #define DSI_REG_H_ACTIVE_ADJUST	    0x018
-#define DSI_REG_V_ACTIVE	    0x01C
-#define DSI_REG_V_ACTIVE_EVEN	    0x020
-#define DSI_REG_H_SYNC		    0x024
-#define DSI_REG_H_SYNC_ADJUST	    0x028
-#define DSI_REG_V_START		    0x02C
-#define DSI_REG_V_SYNC		    0x030
-#define DSI_REG_V_SYNC_EVEN	    0x034
-#define DSI_REG_V_SYNC_EVEN_END	    0x038
-#define DSI_REG_TIMING_ENABLE	    0x03C
-#define DSI_TIMING_ENABLE_ON	    1
-#define DSI_REG_LINE_INTERRUPT	    0x040
-#define DSI_REG_PENDING	 0x048 /* bits[3:0]: video program words still queued */
-#define DSI_PENDING_MASK 0xF
-#define DSI_REG_POSITION 0x04C
+#define DSI_REG_V_ACTIVE	    0x01C /* Two lines: start, end */
+#define DSI_REG_V_ACTIVE_EVEN 0x020 /* The second field, like all EVEN words */
+#define DSI_REG_H_SYNC	      0x024 /* Two clocks: end, start */
+/* The start is a clock of the line in front */
+#define DSI_REG_H_SYNC_ADJUST 0x028
+#define DSI_REG_V_START	      0x02C /* Position of the vertical sync */
+#define DSI_REG_V_SYNC	      0x030 /* Position of its end */
+#define DSI_REG_V_SYNC_EVEN   0x034
+#define DSI_REG_V_SYNC_EVEN_END	   0x038
+/* The output runs without it too */
+#define DSI_REG_TIMING_ENABLE	   0x03C
+#define DSI_TIMING_ENABLE_ON	   1
+/*
+ * Two lines: second field, first field. The IFTU of the head starts to fetch the
+ * picture there and takes the bank that is selected then. It raises no interrupt.
+ */
+#define DSI_REG_LINE_INTERRUPT	   0x040
+/* Not 0 while the video program has words waiting, this is not their number */
+#define DSI_REG_PENDING		   0x048
+#define DSI_PENDING_MASK	   GENMASK(3, 0)
+#define DSI_REG_POSITION	   0x04C /* Where the scan is, read only */
 #define DSI_POSITION_LINE(v)	   (((v) >> 16) & 0x1FFF)
 #define DSI_POSITION_CLOCK(v)	   ((v) & 0x1FFF)
 #define DSI_POSITION_SECOND_FIELD  BIT(30)
 #define DSI_POSITION_ACTIVE	   BIT(31)
+/*
+ * A bit comes up at the position in its word below, also while it is not enabled,
+ * and stays until a 1 is written to it.
+ */
 #define DSI_REG_INTERRUPT_STATUS   0x050
 #define DSI_REG_INTERRUPT_ENABLE   0x054
-#define DSI_INTERRUPT_FRAME	   BIT(1)
+#define DSI_INTERRUPT_EXTRA	   BIT(0) /* EXTRA_CONTROL */
+#define DSI_INTERRUPT_FRAME	   BIT(1) /* FIELD_START */
+#define DSI_INTERRUPT_ACTIVE	   BIT(2) /* ACTIVE_START */
+#define DSI_INTERRUPT_FIELD	   BIT(3) /* FIELD_CONTROL */
+#define DSI_INTERRUPT_FIELD_EVEN   BIT(4) /* FIELD_CONTROL_EVEN */
+/* Positions. The EVEN ones only count in the second field, the others in the first */
 #define DSI_REG_FIELD_START	   0x05C
 #define DSI_REG_ACTIVE_START	   0x060
 #define DSI_REG_FIELD_START_EVEN   0x064
 #define DSI_REG_ACTIVE_START_EVEN  0x068
+/* Positions with a DSI_EVENT_* mode, a line of either field */
+#define DSI_REG_EXTRA_CONTROL	   0x058 /* 0 after a reset, not used */
 #define DSI_REG_FIELD_CONTROL	   0x06C
 #define DSI_REG_FIELD_CONTROL_EVEN 0x070
-#define DSI_REG_PHASE_ADJUST_0	   0x074
-#define DSI_REG_PHASE_ADJUST_1	   0x078
+#define DSI_EVENT_MODE_MASK	   GENMASK(31, 30)
+#define DSI_EVENT_EVERY_LINE	   (0U << 30) /* At the clock, any line */
+#define DSI_EVENT_ONCE		(1U << 30) /* Once a frame, at the position */
+#define DSI_EVENT_EVERY_N_LINES (2U << 30) /* N is in the line field */
+#define DSI_EVENT_NEVER		(3U << 30)
+/*
+ * Three numbers of 3 bits each. Only the 30 bit modes on three lanes need them, a
+ * 24 bit picture is the same with every value.
+ */
+#define DSI_REG_PHASE_ADJUST_0	0x074
+#define DSI_REG_PHASE_ADJUST_1	0x078
+#define DSI_PHASE_ADJUST_2_MASK GENMASK(10, 8)
+#define DSI_PHASE_ADJUST_1_MASK GENMASK(6, 4)
+#define DSI_PHASE_ADJUST_0_MASK GENMASK(2, 0)
 
-/* DSI-TX status and configuration (TC358768 DSI-TX block) */
-#define DSI_REG_DSI_CONTROL	  0x40C /* Read only, written with DSI_CONFW */
-#define DSI_REG_DSI_STATUS	  0x410
-#define DSI_REG_DSI_INT		  0x414
-#define DSI_REG_DSI_INT_ENA	  0x418
-#define DSI_REG_DSICMD_RXFIFO	  0x430
-#define DSI_REG_DSI_ACKERR_INTENA 0x438
-#define DSI_REG_DSI_ACKERR_HALT	  0x43C
-#define DSI_REG_DSI_RXERR_INTENA  0x444
-#define DSI_REG_DSI_RXERR_HALT	  0x448
-#define DSI_REG_DSI_ERR_INTENA	  0x450
-#define DSI_REG_DSI_ERR_HALT	  0x454
+/*
+ * The first bad access to this port: a word below 0x400 or from 0xA00 on that does
+ * not exist, or a write to a read only one. It raises no interrupt and no abort.
+ */
+#define DSI_REG_BUS_ERROR_ADDRESS   0x200 /* Physical */
+#define DSI_REG_BUS_ERROR_ATTRIBUTE 0x204 /* Write 0 to wait for a new one */
+#define DSI_BUS_ERROR_NO_REGISTER   BIT(0)
+#define DSI_BUS_ERROR_NOT_ALLOWED   BIT(2)
+#define DSI_BUS_ERROR_WRITE	    BIT(8)
+#define DSI_BUS_ERROR_READ	    BIT(9)
+#define DSI_BUS_ERROR_MASTER_MASK   GENMASK(21, 16) /* 1 to 4 are the CPUs */
+#define DSI_REG_UNK_300		    0x300 /* Reads 0xA, bits 7:0 are writable */
+
+/*
+ * DSI-TX status and configuration (TC358768 DSI-TX block). The enable and halt words
+ * are read only here, they are written with DSI_PROG_CFG_* words.
+ */
+#define DSI_REG_DSI_CONTROL	   0x40C /* DSI_CONTROL_* */
+#define DSI_REG_DSI_STATUS	   0x410
+#define DSI_STATUS_HALTED	   BIT(0)
+#define DSI_STATUS_RX_EMPTY	   BIT(5)
+#define DSI_STATUS_RX_ALMOST_EMPTY BIT(6)
+#define DSI_STATUS_RX_ALMOST_FULL  BIT(7)
+#define DSI_STATUS_RX_ACTIVE	   BIT(8)
+#define DSI_STATUS_TX_ACTIVE	   BIT(9)
+#define DSI_STATUS_READY	   BIT(20) /* A command program may start */
+#define DSI_REG_DSI_INT		   0x414   /* Cleared with DSI_INT_CLR */
+#define DSI_REG_DSI_INT_ENA	   0x418
+#define DSI_INT_ACK_ERROR	   BIT(0) /* The panel reported an error */
+#define DSI_INT_RX_ERROR	   BIT(1)
+#define DSI_INT_ERROR		   BIT(2) /* See DSI_ERR */
+#define DSI_INT_HALTED		   BIT(3)
+#define DSI_INT_COMMAND_DONE	   BIT(12)
+#define DSI_INT_ACK		   BIT(18) /* The panel sent an acknowledge */
+/* Bits 7:0 of a DSI_PROG_SIGNAL word */
+#define DSI_INT_SIGNAL_MASK	   GENMASK(31, 24)
+#define DSI_REG_DSICMD_RXFIFO	   0x430 /* Replies, first byte in bits 7:0 */
+/* What a panel says in an acknowledge and error report, bits as in MIPI DSI */
+#define DSI_REG_DSI_ACKERR_INTENA  0x438
+#define DSI_REG_DSI_ACKERR_HALT	   0x43C
+#define DSI_ACKERR_SOT		   BIT(0)
+#define DSI_ACKERR_SOT_SYNC	   BIT(1)
+#define DSI_ACKERR_EOT_SYNC	   BIT(2)
+#define DSI_ACKERR_ESCAPE	   BIT(3)
+#define DSI_ACKERR_LP_SYNC	   BIT(4)
+#define DSI_ACKERR_TIMEOUT	   BIT(5)
+#define DSI_ACKERR_FALSE_CONTROL   BIT(6)
+#define DSI_ACKERR_CONTENTION	   BIT(7)
+#define DSI_ACKERR_ECC_SINGLE	   BIT(8)
+#define DSI_ACKERR_ECC_MULTI	   BIT(9)
+#define DSI_ACKERR_CHECKSUM	   BIT(10)
+#define DSI_ACKERR_DATA_TYPE	   BIT(11)
+#define DSI_ACKERR_CHANNEL	   BIT(12)
+#define DSI_ACKERR_LENGTH	   BIT(13)
+#define DSI_ACKERR_PROTOCOL	   BIT(15)
+/* Errors in what was received, 0x1AFFFF turns on all that are known */
+#define DSI_REG_DSI_RXERR_INTENA   0x444
+#define DSI_REG_DSI_RXERR_HALT	   0x448
+#define DSI_REG_DSI_ERR		   0x44C
+#define DSI_REG_DSI_ERR_INTENA	   0x450
+#define DSI_REG_DSI_ERR_HALT	   0x454
+#define DSI_ERR_CONTENTION	   BIT(0)
+#define DSI_ERR_HS_TX_BREAK   BIT(1) /* No data in the middle of a packet */
+#define DSI_ERR_HS_TX_TIMEOUT BIT(2)
+#define DSI_ERR_QUEUE_FULL    BIT(3)
+#define DSI_ERR_QUEUE_UNKNOWN BIT(4) /* Unknown program word */
+#define DSI_ERR_TEARING	      BIT(5) /* No tearing effect trigger came */
+#define DSI_ERR_RX_EMPTY      BIT(6) /* Read of the empty DSICMD_RXFIFO */
+#define DSI_ERR_SYNC_TIMEOUT  BIT(7)
+#define DSI_ERR_WORD_COUNT    BIT(8)
+#define DSI_ERR_INTERNAL      BIT(9)
+/* Counts the bytes of the long packets but the blanking ones, 24 bits */
+#define DSI_REG_LONG_BYTES    0x45C
 
 /* Program engine */
-#define DSI_REG_DSI_CONFW \
-	0x500 /* Configuration words, also the video program queue */
+/* Configuration words, also the video program queue */
+#define DSI_REG_DSI_CONFW	    0x500
 #define DSI_REG_DSI_RESET	    0x504
+#define DSI_RESET_MODULE	    BIT(0) /* Stops the packets for good */
+#define DSI_RESET_CONFIG	    BIT(1) /* Clears DSI_INT, packets go on */
+#define DSI_RESET_UNK_2		    BIT(2) /* Stops the packets like MODULE */
+#define DSI_RESET_UNK_3		    BIT(3) /* Set before a command program */
+#define DSI_RESET_RX_FIFO	    BIT(4)
 #define DSI_REG_VIDEO_PROGRAM_START 0x508
 #define DSI_REG_DSI_INT_CLR	    0x50C
 #define DSI_REG_COMMAND_PROGRAM	    0x510
@@ -76,39 +183,55 @@
 #define DSI_REG_DSI_START	    0x518
 #define DSI_REG_COMMAND_MODE	    0x51C
 
-/*
- * TC358768 DSI_START: bit 0 supplies the DSI-TX clock. COMMAND_MODE is set
- * while a command program runs.
- */
+/* TC358768 DSI_START: bit 0 supplies the DSI-TX clock */
 #define DSI_DSI_START_ON    1
+/*
+ * Set once the video program is in the queue, words that come after it are ignored.
+ * For a command program it is set too: wait for DSI_STATUS_READY, write the words to
+ * COMMAND_PROGRAM, then write 0 to go back to the video program.
+ */
 #define DSI_COMMAND_MODE_ON 1
 
 /* Written to run the video program, and to drop the queued program words */
 #define DSI_VIDEO_PROGRAM_RUN 0xFFFFFFFF
 #define DSI_PROGRAM_RESET_ALL 0xFFFFFFFF
 
-/* D-PHY (TC358768 PPI block, at +0x600) */
+/*
+ * D-PHY (TC358768 PPI block, at +0x600). The times of the words from 0x810 to 0x830
+ * as measured, in link clocks. Two of them are a byte on a lane.
+ */
 #define DSI_REG_STARTCNTRL     0x804
-#define DSI_STARTCNTRL_START   1 /* Starts the PPI-TX */
-#define DSI_REG_LINEINITCNT    0x810
-#define DSI_REG_LPTXTIMECNT    0x814
+#define DSI_STARTCNTRL_START   1     /* Starts the PPI-TX */
+#define DSI_REG_PHY_STATUS     0x808 /* Read only, always 1 */
+#define DSI_REG_LINEINITCNT    0x810 /* n */
+#define DSI_REG_LPTXTIMECNT    0x814 /* n + 1, half of a bit in low power */
+/* 15:8 zero, 2 * n. 7:0 prepare, n. Only when the clock lane stops */
 #define DSI_REG_TCLK_HEADERCNT 0x818
-#define DSI_REG_TCLK_TRAILCNT  0x81C
+#define DSI_REG_TCLK_TRAILCNT  0x81C /* 2 * n, the same */
+/* 15:8 zero, 2 * n. 7:0 prepare, no change up to 32, 64 stops the port */
 #define DSI_REG_THS_HEADERCNT  0x820
-#define DSI_REG_TWAKEUP	       0x824
-#define DSI_REG_TCLK_POSTCNT   0x828
-#define DSI_REG_THS_TRAILCNT   0x82C
-#define DSI_REG_HSTXVREGCNT    0x830
-#define DSI_REG_LANE_ENABLE    0x834
+#define DSI_REG_TWAKEUP	       0x824 /* n * (LPTXTIMECNT + 1), out of ULPS */
+#define DSI_REG_TCLK_POSTCNT   0x828 /* 2 * n, only when the clock lane stops */
+#define DSI_REG_THS_TRAILCNT   0x82C /* 2 * n, bits 3:0 */
+#define DSI_REG_HSTXVREGCNT    0x830 /* No change from 2 to 127 */
+#define DSI_REG_LANE_ENABLE    0x834 /* Only taken while the port is stopped */
 #define DSI_LANE_ENABLE(lanes) \
 	((1 << ((lanes) + 1)) - 1) /* Clock and data lanes */
-#define DSI_REG_CONTINUOUS_CLOCK  0x838
-#define DSI_REG_CLOCK_LANE_TIMING 0x83C
+#define DSI_REG_CONTINUOUS_CLOCK     0x838
+/* TC358768 BTACNTRL1, the times of a bus turnaround */
+#define DSI_REG_CLOCK_LANE_TIMING    0x83C
+#define DSI_CLOCK_LANE_TXTAGO_MASK   GENMASK(26, 16)
+#define DSI_CLOCK_LANE_RXTASURE_MASK GENMASK(10, 0)
 /* TC358768 TXOPTIONCNTRL: the clock lane stays in high speed between packets */
-#define DSI_CONTINUOUS_CLOCK_OFF  0
-#define DSI_CONTINUOUS_CLOCK_ON	  1
+#define DSI_CONTINUOUS_CLOCK_OFF     0
+#define DSI_CONTINUOUS_CLOCK_ON	     1
+/*
+ * Purpose unknown, a running picture does not change with them: 0x840 to 0x84C
+ * (read only, 2), 0x880 to 0x88C, 0x8A0 to 0x8AC and 0x8C0 to 0x8CC (0x1000, bits
+ * 0x83FF), 0x8E0, 0x8E4 (0x55), 0x934 (0x40, bits 0x71) and 0x938 (bits 0x3).
+ */
 
-/* D-PHY lanes (TC358768 D-PHY block, at +0x800) */
+/* D-PHY lanes (TC358768 D-PHY block, at +0x800), the clock lane first */
 #define DSI_REG_LANE_CONFIG(n) (0x900 + (n) * 4)
 #define DSI_LANE_CONFIG_MASK   0x3
 #define DSI_LANE_CONFIG_REV1   0x2 /* Set on SoC revision 1 and later */
@@ -125,11 +248,24 @@
 #define DSI_PROG_REPEAT(words, count) \
 	(0x04000000 | ((words) << 16) | ((count) & 0xFFFF))
 #define DSI_PROG_REPEAT_FOREVER(words) DSI_PROG_REPEAT(words, 0xFFFF)
+/* Wait for the tearing effect trigger of a panel. Not tried with one */
+#define DSI_PROG_WAIT_TEARING	       0x08000000
 #define DSI_PROG_END		       0x0C000000
+/* Set the bits in DSI_INT_SIGNAL_MASK when the program gets here */
+#define DSI_PROG_SIGNAL(bits)	       (0x18000000 | ((bits) & 0xFF))
 #define DSI_PROG_SHORT(header)	       (0x10000000 | ((header) & 0xFFFFFF))
 /* Wait for any one of the events, or until all of them come at the same clock */
 #define DSI_PROG_WAIT(events)	       (0x28000000 | (events))
 #define DSI_PROG_WAIT_ALL(events)      DSI_PROG_WAIT(DSI_WAIT_ALL | (events))
+/*
+ * Low power commands (TC358768 DSI_LPCMD). lanes: bit 0 the clock lane, bits 4:1 the
+ * data lanes, only for the first two commands.
+ */
+#define DSI_PROG_LP(lanes, command)    (0x30000000 | (lanes) << 3 | (command))
+#define DSI_LP_ENTER_ULPS	       0
+#define DSI_LP_ENTER_STOP	       1
+#define DSI_LP_RESET_TRIGGER	       2
+#define DSI_LP_BUS_TURNAROUND	       3 /* Let the panel answer */
 #define DSI_PROG_LONG(type, bytes) \
 	(0x40000000 | (((bytes) & 0xFFFF) << 8) | ((type) & 0xFF))
 #define DSI_PROG_CFG_WRITE(addr, data) \
@@ -154,7 +290,15 @@
 #define DSI_DT_HSYNC_END	0x31
 #define DSI_DT_BLANKING		0x19
 #define DSI_DT_PIXELS_RGB101010 0x29
+#define DSI_DT_PIXELS_RGB666	0x2E /* In 3 bytes, the port converts */
 #define DSI_DT_PIXELS_RGB888	0x3E
+/* The ones of a command program, the library has none */
+#define DSI_DT_GENERIC_WRITE_0	0x03 /* 0x13 and 0x23 with 1 and 2 bytes */
+#define DSI_DT_GENERIC_READ_0	0x04 /* 0x14 and 0x24 with 1 and 2 bytes */
+#define DSI_DT_DCS_WRITE_0	0x05
+#define DSI_DT_DCS_WRITE_1	0x15
+#define DSI_DT_DCS_READ		0x06
+#define DSI_DT_MAX_RETURN_SIZE	0x37
 #define DSI_VC(channel)		(((channel) & 3) << 6)
 
 /* Indirect registers of the configuration words, at 0x400 + addr * 4 */
@@ -168,15 +312,16 @@
 #define DSI_CFG_ERR_HALT      0x15
 
 /* DSI_CONTROL */
-#define DSI_CONTROL_EOT_DISABLE		BIT(0)
-#define DSI_CONTROL_NOL(lanes)		((((lanes) - 1) & 3) << 1)
+#define DSI_CONTROL_EOT_DISABLE BIT(0) /* No end of transmission packet */
+#define DSI_CONTROL_NOL(lanes)	((((lanes) - 1) & 3) << 1)
 #define DSI_CONTROL_HS_CLOCK_CONTINUOUS BIT(5)
 #define DSI_CONTROL_CRC_DISABLE		BIT(6)
-#define DSI_CONTROL_TX_HS		BIT(7)
+#define DSI_CONTROL_TX_HS		BIT(7) /* Else low power */
 #define DSI_CONTROL_ECC_DISABLE		BIT(8)
 #define DSI_CONTROL_CONTENTION_DISABLE	BIT(9)
 #define DSI_CONTROL_HSTX_TO_EN		BIT(10)
 #define DSI_CONTROL_LPRX_TO_EN		BIT(11)
+/* 65536 link clocks. Without it a turnaround with no answer never ends */
 #define DSI_CONTROL_TA_TO_EN		BIT(12)
 #define DSI_CONTROL_PR_TO_EN		BIT(13)
 
@@ -195,9 +340,6 @@
 #define DSI_LINE_CLOCKS(line, clocks) \
 	((((line) << 16) & 0x1FFF0000) | ((clocks) & 0xFFFF))
 #define DSI_CLOCKS(hi, lo) (((hi) << 16) | ((lo) & 0xFFFF))
-
-/* Set in FIELD_CONTROL and FIELD_CONTROL_EVEN, meaning unknown */
-#define DSI_FIELD_CONTROL_BIT30 BIT(30)
 
 /*
  * The D-PHY timing of a link rate, written to 0x810..0x830. These are the
@@ -693,16 +835,22 @@ static uint32_t dsi_build_interlaced_program(uint32_t *program,
 }
 
 /*
- * The CONTROL value of a start mode: start mode 1 on head 0, start mode 2 on
- * head 1 and any start mode outside 1 to 4 write 1.
+ * The CONTROL value of a start mode. 1 starts with the frames of head 0 and 2 with
+ * the ones of head 1, so for that head itself they start at once, like any value
+ * outside of 1 to 4. 3 and 4 do not start the head.
  */
-static const uint32_t dsi_start_mode_controls[] = { 2, 2, 3, 4 };
+static const uint32_t dsi_start_mode_controls[] = {
+	DSI_START_WITH_OTHER,
+	DSI_START_WITH_OTHER,
+	3,
+	4,
+};
 
 static uint32_t dsi_start_mode_control(enum dsi_head head, uint32_t start_mode)
 {
 	if ((start_mode == 1 && head == DSI_HEAD_0) ||
 	    (start_mode == 2 && head == DSI_HEAD_1) || start_mode - 1 > 3) {
-		return 1;
+		return DSI_START_NOW;
 	}
 
 	return dsi_start_mode_controls[start_mode - 1];
@@ -984,22 +1132,21 @@ static void dsi_start_display_mode(enum dsi_head head,
 		write32(DSI_LINE_CLOCKS(field, 1), base + DSI_REG_FIELD_START);
 		write32(DSI_LINE_CLOCKS(vblank - 1, 1),
 			base + DSI_REG_ACTIVE_START);
-		write32(DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) |
-				DSI_FIELD_CONTROL_BIT30,
+		write32(DSI_LINE_CLOCKS((vtotal + 1) >> 2, 1) | DSI_EVENT_ONCE,
 			base + DSI_REG_FIELD_CONTROL);
 		write32(DSI_LINE_CLOCKS(vtotal, 1),
 			base + DSI_REG_FIELD_START_EVEN);
 		write32(DSI_LINE_CLOCKS(vblank + ((vtotal - 1) >> 1), 1),
 			base + DSI_REG_ACTIVE_START_EVEN);
 		write32(DSI_LINE_CLOCKS(((vtotal + 1) * 3) >> 2, 1) |
-				DSI_FIELD_CONTROL_BIT30,
+				DSI_EVENT_ONCE,
 			base + DSI_REG_FIELD_CONTROL_EVEN);
 	} else {
 		write32(DSI_LINE_CLOCKS(1, 1), base + DSI_REG_FIELD_START);
 		write32(DSI_LINE_CLOCKS(vblank, 1),
 			base + DSI_REG_ACTIVE_START);
 		write32(DSI_LINE_CLOCKS(vblank + (vtotal >> 1), 1) |
-				DSI_FIELD_CONTROL_BIT30,
+				DSI_EVENT_ONCE,
 			base + DSI_REG_FIELD_CONTROL);
 		write32(0, base + DSI_REG_FIELD_CONTROL_EVEN);
 	}

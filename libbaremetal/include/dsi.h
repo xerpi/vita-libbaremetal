@@ -68,6 +68,11 @@ struct dsi_position {
 /* -1 for a VIC without a mode, nothing is written then */
 [[nodiscard]] int dsi_start_master(enum dsi_head head, uint32_t vic);
 void dsi_stop_master(enum dsi_head head);
+/*
+ * start_mode: 0 starts at once, 1 together with the next frame of head 0 and 2 with
+ * the one of head 1. The other head has to run then. Returns -1 for a VIC without a
+ * mode.
+ */
 [[nodiscard]] int dsi_start_display(enum dsi_head head, uint32_t vic,
 				    uint32_t start_mode);
 /*
@@ -78,6 +83,7 @@ void dsi_stop_master(enum dsi_head head);
 void dsi_clear_frame_interrupt(enum dsi_head head);
 bool dsi_frame_interrupt_pending(enum dsi_head head);
 
+/* Where the scan is now */
 void dsi_get_position(enum dsi_head head, struct dsi_position *position);
 
 #endif
