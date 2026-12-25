@@ -225,8 +225,9 @@ int syscon_init(void)
 			   GPIO_PORT_MODE_OUTPUT);
 	gpio_set_port_mode(GPIO_BUS_0, GPIO_PORT_SYSCON_IN,
 			   GPIO_PORT_MODE_INPUT);
+	/* Low while syscon works on a command, it rises when the reply is ready */
 	gpio_set_intr_mode(GPIO_BUS_0, GPIO_PORT_SYSCON_IN,
-			   GPIO_INT_MODE_FALLING_EDGE);
+			   GPIO_INT_MODE_RISING_EDGE);
 
 	if (syscon_init_cmd(SYSCON_CMD_GET_BARYON_VERSION, nullptr, 0,
 			    &g_baryon_version, sizeof(g_baryon_version)) < 0) {

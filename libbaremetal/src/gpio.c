@@ -5,20 +5,30 @@
 #define GPIO0_BASE ((void *)0xE20A0000)
 #define GPIO1_BASE ((void *)0xE0100000)
 
-#define GPIO_REG_DIRECTION	  0x00
-#define GPIO_REG_READ		  0x04
+/*
+ * One bit per port, except in INT_MODE. 0x10 and 0x30 read 0, their purpose is
+ * unknown.
+ */
+#define GPIO_REG_DIRECTION	  0x00 /* 1 is an output */
+#define GPIO_REG_READ		  0x04 /* Level of the pins, also of outputs */
 #define GPIO_REG_SET		  0x08 /* A 1 drives the port high */
 #define GPIO_REG_CLEAR		  0x0C /* A 1 drives the port low */
 #define GPIO_REG_INT_MODE(port)	  (0x14 + 4 * ((port) / 16))
-#define GPIO_REG_INT_MASK(gate)	  (0x1C + 4 * (gate))
-#define GPIO_REG_READ_LATCH	  0x34
+#define GPIO_REG_INT_MASK(gate)	  (0x1C + 4 * (gate)) /* 1 is masked */
+/* A write sets the level of all outputs at once, a read is the same as READ */
+#define GPIO_REG_OUTPUT		  0x34
+/*
+ * Events of the inputs, a 1 clears one. They show up here even when they are
+ * masked. Each gate has its own copy. An output gives no events.
+ */
 #define GPIO_REG_INT_STATUS(gate) (0x38 + 4 * (gate))
 
+/* Each gate is an interrupt line, on GPIO_BUS_0 they are 248 to 252 */
 #define GPIO_INT_GATES 5
 
 /* INT_MODE: a 2 bit GPIO_INT_MODE_* field per port, 16 ports a register */
 #define GPIO_INT_MODE_SHIFT(port) (2 * ((port) % 16))
-#define GPIO_INT_MODE_FIELD	  3
+#define GPIO_INT_MODE_MASK	  GENMASK(1, 0)
 
 static void *const gpio_bases[] = {
 	[GPIO_BUS_0] = GPIO0_BASE,
@@ -60,7 +70,8 @@ void gpio_port_set(enum gpio_bus bus, int port)
 
 	write32(1 << port, base + GPIO_REG_SET);
 
-	read32(base + GPIO_REG_READ_LATCH);
+	/* Wait until the write has arrived */
+	read32(base + GPIO_REG_OUTPUT);
 
 	dsb();
 }
@@ -71,7 +82,8 @@ void gpio_port_clear(enum gpio_bus bus, int port)
 
 	write32(1 << port, base + GPIO_REG_CLEAR);
 
-	read32(base + GPIO_REG_READ_LATCH);
+	/* Wait until the write has arrived */
+	read32(base + GPIO_REG_OUTPUT);
 
 	dsb();
 }
@@ -82,7 +94,7 @@ void gpio_set_intr_mode(enum gpio_bus bus, int port, int mode)
 	const uint32_t shift = GPIO_INT_MODE_SHIFT(port);
 
 	clrsetbits32(base + GPIO_REG_INT_MODE(port),
-		     GPIO_INT_MODE_FIELD << shift, mode << shift);
+		     GPIO_INT_MODE_MASK << shift, mode << shift);
 
 	dmb();
 }
