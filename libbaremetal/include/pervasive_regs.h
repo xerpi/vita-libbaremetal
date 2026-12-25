@@ -485,10 +485,12 @@ enum pervasive_dev {
 #define PERVASIVE_MISC_REG_ISOLATE_DRAM(n)  (0x044 + 4 * (n))
 #define PERVASIVE_MISC_REG_UNK_4C	    0x04C /* Secure, bit 0 */
 
-/* Which controller of the bus has the PHY, for the 3 buses */
+/*
+ * Which controller of the bus has the PHY, for the 3 buses: 0 the hosts, 1 the device
+ * controller. 2 and 3 are the same as 1.
+ */
 #define PERVASIVE_MISC_REG_USB_MODE(port) (0x084 + 4 * (port))
-#define PERVASIVE_MISC_USB_MODE_DEVICE	  BIT(0) /* Else the hosts */
-#define PERVASIVE_MISC_USB_MODE_UNK_1	  BIT(1)
+#define PERVASIVE_MISC_USB_MODE_MASK	  GENMASK(1, 0)
 
 #define PERVASIVE_MISC_REG_UNK_A0    0x0A0 /* Bit 0 */
 /* Who may use these pages, set with monitor calls 0x104 and 0x105 */
