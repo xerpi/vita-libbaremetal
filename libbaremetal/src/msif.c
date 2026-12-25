@@ -56,21 +56,36 @@
 #define MSIF_DMA_CHANNEL_SECTORS 1
 
 /* Transfer engine, one TPC at a time through the FIFO */
-#define MSIF_REG_COMMAND 0x30
-#define MSIF_REG_DATA	 0x34 /* 32 bits */
-#define MSIF_REG_STATUS	 0x38
-#define MSIF_REG_SYSTEM	 0x3C
+#define MSIF_REG_COMMAND    0x30
+#define MSIF_REG_DATA	    0x34 /* 32 bits */
+#define MSIF_REG_STATUS	    0x38
+#define MSIF_REG_SYSTEM	    0x3C
+#define MSIF_REG_FIFO	    0x40 /* 16 bits, like the next four. MSIF_FIFO_* */
+#define MSIF_REG_FIFO_EVENT 0x44 /* MSIF_FIFO_EVENT_* */
+#define MSIF_REG_UNK_48	    0x48 /* Read only, always 0x1100 */
+/* Bit n: TPC n raises MSIF_STATUS_FIFO_RW only once, whatever FIFO_EVENT says */
+#define MSIF_REG_FIFO_EVENT_ONCE 0x4C
+/* 0x209E after a reset, all bits can be written, no effect found */
+#define MSIF_REG_UNK_7C		 0x7C
+#define MSIF_REG_CONFIG		 0xA0 /* 32 bits, differs between the models */
+
+/* Take the data lines one card clock later. At the normal speeds all data is wrong then */
+#define MSIF_FIFO_SAMPLE_LATE BIT(0)
+#define MSIF_FIFO_FULL	      BIT(4)	  /* Read only */
+#define MSIF_FIFO_EMPTY	      BIT(5)	  /* Read only */
+#define MSIF_FIFO_UNK_15_8 GENMASK(15, 8) /* 2 after a reset, no effect found */
+
 /*
- * Purpose unknown, with the bits that can be written: 0xFF01 in 0x40 (0x0220 after
- * a reset), 0x0503 in 0x44 (1), none in 0x48 (0x1100), all in 0x4C (0) and in 0x7C
- * (0x209E).
+ * After how many words of a TPC through DATA the next MSIF_STATUS_FIFO_RW comes. Not for
+ * the sequencer with DMA.
  */
-#define MSIF_REG_UNK_40	 0x40
-#define MSIF_REG_UNK_44	 0x44
-#define MSIF_REG_UNK_48	 0x48
-#define MSIF_REG_UNK_4C	 0x4C
-#define MSIF_REG_UNK_7C	 0x7C
-#define MSIF_REG_CONFIG	 0xA0 /* 32 bits, differs between the models */
+#define MSIF_FIFO_EVENT_INTERVAL_MASK GENMASK(1, 0)
+#define MSIF_FIFO_EVENT_1_WORD	      0
+#define MSIF_FIFO_EVENT_2_WORDS	      1 /* After a reset */
+#define MSIF_FIFO_EVENT_4_WORDS	      2
+#define MSIF_FIFO_EVENT_ONCE   3       /* Only the first, then see FIFO_EMPTY */
+#define MSIF_FIFO_EVENT_WRITE  BIT(8)  /* The last TPC sent data to the card */
+#define MSIF_FIFO_EVENT_UNK_10 BIT(10) /* Can be written, no effect found */
 
 #define MSIF_COMMAND_TPC_SHIFT 12
 #define MSIF_COMMAND_SIZE_MASK 0x7FF
