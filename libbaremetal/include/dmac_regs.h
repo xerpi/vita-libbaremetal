@@ -44,71 +44,96 @@ struct dmac_tag {
 
 #define DMAC_CHAIN_END 0xFFFFFFFF
 
-#define DMAC_REG_SOURCE		  0x00
-#define DMAC_REG_DESTINATION	  0x04
-#define DMAC_REG_LENGTH		  0x08 /* Bytes */
-#define DMAC_REG_COMMAND	  0x0C
-#define DMAC_REG_KEY_ID		  0x10 /* Slot of the key ring, DMAC5 */
-#define DMAC_REG_IV		  0x14 /* Address, DMAC5 */
-#define DMAC_REG_BLOCK_SIZE	  0x18 /* Source in 15:0, destination 31:16 */
-#define DMAC_REG_START		  0x1C /* 1 starts, 0 stops. Reads 0 */
-#define DMAC_REG_CHAIN		  0x20 /* A write starts the chain there */
-#define DMAC_REG_STATUS		  0x24
-#define DMAC_REG_INTERRUPT	  0x28
-#define DMAC_REG_COHERENCY	  0x2C /* Which L2 accesses, encoding unknown */
-#define DMAC_REG_IV_COHERENCY	  0x30 /* DMAC5 */
-#define DMAC_REG_FILL_VALUE	  0x34 /* The word of a fill */
-#define DMAC_REG_RANDOM		  0x3C /* DMAC5, another number at each read */
-/* Where a transfer ended early, and the bytes that were left */
-#define DMAC_REG_STOP_SOURCE	  0x40
-#define DMAC_REG_STOP_DESTINATION 0x44
-#define DMAC_REG_STOP_LENGTH	  0x48
-#define DMAC_REG_CURRENT_TAG	  0x4C		    /* Read only */
-#define DMAC5_REG_KEY(n)	  (0x200 + 4 * (n)) /* Of channel 0, 8 words */
+#define DMAC_REG_SOURCE		0x00
+#define DMAC_REG_DESTINATION	0x04
+#define DMAC_REG_LENGTH		0x08 /* Bytes in 23:0, DMAC4_LENGTH_* */
+#define DMAC_REG_COMMAND	0x0C
+#define DMAC_REG_KEY_ID		0x10 /* Slot of the key ring, DMAC5 */
+#define DMAC_REG_IV		0x14 /* Address, DMAC5 */
+#define DMAC_REG_BLOCK_SIZE	0x18 /* Source in 15:0, destination 31:16 */
+#define DMAC_REG_START		0x1C /* 1 starts, 0 stops. Reads 0 */
+#define DMAC_REG_CHAIN		0x20 /* A write starts the chain there */
+#define DMAC_REG_STATUS		0x24
+#define DMAC_REG_INTERRUPT	0x28
+#define DMAC_REG_COHERENCY	0x2C /* Which L2 accesses, encoding unknown */
+#define DMAC_REG_IV_COHERENCY	0x30 /* DMAC5 */
+#define DMAC_REG_FILL_VALUE	0x34 /* The word of a fill */
+#define DMAC_REG_RANDOM		0x3C /* DMAC5, another number at each read */
+/*
+ * Where the transfer of the current tag is, also after a stop or an error. LENGTH has the
+ * bytes that are left. The source can be a little ahead.
+ */
+#define DMAC_REG_CURRENT_SOURCE 0x40
+#define DMAC_REG_CURRENT_DESTINATION 0x44
+#define DMAC_REG_CURRENT_LENGTH	     0x48
+#define DMAC_REG_CURRENT_TAG	     0x4C  /* Read only */
+#define DMAC5_REG_KEY(n) (0x200 + 4 * (n)) /* Of channel 0, 8 words */
 
 /*
  * COMMAND. DMAC0 to 4 only know the bits FILL and INTERRUPT, all operations of DMAC5
  * without FILL are copies there.
  */
-#define DMAC_COMMAND_OPERATION_MASK  GENMASK(5, 0)
-#define DMAC_COMMAND_COPY	     0x00
-#define DMAC_COMMAND_FILL	     0x0C
-#define DMAC5_COMMAND_RANDOM	     0x04
-#define DMAC5_COMMAND_ENCRYPT_ECB    0x01
-#define DMAC5_COMMAND_ENCRYPT_CBC    0x09
-#define DMAC5_COMMAND_ENCRYPT_CTR    0x11
-#define DMAC5_COMMAND_DECRYPT_ECB    0x02
-#define DMAC5_COMMAND_DECRYPT_CBC    0x0A
-#define DMAC5_COMMAND_DECRYPT_CTR    0x12
-#define DMAC5_COMMAND_SHA1	     0x03
-#define DMAC5_COMMAND_SHA224	     0x0B
-#define DMAC5_COMMAND_SHA256	     0x13
-#define DMAC5_COMMAND_HMAC_SHA1	     0x23
-#define DMAC5_COMMAND_HMAC_SHA224    0x2B
-#define DMAC5_COMMAND_HMAC_SHA256    0x33
-#define DMAC5_COMMAND_DES	     BIT(6) /* DES for AES */
-#define DMAC5_COMMAND_KEY_REGISTERS  BIT(7) /* DMAC5_REG_KEY for the key ring */
-#define DMAC5_COMMAND_KEY_SIZE_MASK  GENMASK(9, 8)
-#define DMAC5_COMMAND_KEY_SIZE_64    0
-#define DMAC5_COMMAND_KEY_SIZE_128   1
-#define DMAC5_COMMAND_KEY_SIZE_192   2
-#define DMAC5_COMMAND_KEY_SIZE_256   3
+#define DMAC_COMMAND_OPERATION_MASK GENMASK(5, 0)
+#define DMAC_COMMAND_COPY	    0x00
+#define DMAC_COMMAND_FILL	    0x0C
+#define DMAC5_COMMAND_RANDOM	    0x04
+#define DMAC5_COMMAND_ENCRYPT_ECB   0x01
+#define DMAC5_COMMAND_ENCRYPT_CBC   0x09
+#define DMAC5_COMMAND_ENCRYPT_CTR   0x11
+#define DMAC5_COMMAND_DECRYPT_ECB   0x02
+#define DMAC5_COMMAND_DECRYPT_CBC   0x0A
+#define DMAC5_COMMAND_DECRYPT_CTR   0x12
+#define DMAC5_COMMAND_SHA1	    0x03
+#define DMAC5_COMMAND_SHA224	    0x0B
+#define DMAC5_COMMAND_SHA256	    0x13
+#define DMAC5_COMMAND_HMAC_SHA1	    0x23
+#define DMAC5_COMMAND_HMAC_SHA224   0x2B
+#define DMAC5_COMMAND_HMAC_SHA256   0x33
+#define DMAC5_COMMAND_DES	    BIT(6) /* DES for AES */
+#define DMAC5_COMMAND_KEY_REGISTERS BIT(7) /* DMAC5_REG_KEY for the key ring */
+#define DMAC5_COMMAND_KEY_SIZE_MASK GENMASK(9, 8)
+#define DMAC5_COMMAND_KEY_SIZE_64   0
+#define DMAC5_COMMAND_KEY_SIZE_128  1
+#define DMAC5_COMMAND_KEY_SIZE_192  2
+#define DMAC5_COMMAND_KEY_SIZE_256  3
 /*
  * A hash in pieces, with its state at the address in IV. UPDATE reads the state and
  * writes it back, so the first piece needs the start values of the hash there. FINAL
  * reads it and writes the result. With both at 0 the data is one whole hash.
  */
-#define DMAC5_COMMAND_HASH_UPDATE    BIT(10)
-#define DMAC5_COMMAND_HASH_FINAL     BIT(11)
-#define DMAC_COMMAND_INTERRUPT	     BIT(12) /* At the end of this tag */
-#define DMAC_COMMAND_UNK_13	     BIT(13)
-/* The device that asks for each block. Without effect from memory to memory */
-#define DMAC_COMMAND_REQUEST_MASK    GENMASK(23, 14)
+#define DMAC5_COMMAND_HASH_UPDATE   BIT(10)
+#define DMAC5_COMMAND_HASH_FINAL    BIT(11)
+#define DMAC_COMMAND_INTERRUPT	    BIT(12) /* At the end of this tag */
+#define DMAC_COMMAND_UNK_13	    BIT(13)
+/*
+ * The device that asks for each block of BLOCK_SIZE, DMAC4_REQUEST_*. 0 does not wait, and
+ * a request that never comes leaves the channel busy until it is stopped.
+ */
+#define DMAC_COMMAND_SOURCE_REQUEST_MASK      GENMASK(18, 14)
+#define DMAC_COMMAND_DESTINATION_REQUEST_MASK GENMASK(23, 19)
 /* Accesses through the L2 cache of the ARM */
-#define DMAC_COMMAND_COHERENT_SOURCE BIT(24)
-#define DMAC_COMMAND_COHERENT_DESTINATION BIT(25)
-#define DMAC5_COMMAND_COHERENT_IV_READ	  BIT(26)
-#define DMAC5_COMMAND_COHERENT_IV_WRITE	  BIT(27)
+#define DMAC_COMMAND_COHERENT_SOURCE	      BIT(24)
+#define DMAC_COMMAND_COHERENT_DESTINATION     BIT(25)
+#define DMAC5_COMMAND_COHERENT_IV_READ	      BIT(26)
+#define DMAC5_COMMAND_COHERENT_IV_WRITE	      BIT(27)
+
+/*
+ * LENGTH of controller 4: an address goes back to its start after 1 << (value - 1) bytes for
+ * 1 to 5 and after 64 bytes from 6 on, for the data register of a device. 0 for memory.
+ */
+#define DMAC_LENGTH_BYTES_MASK		   GENMASK(23, 0)
+#define DMAC4_LENGTH_SOURCE_WRAP_MASK	   GENMASK(27, 24)
+#define DMAC4_LENGTH_DESTINATION_WRAP_MASK GENMASK(31, 28)
+#define DMAC4_LENGTH_WRAP_16_BYTES	   5
+
+/* As the source, a block is 128 bytes */
+#define DMAC4_REQUEST_I2S0  13
+#define DMAC4_REQUEST_I2S1  14
+#define DMAC4_REQUEST_I2S2  15
+/* As the destination, a block is 128 bytes, or 256 for S/PDIF */
+#define DMAC4_REQUEST_I2S4  18
+#define DMAC4_REQUEST_I2S7  20
+#define DMAC4_REQUEST_SPDIF 27
 
 #define DMAC_STATUS_BUSY	 BIT(0)
 #define DMAC_STATUS_STOPPED	 BIT(1)
