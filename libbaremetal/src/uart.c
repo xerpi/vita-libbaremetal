@@ -21,8 +21,12 @@
  *   its own divider and does not change with the bus clock. The driver uses this.
  * - DIVIDER 2 and up: I/O bus clock / (16 * (DIVIDER + H / (H + L))), with H and
  *   L from FRACTION. It changes with the bus clock.
+ *
+ * START: a 1 starts the port after its reset, before that nothing is sent. It reads 0,
+ * and a 0 does nothing: a port that runs goes on until its reset.
  */
-#define UART_REG_ENABLE	  0x04
+#define UART_REG_START	  0x04
+#define UART_REG_RUNNING  0x08 /* Read only, 1 once it runs. Also 0x0C */
 #define UART_REG_DIVIDER  0x10 /* 0 stops, 1 is the UART clock */
 #define UART_REG_FRACTION 0x14 /* UART_FRACTION_*, not used with DIVIDER 1 */
 #define UART_REG_MODE	  0x20
@@ -41,7 +45,7 @@
 #define UART_REG_TX_FIFO      0x70
 #define UART_REG_RX_FIFO      0x78
 
-#define UART_ENABLE_ON BIT(0)
+#define UART_START BIT(0)
 
 #define UART_DIVIDER_UART_CLOCK 1
 
@@ -70,13 +74,13 @@
 #define UART_INT_RX_OVERRUN    BIT(1)
 #define UART_INT_PARITY_ERROR  BIT(2)
 #define UART_INT_FRAMING_ERROR BIT(3)
-#define UART_INT_BREAK	       BIT(4) /* Likely */
-#define UART_INT_UNK_5	       BIT(5)
-#define UART_INT_RX_TIMEOUT    BIT(6)
-#define UART_INT_TX_TRIGGER    BIT(8)
-#define UART_INT_TX_IDLE       BIT(9)
-#define UART_INT_UNK_10	       BIT(10)
-#define UART_INT_ALL	       (GENMASK(10, 8) | GENMASK(6, 0))
+#define UART_INT_BREAK	    BIT(4) /* A frame of zeros, also as the stop bit */
+#define UART_INT_RX_EMPTY   BIT(5) /* RX_FIFO was read while empty */
+#define UART_INT_RX_TIMEOUT BIT(6) /* There is no event 7 */
+#define UART_INT_TX_TRIGGER BIT(8)
+#define UART_INT_TX_IDLE    BIT(9)
+#define UART_INT_TX_OVERRUN BIT(10) /* TX_FIFO was written while full */
+#define UART_INT_ALL	    (GENMASK(10, 8) | GENMASK(6, 0))
 
 /* 0 to 3 */
 #define UART_FIFO_TRIGGER_TX_MASK GENMASK(9, 8) /* Below 1, 4, 8 or 16 */
@@ -93,7 +97,7 @@
 /* What a read of RX_FIFO gives next to the byte */
 #define UART_RX_FIFO_PARITY_ERROR  BIT(8)
 #define UART_RX_FIFO_FRAMING_ERROR BIT(9)
-#define UART_RX_FIFO_BREAK	   BIT(10) /* Likely */
+#define UART_RX_FIFO_BREAK	   BIT(10)
 #define UART_RX_FIFO_DATA_MASK	   GENMASK(7, 0)
 
 /* 8 data bits, one stop bit, no parity */
@@ -162,7 +166,7 @@ int uart_init(int bus, uint32_t baudrate)
 	if (!value)
 		return -1;
 
-	write32(0, base + UART_REG_ENABLE);
+	write32(0, base + UART_REG_START);
 
 	write32(value,
 		PERVASIVE_UART_CLOCK_BASE + PERVASIVE_UART_CLOCK_REG(bus));
@@ -175,7 +179,7 @@ int uart_init(int bus, uint32_t baudrate)
 	write32(0, base + UART_REG_INT_MASK);
 	write32(UART_FIFO_RESET_INIT, base + UART_REG_FIFO_RESET);
 
-	write32(UART_ENABLE_ON, base + UART_REG_ENABLE);
+	write32(UART_START, base + UART_REG_START);
 
 	uart_wait_ready(bus);
 
