@@ -43,7 +43,10 @@
 /* Bit 0, purpose unknown, it changes nothing visible */
 #define IFTU_CREG_UNK_F0 0xF0
 
-/* Plane registers, one block per plane of each bus */
+/*
+ * Plane registers, one block per plane of each bus. The interrupts are 206 for plane A
+ * and 207 for plane B of bus 1, and 255 for IFTU2.
+ */
 #define IFTU_PLANE_BASE(bus, plane) (iftu_bases[bus] + (plane) * 0x1000)
 
 /* IFTU2 only, a write starts a conversion */
@@ -52,7 +55,7 @@
 #define IFTU_PLANE_CONTROL_ONE_FIELD BIT(2) /* Every second line only */
 #define IFTU_PLANE_CONTROL_FIELD_ODD BIT(3) /* The odd lines, not the even */
 
-#define IFTU_PLANE_STATUS	       0x004
+#define IFTU_PLANE_STATUS	       0x004  /* Read only */
 #define IFTU_PLANE_STATUS_FETCH_ACTIVE BIT(0) /* Ends at or before bit 8 */
 #define IFTU_PLANE_STATUS_SCANOUT_BANK BIT(1) /* Bank on screen now */
 #define IFTU_PLANE_STATUS_INTERLACED   BIT(2)
