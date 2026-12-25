@@ -33,20 +33,10 @@
 /* Bit 0 is what STATUS_FIELD of the plane reads on a progressive head */
 #define IFTU_CREG_PLANE_FIELD(plane)	   (0x14 + (plane) * 0x08)
 
-/* The output is plane A * factor A + plane B * factor B */
+/* The output is plane A * factor A + plane B * factor B, see IFTU_BLENDING() */
 #define IFTU_CREG_BLENDING_CONTROL		 0x20
 #define IFTU_CREG_BLENDING_CONTROL_FACTOR_B_MASK GENMASK(1, 0)
 #define IFTU_CREG_BLENDING_CONTROL_FACTOR_A_MASK GENMASK(3, 2)
-/* Values of factor A */
-#define IFTU_BLENDING_FACTOR_A_1_MINUS_ALPHA_B	 0
-#define IFTU_BLENDING_FACTOR_A_ALPHA_B		 1
-#define IFTU_BLENDING_FACTOR_A_1_MINUS_ALPHA_A	 2
-#define IFTU_BLENDING_FACTOR_A_ALPHA_A		 3
-/* Values of factor B */
-#define IFTU_BLENDING_FACTOR_B_ALPHA_B		 0
-#define IFTU_BLENDING_FACTOR_B_1_MINUS_ALPHA_B	 1
-#define IFTU_BLENDING_FACTOR_B_ALPHA_A		 2
-#define IFTU_BLENDING_FACTOR_B_1_MINUS_ALPHA_A	 3
 
 /* Bits 29 to 0, purpose unknown, they change nothing visible */
 #define IFTU_CREG_UNK_24 0x24
@@ -395,14 +385,13 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
 {
 	void *regs = IFTU_PLANE_BASE(bus, plane);
 
-	if (alpha == IFTU_PLANE_ALPHA_OPAQUE)
+	if (alpha == IFTU_PLANE_ALPHA_PIXEL)
 		write32(0, regs + IFTU_PLANE_ALPHA_VALUE);
 	else
 		write32(alpha, regs + IFTU_PLANE_ALPHA_VALUE);
 
-	write32(alpha == IFTU_PLANE_ALPHA_OPAQUE
-			? IFTU_PLANE_ALPHA_CONTROL_PIXEL
-			: 0,
+	write32(alpha == IFTU_PLANE_ALPHA_PIXEL ? IFTU_PLANE_ALPHA_CONTROL_PIXEL
+						: 0,
 		regs + IFTU_PLANE_ALPHA_CONTROL);
 
 	dmb();

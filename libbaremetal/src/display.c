@@ -110,7 +110,7 @@ static void display_init_iftu_plane(const struct display *display,
 {
 	const enum iftu_bus bus = display->bus;
 
-	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
+	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_PIXEL);
 	iftu_plane_set_csc_ycbcr(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
 	/* HDMI sinks expect limited range RGB, the panels take the full range */
 	iftu_plane_set_csc_rgb(
@@ -136,7 +136,7 @@ static void display_iftu_setup(const struct display *display, bool interlaced)
 	display_init_iftu_plane(display, IFTU_PLANE_B);
 
 	iftu_plane_select_bank(bus, IFTU_PLANE_A, IFTU_BANK_0);
-	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_NORMAL);
+	iftu_bus_alpha_blending_control(bus, IFTU_BLENDING_COVERAGE);
 	iftu_bus_enable(bus);
 	iftu_bus_set_interlaced(bus, interlaced);
 }

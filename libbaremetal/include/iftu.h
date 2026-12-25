@@ -166,13 +166,42 @@ struct iftu_csc_params {
 	uint32_t ctm[3][3];	/* [out][in], S3.9 fixed point format */
 };
 
-/* Blending modes for iftu_bus_alpha_blending_control() */
-#define IFTU_BLENDING_NORMAL	  0
-#define IFTU_BLENDING_SUBTRACTIVE 0x1
-#define IFTU_BLENDING_ADDITIVE	  0x2
+/*
+ * Blending modes for iftu_bus_alpha_blending_control(). The picture of the bus is
+ * plane A * factor A + plane B * factor B, and B is on top of A.
+ */
+#define IFTU_BLENDING(factor_a, factor_b)      ((factor_a) << 2 | (factor_b))
+/* Values of factor A */
+#define IFTU_BLENDING_FACTOR_A_1_MINUS_ALPHA_B 0
+#define IFTU_BLENDING_FACTOR_A_ALPHA_B	       1
+#define IFTU_BLENDING_FACTOR_A_1_MINUS_ALPHA_A 2
+#define IFTU_BLENDING_FACTOR_A_ALPHA_A	       3
+/* Values of factor B, in another order */
+#define IFTU_BLENDING_FACTOR_B_ALPHA_B	       0
+#define IFTU_BLENDING_FACTOR_B_1_MINUS_ALPHA_B 1
+#define IFTU_BLENDING_FACTOR_B_ALPHA_A	       2
+#define IFTU_BLENDING_FACTOR_B_1_MINUS_ALPHA_A 3
+/* A * (1 - alpha B) + B * alpha B, the colours of B are as they are */
+#define IFTU_BLENDING_COVERAGE                                \
+	IFTU_BLENDING(IFTU_BLENDING_FACTOR_A_1_MINUS_ALPHA_B, \
+		      IFTU_BLENDING_FACTOR_B_ALPHA_B)
+/* A * alpha B + B * (1 - alpha B), alpha B counts the other way round */
+#define IFTU_BLENDING_COVERAGE_SWAPPED                \
+	IFTU_BLENDING(IFTU_BLENDING_FACTOR_A_ALPHA_B, \
+		      IFTU_BLENDING_FACTOR_B_1_MINUS_ALPHA_B)
+/*
+ * A * (1 - alpha B) + B * alpha A. With alpha A at 255 this is for a plane B with
+ * colours that are multiplied with their alpha already.
+ */
+#define IFTU_BLENDING_PREMULTIPLIED                           \
+	IFTU_BLENDING(IFTU_BLENDING_FACTOR_A_1_MINUS_ALPHA_B, \
+		      IFTU_BLENDING_FACTOR_B_ALPHA_A)
 
-/* Plane alpha from 0 to 255, or IFTU_PLANE_ALPHA_OPAQUE to disable alpha blending */
-#define IFTU_PLANE_ALPHA_OPAQUE 256
+/*
+ * Plane alpha from 0 to 255, or IFTU_PLANE_ALPHA_PIXEL for the alpha of each pixel.
+ * Only plane B has that, for plane A it is an alpha of 0.
+ */
+#define IFTU_PLANE_ALPHA_PIXEL 256
 
 void iftu_bus_enable(enum iftu_bus bus);
 /*
