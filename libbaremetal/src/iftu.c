@@ -79,6 +79,8 @@
 /* Write 0 to clear. The ERROR bits are allowed by ERROR_INT_ENABLE */
 #define IFTU_PLANE_INT_STATUS	      0x040
 #define IFTU_PLANE_INT_STATUS_DONE    BIT(0) /* Frame or conversion */
+/* IFTU2 waits, see BANK_DST_STEPS. It needs no enable bit */
+#define IFTU_PLANE_INT_STATUS_STEP    BIT(2)
 #define IFTU_PLANE_INT_STATUS_ERROR_0 BIT(8) /* With bit 11, a plane stopped */
 #define IFTU_PLANE_INT_STATUS_ERROR_CONFIG BIT(9)  /* Not possible settings */
 #define IFTU_PLANE_INT_STATUS_ERROR_LATE   BIT(10) /* Pixels came too late */
@@ -236,18 +238,25 @@
 #define IFTU_PLANE_BANK_CROP_MASK	    GENMASK(3, 0)
 
 /* Destination of IFTU2, one address per colour plane as for the source */
-#define IFTU_PLANE_BANK_DST_PADDR0	0x80
-#define IFTU_PLANE_BANK_DST_PADDR1	0x84
-#define IFTU_PLANE_BANK_DST_PADDR2	0x88
+#define IFTU_PLANE_BANK_DST_PADDR0	     0x80
+#define IFTU_PLANE_BANK_DST_PADDR1	     0x84
+#define IFTU_PLANE_BANK_DST_PADDR2	     0x88
 /* Same fields as SRC_PIXELFMT, SRC_WIDTH and SRC_HEIGHT */
-#define IFTU_PLANE_BANK_DST_PIXELFMT	0xA0
-#define IFTU_PLANE_BANK_DST_WIDTH	0xA4
-#define IFTU_PLANE_BANK_DST_HEIGHT	0xA8
-/* 2 bits, purpose unknown. IFTU2 does not end with 1 and 3 */
-#define IFTU_PLANE_BANK_UNK_B0		0xB0
+#define IFTU_PLANE_BANK_DST_PIXELFMT	     0xA0
+#define IFTU_PLANE_BANK_DST_WIDTH	     0xA4
+#define IFTU_PLANE_BANK_DST_HEIGHT	     0xA8
+/*
+ * IFTU2 only, for somebody who takes the picture piece by piece, like an encoder.
+ * ENABLE: before each 16 destination lines it waits with INT_STATUS_STEP until the
+ * status is cleared. ONE_BUFFER: with ENABLE, all of them go to the start of the
+ * destination, so it only needs room for 16 lines.
+ */
+#define IFTU_PLANE_BANK_DST_STEPS	     0xB0
+#define IFTU_PLANE_BANK_DST_STEPS_ENABLE     BIT(0)
+#define IFTU_PLANE_BANK_DST_STEPS_ONE_BUFFER BIT(1)
 /* IFTU2 only, same fields as SRC_ROW_PAD and SRC_ROW_PAD_1_2 */
-#define IFTU_PLANE_BANK_DST_ROW_PAD	0xB4
-#define IFTU_PLANE_BANK_DST_ROW_PAD_1_2 0xB8
+#define IFTU_PLANE_BANK_DST_ROW_PAD	     0xB4
+#define IFTU_PLANE_BANK_DST_ROW_PAD_1_2	     0xB8
 
 /* Source / destination size, 16.16 fixed point, up to 0x7FFFF */
 #define IFTU_PLANE_BANK_SCALE_X_INV	  0xC0
