@@ -164,7 +164,7 @@
 #define DSI_ERR_SYNC_TIMEOUT  BIT(7)
 #define DSI_ERR_WORD_COUNT    BIT(8)
 #define DSI_ERR_INTERNAL      BIT(9)
-/* Counts the bytes of the long packets but the blanking ones, 24 bits */
+/* Counts the bytes of the long packets but the null and blanking ones, 24 bits */
 #define DSI_REG_LONG_BYTES    0x45C
 
 /* Program engine */
@@ -241,9 +241,9 @@
 
 /*
  * Program words, written to DSI_CONFW (the video program) or COMMAND_PROGRAM.
- * A repeat word runs the next words + 1 items count + 1 times, where a nested
- * repeat with its items is one item. A count of 0xFFFF repeats forever, which
- * is how the video program loops every frame.
+ * REPEAT(words, count) runs the (words + 1) words behind it (count + 1) times. A repeat
+ * inside of it counts as one word, together with what it repeats. A count of 0xFFFF
+ * repeats forever, that is how the video program does every frame.
  */
 #define DSI_PROG_REPEAT(words, count) \
 	(0x04000000 | ((words) << 16) | ((count) & 0xFFFF))
@@ -477,8 +477,8 @@ static void *const dsi_bases[] = {
 };
 
 /*
- * What the head drives. Head 0: 0 for the OLED, 1 for the LCD.
- * Head 1: 1 selects the program with fixed blanking packets.
+ * What the head drives. Head 0: 0 for the OLED, 1 for the LCD. Head 1: always 2, the HDMI
+ * chip. 1 would be the program with fixed blanking packets, which nothing uses.
  */
 static int dsi_output_for_head(enum dsi_head head, const struct dsi_mode *mode)
 {
