@@ -17,24 +17,33 @@
  */
 #define SRC_BASE(n) ((void *)(0xE04A0000 + (n) * 0x10000))
 
-#define SRC_REG_COMMAND	     0x000
-#define SRC_REG_CONTROL	     0x080 /* 0 in front of a packet, 1 after it */
-#define SRC_REG_STATUS	     0x084
-#define SRC_REG_VOLUME_LEFT  0x088 /* Likely, bits 24 and 5:0 can be written */
-#define SRC_REG_VOLUME_RIGHT 0x08C /* Likely */
-/* Requests for the DMA channel of each input and output, see below */
+#define SRC_REG_COMMAND 0x000
+#define SRC_REG_CONTROL 0x080 /* 0 in front of a packet, 1 after it */
+#define SRC_REG_STATUS	0x084
+#define SRC_REG_PROGRAM_VALUE \
+	0x088 /* Bits 5:0 are in register r67 of the program */
+#define SRC_REG_UNK_8C		0x08C /* Reads 0, a write does nothing */
+/* One word for each input and output, SRC_IO_* and SRC_IO_STATUS_* */
 #define SRC_REG_INPUT0_CONTROL	0x090
 #define SRC_REG_INPUT1_CONTROL	0x094
-#define SRC_REG_OUTPUT_CONTROL	0x098
+#define SRC_REG_OUTPUT0_CONTROL 0x098
 #define SRC_REG_OUTPUT1_CONTROL 0x09C
-#define SRC_REG_UNK_A0	     0x0A0 /* Bits 15:12 can be written, up to 0xAC */
-#define SRC_REG_UNK_B0	     0x0B0 /* Bits 4 and 0 */
-#define SRC_REG_UNK_C0	     0x0C0 /* Bits 31:8, up to 0xCC */
-/* Samples, for the DMA channels */
-#define SRC_REG_INPUT0_DATA  0x100
-#define SRC_REG_INPUT1_DATA  0x140
-#define SRC_REG_OUTPUT_DATA  0x200
-#define SRC_REG_OUTPUT1_DATA 0x240
+#define SRC_REG_INPUT0_STATUS	0x0A0
+#define SRC_REG_INPUT1_STATUS	0x0A4
+#define SRC_REG_OUTPUT0_STATUS	0x0A8
+#define SRC_REG_OUTPUT1_STATUS	0x0AC
+#define SRC_REG_JOIN		0x0B0
+#define SRC_REG_EVENTS		0x0B4 /* STATUS_EVENT of all four, read only */
+/* What the program reads from an empty input, 24 bits in 31:8 */
+#define SRC_REG_INPUT0_EMPTY_LEFT  0x0C0
+#define SRC_REG_INPUT0_EMPTY_RIGHT 0x0C4
+#define SRC_REG_INPUT1_EMPTY_LEFT  0x0C8
+#define SRC_REG_INPUT1_EMPTY_RIGHT 0x0CC
+/* Samples, each is the same port for 64 bytes */
+#define SRC_REG_INPUT0_DATA	   0x100
+#define SRC_REG_INPUT1_DATA	   0x140
+#define SRC_REG_OUTPUT0_DATA	   0x200
+#define SRC_REG_OUTPUT1_DATA	   0x240
 
 #define SRC_COMMAND_START   0x00
 #define SRC_COMMAND_STOP    0x20 /* Ready for a new program */
@@ -45,14 +54,49 @@
 
 #define SRC_STATUS_ERROR BIT(8) /* 0 when the packet is done */
 
-/* All inputs and outputs that are on usually have both bits */
-#define SRC_IO_CONTROL_ENABLE BIT(0)
-#define SRC_IO_CONTROL_UNK_16 BIT(16)
-#define SRC_IO_CONTROL_UNK_24 BIT(24) /* Only the two inputs */
+/*
+ * PACKED: a word has two samples of 16 bits, left in 15:0 and right in 31:16, and a DMA
+ * block is 16 bytes. Without it a word is one sample of 24 bits in 31:8, left first, and a
+ * block is 32 bytes. The DMA requests are DMAC4_REQUEST_SRC_*.
+ */
+#define SRC_IO_CONTROL_PACKED BIT(0)
+#define SRC_IO_CONTROL_ENABLE BIT(16)
+/* Only the two inputs have it, no effect on samples */
+#define SRC_IO_CONTROL_UNK_24 BIT(24)
 
 /*
- * Nine dividers of the audio clock, one for each input, output and clock of the three
- * converters. Each gives the program one interrupt per sample. SOURCE picks the clock of
+ * The first four bits stay until the port is turned off, a write does not clear them. The
+ * others can be written. Each converter has one interrupt line, SRC_INTERRUPT.
+ */
+#define SRC_IO_STATUS_EVENT BIT(0) /* Any of the next three */
+#define SRC_IO_STATUS_FULL  BIT(1) /* A sample was written to a full port */
+#define SRC_IO_STATUS_EMPTY BIT(2) /* A sample was read from an empty port */
+/* The program did not move one left and one right sample between two clocks of the divider */
+#define SRC_IO_STATUS_RATE  BIT(3)
+#define SRC_IO_STATUS_INTERRUPT		   BIT(12)
+#define SRC_IO_STATUS_FULL_INTERRUPT	   BIT(13)
+#define SRC_IO_STATUS_EMPTY_INTERRUPT	   BIT(14)
+#define SRC_IO_STATUS_RATE_INTERRUPT	   BIT(15)
+/* Samples moved by DMA, modulo 8, and by the program, modulo 16 */
+#define SRC_IO_STATUS_DATA_SAMPLES_MASK	   GENMASK(18, 16)
+#define SRC_IO_STATUS_PROGRAM_SAMPLES_MASK GENMASK(24, 21)
+
+#define SRC_INTERRUPT(n) (217 + (n))
+
+/*
+ * One DMA channel for both inputs or both outputs, with the data register and the request of
+ * the first one. The stream has two words of port 0, then two of port 1. A block is 32 bytes
+ * for the inputs and 16 for the outputs, with PACKED.
+ */
+#define SRC_JOIN_INPUTS	 BIT(0)
+#define SRC_JOIN_OUTPUTS BIT(4)
+
+#define SRC_EVENTS_INPUT(input)	  BIT(input)
+#define SRC_EVENTS_OUTPUT(output) BIT(4 + (output))
+
+/*
+ * Nine dividers of the audio clock, three for each converter: input 0, input 1 and both
+ * outputs. Each gives the program one interrupt per sample. SOURCE picks the clock of
  * each: the audio clock, 24.576 or 22.5792 MHz, or the 48 MHz of the clock generator.
  * PERVASIVE_BASECLK_AUDIO_HALF changes nothing here. I2S and S/PDIF do not use them.
  *
@@ -87,10 +131,10 @@
 /* One bit for each divider, reads 0. New words count from here or from ENABLE on */
 #define SRC_CLOCK_REG_RESTART	    0x100
 
-/* Number of a divider. OTHER is the third interrupt of the program */
-#define SRC_CLOCK_DIVIDER_INPUT(n)  (3 * (n) + 0)
-#define SRC_CLOCK_DIVIDER_OUTPUT(n) (3 * (n) + 1)
-#define SRC_CLOCK_DIVIDER_OTHER(n)  (3 * (n) + 2)
+/* Number of a divider. They are interrupts 1, 2 and 3 of the program */
+#define SRC_CLOCK_DIVIDER_INPUT0(n) (3 * (n) + 0)
+#define SRC_CLOCK_DIVIDER_INPUT1(n) (3 * (n) + 1)
+#define SRC_CLOCK_DIVIDER_OUTPUT(n) (3 * (n) + 2)
 
 #define SRC_CLOCK_DIVIDER_DIVISOR_MASK GENMASK(11, 0)
 #define SRC_CLOCK_DIVIDER_COUNT_MASK   GENMASK(23, 16)
