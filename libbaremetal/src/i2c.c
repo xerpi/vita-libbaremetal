@@ -6,38 +6,72 @@
 #define I2C0_BASE ((void *)0xE0500000)
 #define I2C1_BASE ((void *)0xE0510000)
 
-#define I2C_REG_TX_FIFO	      0x00
+/* Interrupts 0x8E and 0x8F */
+#define I2C_REG_TX_FIFO	      0x00 /* One byte per word */
 #define I2C_REG_RX_FIFO	      0x04
-#define I2C_REG_TX_FIFO_RESET 0x08
+#define I2C_REG_TX_FIFO_RESET 0x08 /* I2C_FIFO_RESET */
 #define I2C_REG_RX_FIFO_RESET 0x0C
-#define I2C_REG_ADDR	      0x10
-#define I2C_REG_COMMAND	      0x14
+#define I2C_REG_ADDR	      0x10 /* 7 bits, without the read bit */
+#define I2C_REG_COMMAND	      0x14 /* I2C_CMD_*, a write starts it */
 /*
- * A bit takes 64 << SPEED cycles of the SoC bus clock and about 40 more, most
- * likely until the controller sees SCL high. At a bus clock of 222 MHz, which
- * the PS TV starts with, 3 is 400 kHz (Fast mode), 4 is 208 kHz, 5 is 106 kHz
- * (Standard mode) and 6 is 53 kHz. A slower bus clock slows I2C down as much.
- * 2 is 748 kHz, 1 is 1.3 MHz, 0 and 7 are 2.1 MHz, which hangs some devices.
+ * A bit takes 64 << SPEED cycles of the SoC bus clock and 28 (at 55 MHz) to 44
+ * (at 222 MHz) more, most likely until the controller sees SCL high. At a bus
+ * clock of 222 MHz, which the PS TV starts with, 3 is 400 kHz (Fast mode), 4 is
+ * 208 kHz, 5 is 106 kHz (Standard mode) and 6 is 53 kHz. A slower bus clock slows
+ * I2C down as much. 2 is 748 kHz, 1 is 1.3 MHz, 0 and 7 are 2.1 MHz, which hangs
+ * some devices.
  *
  * The I/O bus runs at half the bus clock, so the controller may as well count
- * 32 << SPEED cycles of that one. The speeds are the same.
+ * 32 << SPEED cycles of that one. The speeds are the same. With 8 no transfer
+ * ends.
  */
 #define I2C_REG_SPEED	      0x18
-#define I2C_REG_BUSY	      0x1C
+#define I2C_REG_BUSY	      0x1C /* Not 0 while a command runs */
+#define I2C_REG_FIFO_LEVEL    0x20 /* Bytes in the FIFOs */
+#define I2C_REG_COUNT	      0x24 /* Bytes the last commands moved */
 #define I2C_REG_INT_STATUS    0x28 /* Write back to clear */
 #define I2C_REG_INT_MASK      0x2C /* A set bit turns it off */
+/*
+ * Three times in units of 2 bus clocks (1 I/O bus clock), 9 ns at 222 MHz.
+ *
+ * TIMEOUT: a command that takes longer raises I2C_INT_TIMEOUT and still runs to
+ * its end. Bits 31:8, 0x80000000 after a reset.
+ * STOP_WAIT: how long STOP and RESTART wait after SCL went high. Bits 11:4, 0x210
+ * after a reset.
+ * STOP_LOW: the part of STOP and RESTART before that takes this long at least.
+ * Bits 11:4, 0x10 after a reset.
+ */
+#define I2C_REG_TIMEOUT	      0x30
+#define I2C_REG_STOP_WAIT     0x34
+#define I2C_REG_STOP_LOW      0x38
+/* Purpose unknown up to 0x134, some change with the transfers */
+#define I2C_REG_UNK_124	      0x124
+
+#define I2C_FIFO_LEVEL_RX_MASK GENMASK(15, 8)
+#define I2C_FIFO_LEVEL_TX_MASK GENMASK(7, 0)
+
+#define I2C_COUNT_READ_MASK    GENMASK(15, 8)
+#define I2C_COUNT_WRITTEN_MASK GENMASK(7, 0)
+
+/* The bits count as they are, so 0x210 is 528 units */
+#define I2C_TIMEOUT_MASK   GENMASK(31, 8)
+#define I2C_STOP_WAIT_MASK GENMASK(11, 4)
+#define I2C_STOP_LOW_MASK  GENMASK(11, 4)
 
 /* INT_STATUS and INT_MASK bits */
-#define I2C_INT_DONE	 BIT(0) /* The write or read went through */
-#define I2C_INT_NACK	 BIT(1)
-#define I2C_INT_STOP	 BIT(2)
-#define I2C_INT_RESTART	 BIT(3)
+#define I2C_INT_DONE	 BIT(0)	 /* The write or read went through */
+#define I2C_INT_NACK	 BIT(1)	 /* The device did not answer */
+#define I2C_INT_STOP	 BIT(2)	 /* The stop condition went out */
+#define I2C_INT_RESTART	 BIT(3)	 /* The repeated start went out */
+#define I2C_INT_UNK_8	 BIT(8)	 /* Seen once, on an INIT during a read */
+#define I2C_INT_TIMEOUT	 BIT(9)	 /* Longer than I2C_REG_TIMEOUT */
 #define I2C_INT_REFUSED	 BIT(10) /* Command unknown, or another one runs */
 #define I2C_INT_TX_SHORT BIT(12) /* Fewer bytes in the TX FIFO than the count */
 #define I2C_INT_TX_FULL	 BIT(13) /* Byte written to a full TX FIFO */
-#define I2C_INT_COUNT	 BIT(14) /* Byte count of a read out of range */
+/* Byte count of a read out of range, or a CONTINUE read of 1 byte */
+#define I2C_INT_COUNT	 BIT(14)
 #define I2C_INT_RX_EMPTY BIT(15) /* Byte read from an empty RX FIFO */
-#define I2C_INT_ERRORS	 0xF700	 /* The ones above, bits 8 and 9 are unknown */
+#define I2C_INT_ERRORS	 (GENMASK(15, 12) | GENMASK(10, 8)) /* Bits 8 to 15 */
 #define I2C_INT_RX_TAKEN BIT(24) /* A byte was taken from the RX FIFO */
 #define I2C_INT_EVENTS \
 	(I2C_INT_DONE | I2C_INT_NACK | I2C_INT_STOP | I2C_INT_RESTART)
@@ -47,13 +81,14 @@
 
 #define I2C_FIFO_RESET 1
 
-/* Commands, with the byte count in bits 8 and up */
-#define I2C_CMD_COUNT(n) ((n) << 8)
-#define I2C_CMD_WRITE	 0x02
-#define I2C_CMD_READ	 0x03
-#define I2C_CMD_STOP	 0x04
-#define I2C_CMD_RESTART	 0x05
-#define I2C_CMD_INIT	 0x07
+/* Commands. A write or read takes the byte count, 1 to 64 */
+#define I2C_CMD_COUNT_MASK GENMASK(14, 8)
+#define I2C_CMD_COUNT(n)   ((n) << 8)
+#define I2C_CMD_WRITE	   0x02 /* Start, address, bytes of the TX FIFO */
+#define I2C_CMD_READ	   0x03 /* Start, address, bytes to the RX FIFO */
+#define I2C_CMD_STOP	   0x04
+#define I2C_CMD_RESTART	   0x05 /* Only after a write or read, else it hangs */
+#define I2C_CMD_INIT	   0x07 /* Resets the controller */
 
 /* Go on with the write or read before, without a start and an address */
 #define I2C_CMD_CONTINUE BIT(3)
