@@ -125,82 +125,89 @@
 #define DSI_INT_ACK_ERROR	   BIT(0) /* The panel reported an error */
 #define DSI_INT_RX_ERROR	   BIT(1)
 #define DSI_INT_ERROR		   BIT(2) /* See DSI_ERR */
-#define DSI_INT_HALTED		   BIT(3)
-#define DSI_INT_UNK_4		   BIT(4)
-#define DSI_INT_UNK_5		   BIT(5)
+#define DSI_INT_HALTED		   BIT(3) /* Also set by PROGRAM_RESET */
+/*
+ * The queue of the video program: its last word is taken out, and 4 words or less are left.
+ * LOW does not come with a program of 4 words or less. The words of a repeat stay in the queue
+ * until its last turn, so a video program that repeats for good sets no EMPTY.
+ */
+#define DSI_INT_VIDEO_QUEUE_EMPTY  BIT(4)
+#define DSI_INT_VIDEO_QUEUE_LOW	   BIT(5)
 #define DSI_INT_RX_NOT_EMPTY   BIT(8) /* The first word of a reply is there */
 #define DSI_INT_UNK_9	       BIT(9)
 #define DSI_INT_RX_ALMOST_FULL BIT(10)
 #define DSI_INT_UNK_11	       BIT(11)
 #define DSI_INT_REPLY_DONE     BIT(12) /* The whole reply is there */
 #define DSI_INT_ENA_SIGNAL     BIT(13) /* Enable of DSI_INT_SIGNAL_MASK */
-/* Both come once a command program runs, with or without an answer */
-#define DSI_INT_UNK_14	       BIT(14)
-#define DSI_INT_UNK_15	       BIT(15)
-#define DSI_INT_ACK	       BIT(18) /* The panel sent an acknowledge */
+/* The same for the queue of the command program */
+#define DSI_INT_COMMAND_QUEUE_EMPTY BIT(14)
+#define DSI_INT_COMMAND_QUEUE_LOW   BIT(15)
+#define DSI_INT_ACK		    BIT(18) /* The panel sent an acknowledge */
 /* Bits 7:0 of a DSI_PROG_SIGNAL word */
-#define DSI_INT_SIGNAL_MASK    GENMASK(31, 24)
-#define DSI_REG_DSICMD_RXFIFO  0x430 /* Replies, first byte in bits 7:0 */
+#define DSI_INT_SIGNAL_MASK	    GENMASK(31, 24)
+#define DSI_REG_DSICMD_RXFIFO	    0x430 /* Replies, first byte in bits 7:0 */
 /* What a panel says in an acknowledge and error report, bits as in MIPI DSI */
-#define DSI_REG_DSI_ACKERR     0x434 /* A read clears it */
-#define DSI_REG_DSI_ACKERR_INTENA 0x438
-#define DSI_REG_DSI_ACKERR_HALT	  0x43C
-#define DSI_ACKERR_SOT		  BIT(0)
-#define DSI_ACKERR_SOT_SYNC	  BIT(1)
-#define DSI_ACKERR_EOT_SYNC	  BIT(2)
-#define DSI_ACKERR_ESCAPE	  BIT(3)
-#define DSI_ACKERR_LP_SYNC	  BIT(4)
-#define DSI_ACKERR_TIMEOUT	  BIT(5)
-#define DSI_ACKERR_FALSE_CONTROL  BIT(6)
-#define DSI_ACKERR_CONTENTION	  BIT(7)
-#define DSI_ACKERR_ECC_SINGLE	  BIT(8)
-#define DSI_ACKERR_ECC_MULTI	  BIT(9)
-#define DSI_ACKERR_CHECKSUM	  BIT(10)
-#define DSI_ACKERR_DATA_TYPE	  BIT(11)
-#define DSI_ACKERR_CHANNEL	  BIT(12)
-#define DSI_ACKERR_LENGTH	  BIT(13)
-#define DSI_ACKERR_PROTOCOL	  BIT(15)
+#define DSI_REG_DSI_ACKERR	    0x434 /* A read clears it */
+#define DSI_REG_DSI_ACKERR_INTENA   0x438
+#define DSI_REG_DSI_ACKERR_HALT	    0x43C
+#define DSI_ACKERR_SOT		    BIT(0)
+#define DSI_ACKERR_SOT_SYNC	    BIT(1)
+#define DSI_ACKERR_EOT_SYNC	    BIT(2)
+#define DSI_ACKERR_ESCAPE	    BIT(3)
+#define DSI_ACKERR_LP_SYNC	    BIT(4)
+#define DSI_ACKERR_TIMEOUT	    BIT(5)
+#define DSI_ACKERR_FALSE_CONTROL    BIT(6)
+#define DSI_ACKERR_CONTENTION	    BIT(7)
+#define DSI_ACKERR_ECC_SINGLE	    BIT(8)
+#define DSI_ACKERR_ECC_MULTI	    BIT(9)
+#define DSI_ACKERR_CHECKSUM	    BIT(10)
+#define DSI_ACKERR_DATA_TYPE	    BIT(11)
+#define DSI_ACKERR_CHANNEL	    BIT(12)
+#define DSI_ACKERR_LENGTH	    BIT(13)
+#define DSI_ACKERR_PROTOCOL	    BIT(15)
 /* Errors in what was received. Bits 0 to 20 can be enabled, the others are reserved */
-#define DSI_REG_DSI_RXERR	  0x440 /* A read clears it */
-#define DSI_REG_DSI_RXERR_INTENA  0x444
-#define DSI_REG_DSI_RXERR_HALT	  0x448
-#define DSI_RXERR_ESCAPE	  BIT(3)
-#define DSI_RXERR_LP_SYNC	  BIT(4)
-#define DSI_RXERR_FALSE_CONTROL	  BIT(6)
+#define DSI_REG_DSI_RXERR	    0x440 /* A read clears it */
+#define DSI_REG_DSI_RXERR_INTENA    0x444
+#define DSI_REG_DSI_RXERR_HALT	    0x448
+#define DSI_RXERR_ESCAPE	    BIT(3)
+#define DSI_RXERR_LP_SYNC	    BIT(4)
+#define DSI_RXERR_FALSE_CONTROL	    BIT(6)
 /* The TC358768 specification also has the two ECC bits the other way round */
-#define DSI_RXERR_ECC_MULTI	  BIT(8)
-#define DSI_RXERR_ECC_SINGLE	  BIT(9)
-#define DSI_RXERR_CHECKSUM	  BIT(10)
-#define DSI_RXERR_DATA_TYPE	  BIT(11)
-#define DSI_RXERR_INCOMPLETE	  BIT(13)
-#define DSI_RXERR_FIFO_OVERFLOW	  BIT(17)
-#define DSI_RXERR_RX_TIMEOUT	  BIT(19) /* The panel kept the bus too long */
-#define DSI_RXERR_TURN_TIMEOUT	  BIT(20) /* No answer to a turnaround */
-#define DSI_REG_DSI_ERR		  0x44C	  /* A read clears it */
-#define DSI_REG_DSI_ERR_INTENA	  0x450
-#define DSI_REG_DSI_ERR_HALT	  0x454
-#define DSI_ERR_CONTENTION	  BIT(0)
-#define DSI_ERR_HS_TX_BREAK	  BIT(1) /* No data in the middle of a packet */
-#define DSI_ERR_HS_TX_TIMEOUT	  BIT(2)
-#define DSI_ERR_QUEUE_FULL	  BIT(3)
-#define DSI_ERR_QUEUE_UNKNOWN	  BIT(4) /* Unknown program word */
-#define DSI_ERR_TEARING		  BIT(5) /* No tearing effect trigger came */
-#define DSI_ERR_RX_EMPTY	  BIT(6) /* Read of the empty DSICMD_RXFIFO */
-#define DSI_ERR_SYNC_TIMEOUT	  BIT(7)
-#define DSI_ERR_WORD_COUNT	  BIT(8)
-#define DSI_ERR_INTERNAL	  BIT(9)
-#define DSI_ERR_UNK_10		  BIT(10) /* Can be enabled too */
+#define DSI_RXERR_ECC_MULTI	    BIT(8)
+#define DSI_RXERR_ECC_SINGLE	    BIT(9)
+#define DSI_RXERR_CHECKSUM	    BIT(10)
+#define DSI_RXERR_DATA_TYPE	    BIT(11)
+#define DSI_RXERR_INCOMPLETE	    BIT(13)
+#define DSI_RXERR_FIFO_OVERFLOW	    BIT(17)
+#define DSI_RXERR_RX_TIMEOUT   BIT(19) /* The panel kept the bus too long */
+#define DSI_RXERR_TURN_TIMEOUT BIT(20) /* No answer to a turnaround */
+#define DSI_REG_DSI_ERR	       0x44C   /* A read clears it */
+#define DSI_REG_DSI_ERR_INTENA 0x450
+#define DSI_REG_DSI_ERR_HALT   0x454
+#define DSI_ERR_CONTENTION     BIT(0)
+#define DSI_ERR_HS_TX_BREAK    BIT(1) /* No data in the middle of a packet */
+#define DSI_ERR_HS_TX_TIMEOUT  BIT(2)
+#define DSI_ERR_QUEUE_FULL     BIT(3)
+#define DSI_ERR_QUEUE_UNKNOWN  BIT(4) /* Unknown program word */
+#define DSI_ERR_TEARING	       BIT(5) /* No tearing effect trigger came */
+#define DSI_ERR_RX_EMPTY       BIT(6) /* Read of the empty DSICMD_RXFIFO */
+#define DSI_ERR_SYNC_TIMEOUT   BIT(7)
+#define DSI_ERR_WORD_COUNT     BIT(8)
+#define DSI_ERR_INTERNAL       BIT(9)
+#define DSI_ERR_UNK_10	       BIT(10) /* Can be enabled too */
 /* Counts the bytes of the long packets but the null and blanking ones, 24 bits */
-#define DSI_REG_LONG_BYTES	  0x45C
+#define DSI_REG_LONG_BYTES     0x45C
 
 /* Program engine */
 /* Configuration words, also the video program queue */
 #define DSI_REG_DSI_CONFW	    0x500
 #define DSI_REG_DSI_RESET	    0x504
 #define DSI_RESET_MODULE	    BIT(0) /* Stops the packets for good */
-#define DSI_RESET_CONFIG	    BIT(1) /* Clears DSI_INT, packets go on */
-#define DSI_RESET_UNK_2		    BIT(2) /* Stops the packets like MODULE */
-#define DSI_RESET_UNK_3		    BIT(3) /* Set before a command program */
+/* Clears bits 7:0 of CONTROL, DSI_INT and LONG_BYTES, packets go on in low power */
+#define DSI_RESET_CONFIG	    BIT(1)
+/* Drop the words in a queue. The video program that runs stops for good */
+#define DSI_RESET_VIDEO_QUEUE	    BIT(2)
+#define DSI_RESET_COMMAND_QUEUE	    BIT(3)
 #define DSI_RESET_RX_FIFO	    BIT(4)
 #define DSI_REG_VIDEO_PROGRAM_START 0x508
 #define DSI_REG_DSI_INT_CLR	    0x50C
