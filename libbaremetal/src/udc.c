@@ -8,46 +8,60 @@
 #define UDC_BUS1_BASE ((volatile void *)0xE40C0000)
 #define UDC_BUS2_BASE ((volatile void *)0xE40D0000)
 
-/* The bridge between the controller and the system bus */
-#define UDC_REG_DMA_INTERRUPT	 0x004 /* 1 << n: DMA channel n has events */
-#define UDC_REG_INTERRUPT_MASK	 0x010
-#define UDC_REG_INTERRUPT_ENABLE 0x014
-#define UDC_REG_EVENTS		 0x024 /* Bits 16 to 21 write 1 to clear */
-#define UDC_REG_EVENT_ENABLE	 0x028
-#define UDC_REG_INIT_CONTROL(n)	 (0x02C + 4 * (n))
-#define UDC_REG_POWER_CONTROL	 0x034
-#define UDC_REG_STATUS		 0x038
+/*
+ * The bridge between the controller and the system bus. It has four interrupt lines,
+ * 151 to 154 for bus 1 and 155 to 158 for bus 2. Each one has a status word and a
+ * mask: bit 0 the events below, bit n the DMA channel n. A mask bit of 1 turns the
+ * interrupt and the status bit off, that is the reset value of all of them.
+ */
+#define UDC_REG_LINE_STATUS(line) (0x000 + 4 * (line))
+#define UDC_REG_LINE_MASK(line)	  (0x010 + 4 * (line))
+#define UDC_REG_EVENTS		  0x024 /* Bits 16 to 21 write 1 to clear */
+/* Bits 16 to 21 turn the interrupt of that event off, EVENTS still shows it */
+#define UDC_REG_EVENT_MASK	  0x028
+#define UDC_REG_INIT_CONTROL(n)	  (0x02C + 4 * (n)) /* Bit 0 */
+#define UDC_REG_POWER_CONTROL	  0x034
+#define UDC_REG_STATUS		  0x038
+/* 3 after a reset, bits 0x0301FF03 are writable, purpose unknown */
+#define UDC_REG_UNK_80		  0x080
 
-/* The controller */
+/* The controller, a Toshiba UDC2 as in the TMPA9xx. All words have 16 bits */
 #define UDC_REG_ADDRESS	     0x200
+#define UDC_REG_FRAME	     0x204
 #define UDC_REG_TEST_MODE    0x208
 #define UDC_REG_COMMAND	     0x20C /* Endpoint << 4 | command */
 #define UDC_REG_SETUP(n)     (0x210 + 4 * (n))
-#define UDC_REG_INT	     0x220
-#define UDC_REG_EP_INT_MASK  0x228
+#define UDC_REG_INT	     0x220 /* 7:0 write 1 to clear, 15:8 mask 7:0 */
+#define UDC_REG_EP_INT	     0x224 /* Bit n: endpoint n, write 1 to clear */
+#define UDC_REG_EP_INT_MASK  0x228 /* 1 turns it off */
+#define UDC_REG_EP_RX_ZERO   0x22C /* Bit n: it got an empty packet */
 #define UDC_REG_EP_SIZE(n)   (0x230 + 0x10 * (n)) /* Max packet size */
 #define UDC_REG_EP_STATUS(n) (0x234 + 0x10 * (n))
 #define UDC_REG_EP_COUNT(n)  (0x238 + 0x10 * (n)) /* Bytes in the FIFO */
 #define UDC_REG_EP_FIFO(n)   (0x23C + 0x10 * (n)) /* 2 bytes a word */
+#define UDC_REG_EP_NAK	     0x330 /* Bit n: it sent a NAK, for EVENT_NAK */
+#define UDC_REG_EP_NAK_MASK  0x334 /* Bits 15:1, all 1 after a reset */
 
-/* The DMA channel of endpoint n, from 1 */
+/* The DMA channel of endpoint n, 1 to 7 */
 #define UDC_REG_DMA(n)		  (0x500 + 0x100 * ((n) - 1))
-#define UDC_REG_DMA_MAX_PACKET(n) (UDC_REG_DMA(n) + 0x00)
+#define UDC_REG_DMA_MAX_PACKET(n) (UDC_REG_DMA(n) + 0x00) /* 10:0 */
 #define UDC_REG_DMA_STATUS(n)	  (UDC_REG_DMA(n) + 0x04)
 #define UDC_REG_DMA_CONTROL(n)	  (UDC_REG_DMA(n) + 0x08)
 #define UDC_REG_DMA_EVENTS(n)	  (UDC_REG_DMA(n) + 0x0C) /* Write 1 to clear */
-#define UDC_REG_DMA_CONFIG(n)	  (UDC_REG_DMA(n) + 0x10)
-#define UDC_REG_DMA_DESCRIPTOR(n) (UDC_REG_DMA(n) + 0x18)
+/* The bits of EVENTS, 1 turns the interrupt off. 0x701FF after a reset */
+#define UDC_REG_DMA_EVENT_MASK(n) (UDC_REG_DMA(n) + 0x10)
+#define UDC_REG_DMA_DESCRIPTOR(n) (UDC_REG_DMA(n) + 0x18) /* 16 bytes aligned */
 #define UDC_REG_DMA_RECEIVED(n)	  (UDC_REG_DMA(n) + 0x28)
 
-/* Bridge interrupt routing, the same with polling */
-#define UDC_INTERRUPT_MASK_ALL_BUT_0 0xFFFFFFFE
-#define UDC_INTERRUPT_ENABLE_ON	     1
-#define UDC_EVENT_ENABLE_ALL	     0x380000
+/* The events go to one line and the DMA channels to another, also with polling */
+#define UDC_LINE_EVENTS	    0
+#define UDC_LINE_DMA	    1
+#define UDC_LINE_EVENT_BIT  BIT(0)
+#define UDC_LINE_DMA_BIT(n) BIT(n)
 
 /*
- * Events. The low byte has the endpoint 0 events of the interrupt register,
- * cleared through it, the upper bits are bus events.
+ * Events. The low byte is the one of the interrupt register, cleared through it, the
+ * upper bits are bus events of the bridge.
  */
 #define UDC_EVENT_SETUP	     BIT(0)
 #define UDC_EVENT_STATUS_NAK BIT(1) /* The host waits for the status stage */
@@ -55,15 +69,20 @@
 #define UDC_EVENT_RX_ZERO    BIT(3)
 #define UDC_EVENT_SOF	     BIT(4)
 #define UDC_EVENT_EP0	     BIT(5) /* Endpoint 0 sent or received a packet */
-#define UDC_EVENT_NAK	     BIT(7)
+#define UDC_EVENT_EP	     BIT(6) /* Another endpoint, see EP_INT */
+#define UDC_EVENT_NAK	     BIT(7) /* An endpoint sent a NAK, see EP_NAK */
 #define UDC_EVENT_BUS_RESET  BIT(16)
 #define UDC_EVENT_SPEED BIT(17) /* The bus reset is over, the speed is known */
 #define UDC_EVENT_SUSPEND_RESUME BIT(18)
+/* 19 comes once the PHY is up, the meaning of the others is unknown */
 #define UDC_EVENT_OTHER		 (BIT(19) | BIT(20) | BIT(21))
 
-/* The upper byte of the interrupt register masks events, kept on each write */
-#define UDC_INT_CONFIG	 0xD800
-#define UDC_INT_MASK_SOF BIT(12)
+/* The mask bit of an event of the low byte, kept on each write */
+#define UDC_INT_MASK(event) ((event) << 8)
+#define UDC_INT_MASK_SOF    UDC_INT_MASK(UDC_EVENT_SOF)
+#define UDC_INT_CONFIG                                              \
+	(UDC_INT_MASK(UDC_EVENT_NAK) | UDC_INT_MASK(UDC_EVENT_EP) | \
+	 UDC_INT_MASK(UDC_EVENT_SOF) | UDC_INT_MASK(UDC_EVENT_RX_ZERO))
 
 #define UDC_STATUS_BREAK     (BIT(0) | BIT(1)) /* Bus reset or suspend */
 #define UDC_STATUS_SUSPENDED BIT(1)
@@ -79,19 +98,43 @@
 #define UDC_ADDRESS_DEFAULT    BIT(8)
 #define UDC_ADDRESS_ADDRESSED  BIT(9)
 #define UDC_ADDRESS_CONFIGURED BIT(10)
+#define UDC_ADDRESS_SUSPENDED  BIT(11)
 #define UDC_ADDRESS_SPEED_MASK 0x3000
+#define UDC_ADDRESS_SPEED_FULL 0x1000
 #define UDC_ADDRESS_SPEED_HIGH 0x2000
+#define UDC_ADDRESS_BOTH_WAYS  BIT(14) /* An endpoint number for IN and OUT */
+#define UDC_ADDRESS_ERROR      BIT(15) /* The status stage failed */
 
+#define UDC_FRAME_NUMBER_MASK GENMASK(10, 0)
+#define UDC_FRAME_STATE_MASK  GENMASK(13, 12)
+#define UDC_FRAME_STATE_VALID 1
+#define UDC_FRAME_STATE_LOST  2
+/* EVENT_SOF comes on its own each frame, also with no host */
+#define UDC_FRAME_CREATE_SOF  BIT(15)
+
+/* Bits 7:0 are the number of the test in the request of the host */
+#define UDC_TEST_MODE_SELECT_MASK GENMASK(7, 0)
+#define UDC_TEST_MODE_J		  BIT(9) /* These four are read only */
+#define UDC_TEST_MODE_K		  BIT(10)
+#define UDC_TEST_MODE_SE0_NAK	  BIT(11)
+#define UDC_TEST_MODE_PACKET	  BIT(12)
+
+#define UDC_EP_SIZE_MASK    GENMASK(10, 0)
 #define UDC_EP_SIZE_DATA    BIT(12) /* The FIFO holds data */
-#define UDC_EP_SIZE_TX_ZERO BIT(15)
+#define UDC_EP_SIZE_TX_ZERO BIT(15) /* An empty packet waits to go out */
 
-#define UDC_EP_STATUS_TYPE(t)	  ((t) << 2)
-#define UDC_EP_STATUS_IN	  BIT(7)
-#define UDC_EP_STATUS_DISABLED	  BIT(8)
-#define UDC_EP_STATUS_STATE_MASK  0xE00
-#define UDC_EP_STATUS_STALLED	  0x600
-#define UDC_EP_STATUS_INVALID	  0xE00
-#define UDC_EP_STATUS_TOGGLE_MASK 0x3000
+/* More packets in a microframe, for a fast isochronous or interrupt endpoint */
+#define UDC_EP_STATUS_MORE_PACKETS_MASK GENMASK(1, 0)
+#define UDC_EP_STATUS_TYPE(t)		((t) << 2)
+#define UDC_EP_STATUS_IN		BIT(7)
+#define UDC_EP_STATUS_DISABLED		BIT(8)
+#define UDC_EP_STATUS_STATE_MASK	0xE00
+#define UDC_EP_STATUS_READY		0x000
+#define UDC_EP_STATUS_DATA_IN		0x200
+#define UDC_EP_STATUS_ERROR		0x400
+#define UDC_EP_STATUS_STALLED		0x600
+#define UDC_EP_STATUS_INVALID		0xE00
+#define UDC_EP_STATUS_TOGGLE_MASK	0x3000
 #define UDC_EP_STATUS_DMA    BIT(14) /* The FIFO belongs to the DMA channel */
 #define UDC_EP_STATUS_DOUBLE BIT(15) /* Two packet buffers */
 
@@ -119,7 +162,7 @@
 #define UDC_DMA_CONTROL_START BIT(0)
 #define UDC_DMA_CONTROL_ABORT BIT(1)
 #define UDC_DMA_STATUS_BUSY   BIT(0)
-#define UDC_DMA_CONFIG_ON     BIT(16)
+#define UDC_DMA_STATUS_UNK_1  BIT(1) /* 1 while the channel stands still */
 
 #define UDC_DMA_EVENT_DONE   BIT(0)
 #define UDC_DMA_EVENT_SHORT  BIT(2)
@@ -127,7 +170,8 @@
 #define UDC_DMA_EVENT_CANCEL BIT(4)
 #define UDC_DMA_EVENT_ERROR  BIT(6)
 #define UDC_DMA_EVENT_FAULT  BIT(8)
-#define UDC_DMA_EVENT_RESET  BIT(18)
+#define UDC_DMA_EVENT_UNK_16 BIT(16)
+#define UDC_DMA_EVENT_RESET  BIT(18) /* 1, 5, 7 and 17 are unknown too */
 #define UDC_DMA_EVENTS_OUT_END                                          \
 	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_SHORT | UDC_DMA_EVENT_END | \
 	 UDC_DMA_EVENT_CANCEL)
@@ -298,9 +342,9 @@ static void udc_attach(struct udc *udc)
 		return;
 	}
 
-	udc_write(udc, UDC_INTERRUPT_MASK_ALL_BUT_0, UDC_REG_INTERRUPT_MASK);
-	udc_write(udc, UDC_INTERRUPT_ENABLE_ON, UDC_REG_INTERRUPT_ENABLE);
-	udc_write(udc, UDC_EVENT_ENABLE_ALL, UDC_REG_EVENT_ENABLE);
+	udc_write(udc, ~UDC_LINE_EVENT_BIT, UDC_REG_LINE_MASK(UDC_LINE_EVENTS));
+	udc_write(udc, UDC_LINE_EVENT_BIT, UDC_REG_LINE_MASK(UDC_LINE_DMA));
+	udc_write(udc, UDC_EVENT_OTHER, UDC_REG_EVENT_MASK);
 	usb_phy_connect(&udc->phy, true);
 	udc->int_config = UDC_INT_CONFIG;
 	udc_clear_int(udc, UDC_EVENT_SOF);
@@ -1128,7 +1172,7 @@ int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
 		/* Events a bus reset left on the channel would end the next transfer */
 		udc_write(udc, udc_read(udc, UDC_REG_DMA_EVENTS(n)),
 			  UDC_REG_DMA_EVENTS(n));
-		udc_write(udc, UDC_DMA_CONFIG_ON, UDC_REG_DMA_CONFIG(n));
+		udc_write(udc, UDC_DMA_EVENT_UNK_16, UDC_REG_DMA_EVENT_MASK(n));
 	}
 
 	udc_ep_reset_state(ep);
