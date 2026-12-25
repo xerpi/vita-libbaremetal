@@ -59,7 +59,8 @@ enum iftu_bus {
  *
  *   p = n * step + start * 256             n: output pixel, p: 16.16
  *   p = p & ~0xFFFF                        nearest
- *   q = p, (p - 0x8000) >> 1               Cb and Cr with half the samples
+ *   q = p, (p - 0x8000) >> 1               Cb and Cr with half the samples,
+ *                                          p >> 1 for x with 0x100 = 1
  *   i = q + 0x80, x = i >> 16, f = i >> 8 & 0xFF
  *   ((a * (256 - f) + b * f) * (256 - g) +
  *    (c * (256 - f) + d * f) * g) >> 16    a, b: x and x + 1, c, d: next line
@@ -88,6 +89,15 @@ enum iftu_plane {
 enum iftu_bank {
 	IFTU_BANK_0 = 0,
 	IFTU_BANK_1 = 1
+};
+
+/*
+ * Where the Cb and Cr samples of the 4:2:0 and 4:2:2 formats are from left to
+ * right. Between the lines of 4:2:0 they are always in the middle.
+ */
+enum iftu_chroma_position {
+	IFTU_CHROMA_CENTER = 0, /* Between the two pixels, as in JPEG */
+	IFTU_CHROMA_LEFT = 1,	/* On the left pixel, as in H.264 and MPEG-2 */
 };
 
 /* Pixel format names as in the vitasdk SceIftuPixelformat */
@@ -176,8 +186,8 @@ void iftu_plane_set_alpha(enum iftu_bus bus, enum iftu_plane plane,
  */
 void iftu_plane_set_background(enum iftu_bus bus, enum iftu_plane plane,
 			       uint32_t c0, uint32_t c1, uint32_t c2);
-void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
-				bool enabled);
+void iftu_plane_set_chroma_position(enum iftu_bus bus, enum iftu_plane plane,
+				    enum iftu_chroma_position position);
 void iftu_plane_set_csc_ycbcr(enum iftu_bus bus, enum iftu_plane plane,
 			      const struct iftu_csc_params *csc);
 void iftu_plane_set_csc_rgb(enum iftu_bus bus, enum iftu_plane plane,

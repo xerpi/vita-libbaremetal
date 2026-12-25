@@ -33,8 +33,7 @@
 #define IFTU_PLANE_ALPHA_CONTROL	 0x0A0
 #define IFTU_PLANE_ALPHA_CONTROL_DISABLE BIT(0)
 
-#define IFTU_PLANE_CSC_CONTROL	      0x100
-#define IFTU_PLANE_CSC_CONTROL_ENABLE BIT(0)
+#define IFTU_PLANE_CHROMA_POSITION 0x100 /* enum iftu_chroma_position */
 
 /*
  * CSC for a source in YCbCr, csc_params2 in vitasdk: what is subtracted before
@@ -264,13 +263,12 @@ void iftu_plane_set_background(enum iftu_bus bus, enum iftu_plane plane,
 	dmb();
 }
 
-void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
-				bool enabled)
+void iftu_plane_set_chroma_position(enum iftu_bus bus, enum iftu_plane plane,
+				    enum iftu_chroma_position position)
 {
 	void *regs = IFTU_PLANE_BASE(bus, plane);
 
-	write32(enabled ? IFTU_PLANE_CSC_CONTROL_ENABLE : 0,
-		regs + IFTU_PLANE_CSC_CONTROL);
+	write32(position, regs + IFTU_PLANE_CHROMA_POSITION);
 
 	dmb();
 }

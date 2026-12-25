@@ -118,7 +118,7 @@ static void display_init_iftu_plane(const struct display *display,
 		bus == IFTU_BUS_HDMI
 			? display_hdmi_csc(HDMI_QUANTIZATION_RANGE_DEFAULT)
 			: &display_csc_identity);
-	iftu_plane_set_csc_enabled(bus, plane, true);
+	iftu_plane_set_chroma_position(bus, plane, IFTU_CHROMA_LEFT);
 
 	/* HDMI stays black while a plane has no size, even with its banks off */
 	for (int bank = IFTU_BANK_0; bank <= IFTU_BANK_1; bank++) {
