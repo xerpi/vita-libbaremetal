@@ -30,8 +30,11 @@
 #define DMAC0_INTERRUPT 112	     /* Channel 0 */
 #define DMAC5_INTERRUPT 124	     /* Channel 0 */
 
-/* A tag of a chain, the same words as the first eight registers of a channel */
-struct dmac_tag {
+/*
+ * A tag of a chain, the same words as the first eight registers of a channel. It needs the
+ * alignment, the controller reads something else from an address between.
+ */
+struct [[gnu::aligned(32)]] dmac_tag {
 	uint32_t source;
 	uint32_t destination;
 	uint32_t length;
