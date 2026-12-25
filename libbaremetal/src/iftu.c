@@ -40,37 +40,37 @@
  * CSC for a source in YCbCr, csc_params2 in vitasdk: what is subtracted before
  * the matrix, then the matrix
  */
-#define IFTU_PLANE_CSC_YCBCR_POST_ADD_0	  0x104
-#define IFTU_PLANE_CSC_YCBCR_POST_ADD_1_2 0x108
-#define IFTU_PLANE_CSC_YCBCR_RR		  0x10C
-#define IFTU_PLANE_CSC_YCBCR_RG		  0x110
-#define IFTU_PLANE_CSC_YCBCR_RB		  0x114
-#define IFTU_PLANE_CSC_YCBCR_GR		  0x118
-#define IFTU_PLANE_CSC_YCBCR_GG		  0x11C
-#define IFTU_PLANE_CSC_YCBCR_GB		  0x120
-#define IFTU_PLANE_CSC_YCBCR_BR		  0x124
-#define IFTU_PLANE_CSC_YCBCR_BG		  0x128
-#define IFTU_PLANE_CSC_YCBCR_BB		  0x12C
+#define IFTU_PLANE_CSC_YCBCR_OFFSET_0	0x104
+#define IFTU_PLANE_CSC_YCBCR_OFFSET_1_2 0x108
+#define IFTU_PLANE_CSC_YCBCR_CTM_00	0x10C
+#define IFTU_PLANE_CSC_YCBCR_CTM_01	0x110
+#define IFTU_PLANE_CSC_YCBCR_CTM_02	0x114
+#define IFTU_PLANE_CSC_YCBCR_CTM_10	0x118
+#define IFTU_PLANE_CSC_YCBCR_CTM_11	0x11C
+#define IFTU_PLANE_CSC_YCBCR_CTM_12	0x120
+#define IFTU_PLANE_CSC_YCBCR_CTM_20	0x124
+#define IFTU_PLANE_CSC_YCBCR_CTM_21	0x128
+#define IFTU_PLANE_CSC_YCBCR_CTM_22	0x12C
 
 /*
  * CSC for a source in RGB, csc_params1 in vitasdk: what is added after the
  * matrix, the matrix and the clamp
  */
-#define IFTU_PLANE_CSC_RGB_POST_ADD_0	      0x130
-#define IFTU_PLANE_CSC_RGB_POST_ADD_1_2	      0x134
-#define IFTU_PLANE_CSC_RGB_RR		      0x138
-#define IFTU_PLANE_CSC_RGB_RG		      0x13C
-#define IFTU_PLANE_CSC_RGB_RB		      0x140
-#define IFTU_PLANE_CSC_RGB_GR		      0x144
-#define IFTU_PLANE_CSC_RGB_GG		      0x148
-#define IFTU_PLANE_CSC_RGB_GB		      0x14C
-#define IFTU_PLANE_CSC_RGB_BR		      0x150
-#define IFTU_PLANE_CSC_RGB_BG		      0x154
-#define IFTU_PLANE_CSC_RGB_BB		      0x158
-#define IFTU_PLANE_CSC_RGB_POST_CLAMP_MAX_0   0x15C
-#define IFTU_PLANE_CSC_RGB_POST_CLAMP_MIN_0   0x160
-#define IFTU_PLANE_CSC_RGB_POST_CLAMP_MAX_1_2 0x164
-#define IFTU_PLANE_CSC_RGB_POST_CLAMP_MIN_1_2 0x168
+#define IFTU_PLANE_CSC_RGB_OFFSET_0	 0x130
+#define IFTU_PLANE_CSC_RGB_OFFSET_1_2	 0x134
+#define IFTU_PLANE_CSC_RGB_CTM_00	 0x138
+#define IFTU_PLANE_CSC_RGB_CTM_01	 0x13C
+#define IFTU_PLANE_CSC_RGB_CTM_02	 0x140
+#define IFTU_PLANE_CSC_RGB_CTM_10	 0x144
+#define IFTU_PLANE_CSC_RGB_CTM_11	 0x148
+#define IFTU_PLANE_CSC_RGB_CTM_12	 0x14C
+#define IFTU_PLANE_CSC_RGB_CTM_20	 0x150
+#define IFTU_PLANE_CSC_RGB_CTM_21	 0x154
+#define IFTU_PLANE_CSC_RGB_CTM_22	 0x158
+#define IFTU_PLANE_CSC_RGB_CLAMP_MAX_0	 0x15C
+#define IFTU_PLANE_CSC_RGB_CLAMP_MIN_0	 0x160
+#define IFTU_PLANE_CSC_RGB_CLAMP_MAX_1_2 0x164
+#define IFTU_PLANE_CSC_RGB_CLAMP_MIN_1_2 0x168
 
 /* Configuration banks of a plane */
 #define IFTU_PLANE_BANK_BASE(bus, plane, bank) \
@@ -280,17 +280,17 @@ void iftu_plane_set_csc_ycbcr(enum iftu_bus bus, enum iftu_plane plane,
 {
 	void *regs = IFTU_PLANE_BASE(bus, plane);
 
-	write32(csc->post_add_0, regs + IFTU_PLANE_CSC_YCBCR_POST_ADD_0);
-	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC_YCBCR_POST_ADD_1_2);
-	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC_YCBCR_RR);
-	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC_YCBCR_RG);
-	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC_YCBCR_RB);
-	write32(csc->ctm[1][0], regs + IFTU_PLANE_CSC_YCBCR_GR);
-	write32(csc->ctm[1][1], regs + IFTU_PLANE_CSC_YCBCR_GG);
-	write32(csc->ctm[1][2], regs + IFTU_PLANE_CSC_YCBCR_GB);
-	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC_YCBCR_BR);
-	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC_YCBCR_BG);
-	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC_YCBCR_BB);
+	write32(csc->offset_0, regs + IFTU_PLANE_CSC_YCBCR_OFFSET_0);
+	write32(csc->offset_1_2, regs + IFTU_PLANE_CSC_YCBCR_OFFSET_1_2);
+	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC_YCBCR_CTM_00);
+	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC_YCBCR_CTM_01);
+	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC_YCBCR_CTM_02);
+	write32(csc->ctm[1][0], regs + IFTU_PLANE_CSC_YCBCR_CTM_10);
+	write32(csc->ctm[1][1], regs + IFTU_PLANE_CSC_YCBCR_CTM_11);
+	write32(csc->ctm[1][2], regs + IFTU_PLANE_CSC_YCBCR_CTM_12);
+	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC_YCBCR_CTM_20);
+	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC_YCBCR_CTM_21);
+	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC_YCBCR_CTM_22);
 
 	dmb();
 }
@@ -300,25 +300,21 @@ void iftu_plane_set_csc_rgb(enum iftu_bus bus, enum iftu_plane plane,
 {
 	void *regs = IFTU_PLANE_BASE(bus, plane);
 
-	write32(csc->post_add_0, regs + IFTU_PLANE_CSC_RGB_POST_ADD_0);
-	write32(csc->post_add_1_2, regs + IFTU_PLANE_CSC_RGB_POST_ADD_1_2);
-	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC_RGB_RR);
-	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC_RGB_RG);
-	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC_RGB_RB);
-	write32(csc->ctm[1][0], regs + IFTU_PLANE_CSC_RGB_GR);
-	write32(csc->ctm[1][1], regs + IFTU_PLANE_CSC_RGB_GG);
-	write32(csc->ctm[1][2], regs + IFTU_PLANE_CSC_RGB_GB);
-	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC_RGB_BR);
-	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC_RGB_BG);
-	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC_RGB_BB);
-	write32(csc->post_clamp_max_0,
-		regs + IFTU_PLANE_CSC_RGB_POST_CLAMP_MAX_0);
-	write32(csc->post_clamp_min_0,
-		regs + IFTU_PLANE_CSC_RGB_POST_CLAMP_MIN_0);
-	write32(csc->post_clamp_max_1_2,
-		regs + IFTU_PLANE_CSC_RGB_POST_CLAMP_MAX_1_2);
-	write32(csc->post_clamp_min_1_2,
-		regs + IFTU_PLANE_CSC_RGB_POST_CLAMP_MIN_1_2);
+	write32(csc->offset_0, regs + IFTU_PLANE_CSC_RGB_OFFSET_0);
+	write32(csc->offset_1_2, regs + IFTU_PLANE_CSC_RGB_OFFSET_1_2);
+	write32(csc->ctm[0][0], regs + IFTU_PLANE_CSC_RGB_CTM_00);
+	write32(csc->ctm[0][1], regs + IFTU_PLANE_CSC_RGB_CTM_01);
+	write32(csc->ctm[0][2], regs + IFTU_PLANE_CSC_RGB_CTM_02);
+	write32(csc->ctm[1][0], regs + IFTU_PLANE_CSC_RGB_CTM_10);
+	write32(csc->ctm[1][1], regs + IFTU_PLANE_CSC_RGB_CTM_11);
+	write32(csc->ctm[1][2], regs + IFTU_PLANE_CSC_RGB_CTM_12);
+	write32(csc->ctm[2][0], regs + IFTU_PLANE_CSC_RGB_CTM_20);
+	write32(csc->ctm[2][1], regs + IFTU_PLANE_CSC_RGB_CTM_21);
+	write32(csc->ctm[2][2], regs + IFTU_PLANE_CSC_RGB_CTM_22);
+	write32(csc->clamp_max_0, regs + IFTU_PLANE_CSC_RGB_CLAMP_MAX_0);
+	write32(csc->clamp_min_0, regs + IFTU_PLANE_CSC_RGB_CLAMP_MIN_0);
+	write32(csc->clamp_max_1_2, regs + IFTU_PLANE_CSC_RGB_CLAMP_MAX_1_2);
+	write32(csc->clamp_min_1_2, regs + IFTU_PLANE_CSC_RGB_CLAMP_MIN_1_2);
 
 	dmb();
 }

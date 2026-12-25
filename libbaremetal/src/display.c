@@ -20,12 +20,12 @@
 
 /* clang-format off */
 static const struct iftu_csc_params display_csc_identity = {
-	.post_add_0		= 0,
-	.post_add_1_2		= 0,
-	.post_clamp_max_0	= 0x3FF,
-	.post_clamp_min_0	= 0,
-	.post_clamp_max_1_2	= 0x3FF,
-	.post_clamp_min_1_2	= 0,
+	.offset_0		= 0,
+	.offset_1_2		= 0,
+	.clamp_max_0	= 0x3FF,
+	.clamp_min_0	= 0,
+	.clamp_max_1_2	= 0x3FF,
+	.clamp_min_1_2	= 0,
 	.ctm = {
 		{0x200,     0,     0},
 		{    0, 0x200,     0},
@@ -35,12 +35,12 @@ static const struct iftu_csc_params display_csc_identity = {
 
 /* BT.709 limited range YCbCr to RGB */
 static const struct iftu_csc_params display_csc_bt709_ycbcr_to_rgb = {
-	.post_add_0		= 0x40,
-	.post_add_1_2		= 0x202,
-	.post_clamp_max_0	= 0x3FF,
-	.post_clamp_min_0	= 0,
-	.post_clamp_max_1_2	= 0,
-	.post_clamp_min_1_2	= 0,
+	.offset_0		= 0x40,
+	.offset_1_2		= 0x202,
+	.clamp_max_0	= 0x3FF,
+	.clamp_min_0	= 0,
+	.clamp_max_1_2	= 0,
+	.clamp_min_1_2	= 0,
 	.ctm = {
 		{0x254,     0, 0x395},
 		{0x254, 0xF93, 0xEF0},
@@ -50,12 +50,12 @@ static const struct iftu_csc_params display_csc_bt709_ycbcr_to_rgb = {
 
 /* BT.709 full range YPbPr to RGB */
 static const struct iftu_csc_params display_csc_bt709_ypbpr_to_rgb = {
-	.post_add_0		= 0,
-	.post_add_1_2		= 0x202,
-	.post_clamp_max_0	= 0x3FF,
-	.post_clamp_min_0	= 0,
-	.post_clamp_max_1_2	= 0,
-	.post_clamp_min_1_2	= 0,
+	.offset_0		= 0,
+	.offset_1_2		= 0x202,
+	.clamp_max_0	= 0x3FF,
+	.clamp_min_0	= 0,
+	.clamp_max_1_2	= 0,
+	.clamp_min_1_2	= 0,
 	.ctm = {
 		{0x200,     0, 0x326},
 		{0x200, 0xFA1, 0xF11},
@@ -65,12 +65,12 @@ static const struct iftu_csc_params display_csc_bt709_ypbpr_to_rgb = {
 
 /* Full range RGB to limited range RGB (64 to 940) */
 static const struct iftu_csc_params display_csc_rgb_full_to_limited = {
-	.post_add_0		= 0x40,
-	.post_add_1_2		= 0x40,
-	.post_clamp_max_0	= 0x3AC,
-	.post_clamp_min_0	= 0x40,
-	.post_clamp_max_1_2	= 0x3AC,
-	.post_clamp_min_1_2	= 0x40,
+	.offset_0		= 0x40,
+	.offset_1_2		= 0x40,
+	.clamp_max_0	= 0x3AC,
+	.clamp_min_0	= 0x40,
+	.clamp_max_1_2	= 0x3AC,
+	.clamp_min_1_2	= 0x40,
 	.ctm = {
 		{0x1B7,     0,     0},
 		{    0, 0x1B7,     0},

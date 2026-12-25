@@ -64,15 +64,19 @@ struct iftu_framebuf {
 	uint32_t pitch;
 };
 
-/* Field names as in the vitasdk SceIftuCscParams */
+/*
+ * The vitasdk SceIftuCscParams. Components 0, 1 and 2 are R, G and B or Y, Cb
+ * and Cr. The offset is added after the matrix for a source in RGB, and
+ * subtracted before it for one in YCbCr, which has no clamp.
+ */
 struct iftu_csc_params {
-	uint32_t post_add_0;	     /* 10-bit integer, plane 0 */
-	uint32_t post_add_1_2;	     /* 10-bit integer, planes 1 and 2 */
-	uint32_t post_clamp_max_0;   /* 10-bit integer, plane 0 */
-	uint32_t post_clamp_min_0;   /* 10-bit integer, plane 0 */
-	uint32_t post_clamp_max_1_2; /* 10-bit integer, planes 1 and 2 */
-	uint32_t post_clamp_min_1_2; /* 10-bit integer, planes 1 and 2 */
-	uint32_t ctm[3][3];	     /* S3.9 fixed point format */
+	uint32_t offset_0;	/* 10-bit integer, component 0 */
+	uint32_t offset_1_2;	/* 10-bit integer, components 1 and 2 */
+	uint32_t clamp_max_0;	/* 10-bit integer, component 0 */
+	uint32_t clamp_min_0;	/* 10-bit integer, component 0 */
+	uint32_t clamp_max_1_2; /* 10-bit integer, components 1 and 2 */
+	uint32_t clamp_min_1_2; /* 10-bit integer, components 1 and 2 */
+	uint32_t ctm[3][3];	/* [out][in], S3.9 fixed point format */
 };
 
 /* Blending modes for iftu_bus_alpha_blending_control() */
