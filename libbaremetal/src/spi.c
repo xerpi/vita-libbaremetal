@@ -28,13 +28,19 @@
 /* CONTROL bits, the others cannot be written */
 #define SPI_CONTROL_MASTER BIT(0) /* Drive the clock, else the device does */
 /*
- * Likely clock polarity and phase, which one is which is not known. Both at 0
- * and both at 1 read syscon right, only one of them does not.
+ * The usual SPI modes. With both at 0 and both at 1 the input is taken at the rising edge,
+ * with one of them at the falling edge. PHASE takes it at the second edge, with POLARITY the
+ * clock is high between transfers.
  */
-#define SPI_CONTROL_CLOCK_MASK GENMASK(17, 16)
+#define SPI_CONTROL_CLOCK_PHASE	   BIT(16)
+#define SPI_CONTROL_CLOCK_POLARITY BIT(17)
 
-#define SPI_CLOCK_DIV_MASK   GENMASK(2, 0)
-#define SPI_CLOCK_DIV_UNK_31 BIT(31) /* Can be written, no effect found */
+#define SPI_CLOCK_DIV_MASK	  GENMASK(2, 0)
+/*
+ * Take the input one period of the 48 MHz later (21 ns), with any divider. For a device that
+ * answers late: the motion sensor can only be read at 12 MHz with it.
+ */
+#define SPI_CLOCK_DIV_SAMPLE_LATE BIT(31)
 
 #define SPI_RX_TRIGGER_MASK GENMASK(7, 0) /* 0 is off */
 
