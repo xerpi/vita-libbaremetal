@@ -26,14 +26,15 @@
 #define SUB_LCD_REG_LINES	0x00C /* Bits 12:0, 28:16 for a second field */
 #define SUB_LCD_REG_START	0x010 /* The clock has to be 1 */
 /* The picture. First and last in the upper and the lower half, 1 is the first */
-#define SUB_LCD_REG_PICTURE_CLOCKS 0x014
-#define SUB_LCD_REG_PICTURE_LINES  0x01C
-/* Likely the picture of a second field, and the two sync signals */
-#define SUB_LCD_REG_UNK_018	   0x018
-#define SUB_LCD_REG_UNK_020	   0x020
-#define SUB_LCD_REG_UNK_024	   0x024 /* Up to 0x040 */
-#define SUB_LCD_REG_UNK_048	   0x048 /* Read only, 1 while it runs */
-#define SUB_LCD_REG_POSITION	   0x04C /* Read only */
+#define SUB_LCD_REG_PICTURE_CLOCKS  0x014
+#define SUB_LCD_REG_PICTURE_LINES   0x01C
+/* PICTURE_CLOCKS of every second line, only with SUB_LCD_MODE_TWO_RANGES */
+#define SUB_LCD_REG_PICTURE_CLOCKS2 0x018
+/* Likely the lines of a second field, and the two sync signals. No effect on the reads */
+#define SUB_LCD_REG_UNK_020	    0x020
+#define SUB_LCD_REG_UNK_024	    0x024 /* Up to 0x040 */
+#define SUB_LCD_REG_UNK_048	    0x048 /* Read only, 1 while it runs */
+#define SUB_LCD_REG_POSITION	    0x04C /* Read only */
 #define SUB_LCD_REG_STATUS 0x050 /* One bit for each event, write 1 to clear */
 #define SUB_LCD_REG_INTERRUPT_ENABLE 0x054 /* The same bits */
 /* Where each of the five events comes. In the order of the bits in STATUS */
@@ -44,16 +45,24 @@
 #define SUB_LCD_REG_UNK_068  0x068
 #define SUB_LCD_REG_EVENT3   0x06C
 #define SUB_LCD_REG_EVENT4   0x070
-/* Memory side */
+/*
+ * Memory side. The two buffers take turns, one frame each, so give both the same address for
+ * a single one. Each line reads LINE_BYTES and leaves out LINE_GAP bytes, and after
+ * MEMORY_LINES lines it starts again at the address of BUFFER. The reads do not start again
+ * with a frame, so the picture in memory has to have as many bytes as the one on the bus:
+ * 4 bytes for each 12 clocks of PICTURE_CLOCKS, twice that with each of FORMAT_32_BPP and
+ * LAYER_FULL_WIDTH.
+ */
 #define SUB_LCD_REG_ADDRESS0 0x100
 #define SUB_LCD_REG_ADDRESS1 0x104
-/* They change how far the reads go in a frame, the units are not known. 16 bits */
-#define SUB_LCD_REG_UNK_108  0x108
-#define SUB_LCD_REG_UNK_10C  0x10C
-#define SUB_LCD_REG_UNK_110  0x110
-#define SUB_LCD_REG_FORMAT   0x114
-#define SUB_LCD_REG_BUFFER   0x118     /* Read only, bit 0 */
-#define SUB_LCD_REG_FLIP     0x11C     /* Bit 0, 0 again once it is taken */
+#define SUB_LCD_REG_LINE_BYTES	 0x108 /* 16 bits each */
+#define SUB_LCD_REG_MEMORY_LINES 0x10C
+#define SUB_LCD_REG_LINE_GAP	 0x110
+#define SUB_LCD_REG_FORMAT	 0x114
+/* Read only, bit 0, 0 once the picture is read to its end */
+#define SUB_LCD_REG_READ_BUSY	 0x118
+/* The one that is read. A write of 1 swaps them at once */
+#define SUB_LCD_REG_BUFFER	 0x11C
 #define SUB_LCD_REG_READ_ADDRESS 0x120 /* Read only, moves with the reads */
 #define SUB_LCD_REG_UNK_124	 0x124 /* Read only, 3 while it reads memory */
 #define SUB_LCD_REG_UNK_128	 0x128 /* Bits 2:0 */
@@ -61,15 +70,14 @@
 #define SUB_LCD_REG_BACKGROUND	 0x130 /* Likely, 24 bits */
 #define SUB_LCD_REG_UNK_134	 0x134 /* Bits 2:0 */
 
-/*
- * 1 and 3 run, also with bit 3. 0 stops it. All values with bit 0 off or with bit 2 on
- * give no frames.
- */
-#define SUB_LCD_CONTROL_RUN BIT(0)
+/* 0 stops it. All values with bit 0 off or with bit 2 on give no frames, bit 3 does nothing */
+#define SUB_LCD_CONTROL_RUN  BIT(0)
+/* With RUN: start together with the next frame of DSI1. It waits for ever if that is off */
+#define SUB_LCD_CONTROL_SYNC BIT(1)
 
-#define SUB_LCD_MODE_SINGLE BIT(0) /* Stop after one frame */
-#define SUB_LCD_MODE_UNK_1  BIT(1)
-#define SUB_LCD_MODE_UNK_8  BIT(8)
+#define SUB_LCD_MODE_SINGLE	BIT(0) /* Stop after one frame */
+#define SUB_LCD_MODE_UNK_1	BIT(1)
+#define SUB_LCD_MODE_TWO_RANGES BIT(8) /* See PICTURE_CLOCKS2 */
 
 #define SUB_LCD_LOW_MASK  GENMASK(12, 0)  /* Clock in the line, or last */
 #define SUB_LCD_HIGH_MASK GENMASK(28, 16) /* Line, or first */
@@ -87,6 +95,7 @@
 
 #define SUB_LCD_LAYER_ENABLE \
 	BIT(0) /* 0 shows the background and reads no memory */
-#define SUB_LCD_LAYER_UNK_1 BIT(1) /* Twice the bytes in a frame */
+/* Twice the bytes in a line, likely 3 clocks for a pixel in place of 6 */
+#define SUB_LCD_LAYER_FULL_WIDTH BIT(1)
 
 #endif
