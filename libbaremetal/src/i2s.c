@@ -32,16 +32,19 @@
 
 #define I2S_REG_CONTROL		0x04 /* Reads 0 */
 #define I2S_REG_STATE		0x08 /* Read only */
-#define I2S_REG_UNK_0C		0x0C /* Read only, 0x101 */
+#define I2S_REG_STARTED		0x0C /* Read only, the start bits of CONTROL */
 #define I2S_REG_FORMAT		0x10
 #define I2S_REG_STATUS		0x14
 #define I2S_REG_CLOCK		0x18
 #define I2S_REG_TRANSFER_MODE	0x20
 #define I2S_REG_TRANSFER_ENABLE 0x24
 #define I2S_REG_ERROR_POSITION	0x28 /* Read only, see below */
-/* Read only, 1 after a reset and 0 once the port is set up. Also 0xDC and 0xF4 */
+/* Read only, always 0 so far. Also 0xDC and 0xF4 */
 #define I2S_REG_UNK_D8		0xD8
-/* 0xE0 to 0xF0 change neither the rate nor the samples. Bits 9:0 can be written */
+/*
+ * 0xE0 to 0xF0 change neither the rate, the samples nor another word, before the start or
+ * after it. Bits 9:0 can be written
+ */
 #define I2S_REG_UNK_E0		0xE0
 #define I2S_REG_UNK_E4		0xE4 /* Bits 19:0 */
 #define I2S_REG_UNK_E8		0xE8 /* Bits 25:16 and 9:0 */
@@ -50,10 +53,18 @@
 #define I2S_REG_FRAME_MODE	0xF8
 #define I2S_REG_DATA		0x100
 
-#define I2S_CONTROL_START BIT(0)
-#define I2S_CONTROL_STOP  BIT(8) /* Likely, written in front of a start */
+/*
+ * Both are written once, in any order, and stay until a reset of the port. A port that
+ * gives the clock only needs START_CLOCK, one that moves data needs both.
+ */
+#define I2S_CONTROL_START_DATA	BIT(0)
+#define I2S_CONTROL_START_CLOCK BIT(8)
 
-#define I2S_STATE_RUNNING BIT(1) /* The port is started and has a clock */
+/*
+ * STATE has the start bits too. RUNNING: both are set, TRANSFER_ENABLE is on and there is
+ * a clock.
+ */
+#define I2S_STATE_RUNNING BIT(1)
 
 /*
  * Bits of a sample, 1 to 15. 0 and 16 to 31 are 16 bits. A shorter sample is in the high
@@ -152,7 +163,7 @@ void i2s_start(enum i2s_port port)
 
 	write32(I2S_FORMAT_DEFAULT, info->base + I2S_REG_FORMAT);
 	write32(0, info->base + I2S_REG_FRAME_MODE);
-	write32(I2S_CONTROL_STOP, info->base + I2S_REG_CONTROL);
+	write32(I2S_CONTROL_START_CLOCK, info->base + I2S_REG_CONTROL);
 	if (info->request) {
 		write32(FIELD_PREP(I2S_CLOCK_UNK_2_0_MASK, 1),
 			info->base + I2S_REG_CLOCK);
@@ -160,7 +171,7 @@ void i2s_start(enum i2s_port port)
 			info->base + I2S_REG_TRANSFER_ENABLE);
 		write32(I2S_TRANSFER_MODE_DMA,
 			info->base + I2S_REG_TRANSFER_MODE);
-		write32(I2S_CONTROL_START, info->base + I2S_REG_CONTROL);
+		write32(I2S_CONTROL_START_DATA, info->base + I2S_REG_CONTROL);
 	}
 	dsb();
 }
