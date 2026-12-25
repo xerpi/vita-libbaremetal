@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef SPDIF_REGS_H
-#define SPDIF_REGS_H
-
+#include "spdif.h"
+#include "pervasive.h"
+#include "timer.h"
 #include "utils.h"
 
 /*
@@ -48,4 +48,57 @@
 #define SPDIF_TRANSMIT_RATE_DIVIDER_4	 2
 #define SPDIF_TRANSMIT_RATE_DIVIDER_6	 3
 
-#endif
+#define SPDIF_RESET_US 5
+
+/* A block of 64 frames */
+#define SPDIF_BLOCK_SIZE 256
+
+/* What CONFIG_CONTROL gets around the write of the CONFIG words, unknown bits */
+#define SPDIF_CONFIG_CONTROL_WRITE 0x00000001
+#define SPDIF_CONFIG_CONTROL_DONE  0x00400000
+#define SPDIF_CONFIG_CONTROL_START 0x80400000
+
+#define SPDIF_CONFIG_COUNT    18
+/* The only word that is not 0 */
+#define SPDIF_CONFIG_12_VALUE 0x001F0040
+
+void spdif_start(void)
+{
+	pervasive_spdif_clock_enable();
+	pervasive_spdif_reset_enable();
+	udelay(SPDIF_RESET_US);
+	pervasive_spdif_reset_disable();
+
+	write32(SPDIF_CONFIG_CONTROL_WRITE,
+		SPDIF_BASE + SPDIF_REG_CONFIG_CONTROL);
+	write32(FIELD_PREP(SPDIF_TRANSMIT_RATE_DIVIDER_MASK,
+			   SPDIF_TRANSMIT_RATE_DIVIDER_1),
+		SPDIF_BASE + SPDIF_REG_TRANSMIT_CONTROL);
+	write32(0, SPDIF_BASE + SPDIF_REG_CLOCK_CONTROL);
+	for (int i = 0; i < SPDIF_CONFIG_COUNT; i++) {
+		write32(i == 12 ? SPDIF_CONFIG_12_VALUE : 0,
+			SPDIF_BASE + SPDIF_REG_CONFIG(i));
+	}
+	write32(SPDIF_CONFIG_CONTROL_DONE,
+		SPDIF_BASE + SPDIF_REG_CONFIG_CONTROL);
+	write32(0, SPDIF_BASE + SPDIF_REG_CONTROL);
+	write32(SPDIF_CONFIG_CONTROL_START,
+		SPDIF_BASE + SPDIF_REG_CONFIG_CONTROL);
+	write32(1, SPDIF_BASE + SPDIF_REG_OUTPUT_ENABLE);
+	dsb();
+}
+
+void spdif_stop(void)
+{
+	pervasive_spdif_reset_enable();
+	pervasive_spdif_clock_disable();
+}
+
+struct dmac_device spdif_get_dmac_device(void)
+{
+	return (struct dmac_device){
+		.address = (uint32_t)(SPDIF_BASE + SPDIF_REG_DATA),
+		.request = DMAC4_REQUEST_SPDIF,
+		.block_size = SPDIF_BLOCK_SIZE,
+	};
+}
