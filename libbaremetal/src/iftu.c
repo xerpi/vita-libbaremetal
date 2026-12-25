@@ -77,11 +77,12 @@
 #define IFTU_PLANE_OUTPUT_BYTES		   0x030 /* 4 for each output pixel */
 
 /* Write 0 to clear. The ERROR bits are allowed by ERROR_INT_ENABLE */
-#define IFTU_PLANE_INT_STATUS	      0x040
-#define IFTU_PLANE_INT_STATUS_DONE    BIT(0) /* Frame or conversion */
-/* IFTU2 waits, see BANK_DST_STEPS. It needs no enable bit */
-#define IFTU_PLANE_INT_STATUS_STEP    BIT(2)
-#define IFTU_PLANE_INT_STATUS_ERROR_0 BIT(8) /* With bit 11, a plane stopped */
+#define IFTU_PLANE_INT_STATUS	       0x040
+#define IFTU_PLANE_INT_STATUS_DONE     BIT(0) /* Frame or conversion */
+/* It waits, see BANK_SRC_STEPS and BANK_DST_STEPS. They need no enable bit */
+#define IFTU_PLANE_INT_STATUS_SRC_STEP BIT(1)
+#define IFTU_PLANE_INT_STATUS_DST_STEP BIT(2)
+#define IFTU_PLANE_INT_STATUS_ERROR_0  BIT(8) /* With bit 11, a plane stopped */
 #define IFTU_PLANE_INT_STATUS_ERROR_CONFIG BIT(9)  /* Not possible settings */
 #define IFTU_PLANE_INT_STATUS_ERROR_LATE   BIT(10) /* Pixels came too late */
 #define IFTU_PLANE_INT_STATUS_ERROR_3	   BIT(11)
@@ -118,7 +119,7 @@
 #define IFTU_PLANE_ALPHA_VALUE_MASK    GENMASK(7, 0)
 /*
  * Make one picture from two: the even lines come from FB_PADDR, the odd ones
- * from FB_PADDR_ODD. A display plane also needs BANK_FIELDS_TWO_PICTURES.
+ * from FB_PADDR_ODD. A display plane also needs BANK_SRC_STEPS_ONE_BUFFER.
  */
 #define IFTU_PLANE_TWO_PICTURES	       0x090
 #define IFTU_PLANE_TWO_PICTURES_ENABLE BIT(0)
@@ -214,28 +215,32 @@
 #define IFTU_PLANE_BANK_PIXELFMT_DECODER_MIXED 0x80140000
 #define IFTU_PLANE_BANK_PIXELFMT_DECODER_SPLIT 0x80180000
 
-#define IFTU_PLANE_BANK_SRC_WIDTH	    0x44
-#define IFTU_PLANE_BANK_WIDTH_MASK	    GENMASK(10, 4) /* In 16 pixels */
-#define IFTU_PLANE_BANK_SRC_HEIGHT	    0x48
-#define IFTU_PLANE_BANK_HEIGHT_MASK	    GENMASK(10, 3) /* In 8 rows */
-#define IFTU_PLANE_BANK_CONTROL		    0x4C
-#define IFTU_PLANE_BANK_CONTROL_DISABLE	    BIT(0)
-/* 1 and 3 stop the plane */
-#define IFTU_PLANE_BANK_FIELDS		    0x50
-#define IFTU_PLANE_BANK_FIELDS_MASK	    GENMASK(1, 0)
-#define IFTU_PLANE_BANK_FIELDS_NORMAL	    0
-#define IFTU_PLANE_BANK_FIELDS_TWO_PICTURES 2
+#define IFTU_PLANE_BANK_SRC_WIDTH	     0x44
+#define IFTU_PLANE_BANK_WIDTH_MASK	     GENMASK(10, 4) /* In 16 pixels */
+#define IFTU_PLANE_BANK_SRC_HEIGHT	     0x48
+#define IFTU_PLANE_BANK_HEIGHT_MASK	     GENMASK(10, 3) /* In 8 rows */
+#define IFTU_PLANE_BANK_CONTROL		     0x4C
+#define IFTU_PLANE_BANK_CONTROL_DISABLE	     BIT(0)
+/*
+ * For a source that is written piece by piece, on display planes and IFTU2. ENABLE:
+ * before each 16 source lines it waits with INT_STATUS_SRC_STEP until the status is
+ * cleared. A display plane stops when that comes too late. ONE_BUFFER: with ENABLE,
+ * all of them are read from the start of the source.
+ */
+#define IFTU_PLANE_BANK_SRC_STEPS	     0x50
+#define IFTU_PLANE_BANK_SRC_STEPS_ENABLE     BIT(0)
+#define IFTU_PLANE_BANK_SRC_STEPS_ONE_BUFFER BIT(1)
 /* Bytes after each row */
-#define IFTU_PLANE_BANK_SRC_ROW_PAD	    0x54
-#define IFTU_PLANE_BANK_ROW_PAD_MASK	    GENMASK(12, 4) /* In 16 bytes */
-#define IFTU_PLANE_BANK_SRC_ROW_PAD_1_2	    0x58 /* In colour planes 1 and 2 */
-#define IFTU_PLANE_BANK_ROW_PAD_1_2_MASK    GENMASK(12, 3) /* In 8 bytes */
+#define IFTU_PLANE_BANK_SRC_ROW_PAD	     0x54
+#define IFTU_PLANE_BANK_ROW_PAD_MASK	     GENMASK(12, 4) /* In 16 bytes */
+#define IFTU_PLANE_BANK_SRC_ROW_PAD_1_2	     0x58 /* In colour planes 1 and 2 */
+#define IFTU_PLANE_BANK_ROW_PAD_1_2_MASK     GENMASK(12, 3) /* In 8 bytes */
 /* These get the background colour, 0 to 15 pixels or rows */
-#define IFTU_PLANE_BANK_SRC_CROP_TOP	    0x60
-#define IFTU_PLANE_BANK_SRC_CROP_BOTTOM	    0x64
-#define IFTU_PLANE_BANK_SRC_CROP_LEFT	    0x68
-#define IFTU_PLANE_BANK_SRC_CROP_RIGHT	    0x6C
-#define IFTU_PLANE_BANK_CROP_MASK	    GENMASK(3, 0)
+#define IFTU_PLANE_BANK_SRC_CROP_TOP	     0x60
+#define IFTU_PLANE_BANK_SRC_CROP_BOTTOM	     0x64
+#define IFTU_PLANE_BANK_SRC_CROP_LEFT	     0x68
+#define IFTU_PLANE_BANK_SRC_CROP_RIGHT	     0x6C
+#define IFTU_PLANE_BANK_CROP_MASK	     GENMASK(3, 0)
 
 /* Destination of IFTU2, one address per colour plane as for the source */
 #define IFTU_PLANE_BANK_DST_PADDR0	     0x80
@@ -246,10 +251,9 @@
 #define IFTU_PLANE_BANK_DST_WIDTH	     0xA4
 #define IFTU_PLANE_BANK_DST_HEIGHT	     0xA8
 /*
- * IFTU2 only, for somebody who takes the picture piece by piece, like an encoder.
- * ENABLE: before each 16 destination lines it waits with INT_STATUS_STEP until the
- * status is cleared. ONE_BUFFER: with ENABLE, all of them go to the start of the
- * destination, so it only needs room for 16 lines.
+ * The same for the destination of IFTU2: with ENABLE it waits with
+ * INT_STATUS_DST_STEP before it writes the next 16 lines, with ONE_BUFFER the
+ * destination only needs room for these.
  */
 #define IFTU_PLANE_BANK_DST_STEPS	     0xB0
 #define IFTU_PLANE_BANK_DST_STEPS_ENABLE     BIT(0)
