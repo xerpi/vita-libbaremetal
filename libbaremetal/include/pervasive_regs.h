@@ -535,14 +535,20 @@ enum pervasive_dev {
 #define PERVASIVE_USB_PHY_CONFIG0_TUNE_ENABLE	 BIT(31)
 #define PERVASIVE_MISC_REG_USB_PHY_CONFIG1(port) (0x15C + 4 * (port))
 #define PERVASIVE_USB_PHY_CONFIG1_MASK		 GENMASK(15, 0)
-#define PERVASIVE_USB_PHY_CONFIG1_NOT_READY BIT(7) /* It never gets ready */
+#define PERVASIVE_USB_PHY_CONFIG1_NOT_READY  BIT(7) /* It never gets ready */
 /* With it bus 2 also connects with 4 in TUNE */
-#define PERVASIVE_USB_PHY_CONFIG1_UNK_15    BIT(15)
-#define PERVASIVE_MISC_REG_UNK_170	    0x170 /* 6 bits */
-#define PERVASIVE_MISC_REG_UNK_174	    0x174 /* 6 bits */
-#define PERVASIVE_MISC_REG_UNK_178	    0x178 /* 6 bits */
+#define PERVASIVE_USB_PHY_CONFIG1_UNK_15     BIT(15)
+/*
+ * Length of a USB frame of the EHCI hosts, like FLADJ of the EHCI specification: 8 micro
+ * frames have 59488 + 16 * n bit times, 60000 with 0x20, the value after a reset. The order
+ * is bus 0, 2, 1. A write counts at once.
+ */
+#define PERVASIVE_MISC_REG_USB0_FRAME_LENGTH 0x170
+#define PERVASIVE_MISC_REG_USB2_FRAME_LENGTH 0x174
+#define PERVASIVE_MISC_REG_USB1_FRAME_LENGTH 0x178
+#define PERVASIVE_MISC_USB_FRAME_LENGTH_MASK GENMASK(5, 0)
 /* 2 bits per bus, PERVASIVE_USB_PORT_CONTROL_* */
-#define PERVASIVE_MISC_REG_USB_PORT_CONTROL 0x17C
+#define PERVASIVE_MISC_REG_USB_PORT_CONTROL  0x17C
 #define PERVASIVE_MISC_USB_PORT_CONTROL_MASK(port) (3U << (2 * (port)))
 
 #define PERVASIVE_MISC_REG_UNK_180    0x180 /* 0x10 or 0x1030, by the board */
