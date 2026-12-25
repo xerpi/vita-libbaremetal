@@ -12,6 +12,66 @@ enum iftu_bus {
 };
 
 /*
+ * What happens to a picture. The numbers are register offsets in the block of a
+ * plane, b+ is an offset in its bank (0x200 or 0x300).
+ *
+ *   DRAM: colour planes 0 to 2 at b+00 b+04 b+08, for the odd lines of two half
+ *         pictures (0x090 = 1) at b+20 b+24 b+28
+ *     |
+ *     v
+ *   FETCH    format b+40, size b+44 b+48, bytes after a row b+54 b+58
+ *     |      burst length and reads at a time 0x058
+ *     v
+ *   CROP     top, bottom, left and right b+60 to b+6C, these pixels get the
+ *     |      background colour 0x080 to 0x088
+ *     v
+ *   SCALE    step b+C0 b+C4, start b+D0 b+D4, nearest or bilinear 0x180. Cb
+ *     |      and Cr of 4:2:0 and 4:2:2 are always bilinear. The step is
+ *     |      source / output in 16.16, from 0x4000 (4 times larger, IFTU2:
+ *     |      0x2000) to 0x7FFFF, a smaller one stops the plane
+ *     v
+ *   PLACE    position b+C8 b+CC, output size b+A4 b+A8, the background colour
+ *     |      is around the picture
+ *     |
+ *     +---------------------+----------------------+
+ *     | source: plain RGB   | source: _MULT, YCbCr | source and output of
+ *     | output: _MULT, YCbCr| output: plain RGB    | the same kind
+ *     v                     v                      |
+ *   CSC RGB               CSC YCBCR                |
+ *   0x130 to 0x168        0x104 to 0x12C           | no matrix
+ *   matrix, + offset,     - offset, matrix,        |
+ *   clamp                 clamp to 0 to 3FF        |
+ *     |                     |                      |
+ *     +---------------------+----------------------+
+ *     |      output format b+A0
+ *     v
+ *   BLEND    A * factor A + B * factor B, on with bit 0 of the control page
+ *     |      0x04, factors in its 0x20. Alpha 0x08C, for B also the one of each
+ *     |      pixel (0x0A0)
+ *     v
+ *   DSI head
+ *
+ * IFTU2 has the same steps up to the output format and writes to the DRAM at
+ * b+80 b+84 b+88 instead, with 0x08C as the alpha.
+ *
+ * All steps work with 10 bits. Smaller source values get their high bits again
+ * as the low ones, smaller output values lose the low bits:
+ *
+ *   p = n * step + start * 256             n: output pixel, p: 16.16
+ *   p = p & ~0xFFFF                        nearest
+ *   q = p, (p - 0x8000) >> 1               Cb and Cr with half the samples
+ *   i = q + 0x80, x = i >> 16, f = i >> 8 & 0xFF
+ *   ((a * (256 - f) + b * f) * (256 - g) +
+ *    (c * (256 - f) + d * f) * g) >> 16    a, b: x and x + 1, c, d: next line
+ *   (m0 * v0 + m1 * v1 + m2 * v2 + 256) >> 9     matrix, 512 is 1.0
+ *   w = alpha + (alpha >> 7), 256 - w      factors alpha and 1 - alpha
+ *   (A * wa + B * wb) >> 8                 blending, at most 0x3FF
+ *
+ * Cb and Cr that are copied from one 4:2:0 or 4:2:2 picture to another with the
+ * same size do not go through the filter.
+ */
+
+/*
  * The two display planes of a bus, B is on top of A. The colour planes of a
  * picture (Y, Cb and Cr) have numbers and are always called colour planes.
  */
@@ -71,7 +131,8 @@ struct iftu_framebuf {
 /*
  * The vitasdk SceIftuCscParams. Components 0, 1 and 2 are R, G and B or Y, Cb
  * and Cr. The offset is added after the matrix for a source in RGB, and
- * subtracted before it for one in YCbCr, which has no clamp.
+ * subtracted before it for one in YCbCr. The clamp fields are only used for a
+ * source in RGB, the other result is always clamped to 0 to 0x3FF.
  */
 struct iftu_csc_params {
 	uint32_t offset_0;	/* 10-bit integer, component 0 */
