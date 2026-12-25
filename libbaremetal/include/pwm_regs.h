@@ -12,8 +12,8 @@
 #define PWM_BASE(n) ((void *)(0xE20C0000 + (n) * 0x20))
 
 #define PWM_REG_CONTROL	    0x00
-#define PWM_REG_PERIOD	    0x04 /* In clocks, 16 bits, not minus 1 */
-#define PWM_REG_DUTY	    0x08 /* Clocks of the high time, 16 bits */
+#define PWM_REG_PERIOD	    0x04 /* In divided clocks, 16 bits, not minus 1 */
+#define PWM_REG_DUTY	    0x08 /* Divided clocks of the high time, 16 bits */
 #define PWM_REG_PERIOD_USED 0x0C /* Read only, the values that run now */
 #define PWM_REG_DUTY_USED   0x10 /* Read only */
 
@@ -27,7 +27,10 @@
 /* Likely the level of the output while the duty is 0, and while the period is 0 */
 #define PWM_CONTROL_LEVEL_NO_DUTY   BIT(8)
 #define PWM_CONTROL_LEVEL_NO_PERIOD BIT(9)
-/* Read only, purpose unknown. All 1 once it runs, 0 again soon after it is off */
-#define PWM_CONTROL_UNK_19_16_MASK  GENMASK(19, 16)
+/*
+ * Divides the Sys Clock before it is counted, minus 1. It is locked while ENABLE is 1. The
+ * write that sets ENABLE can still change it.
+ */
+#define PWM_CONTROL_DIVIDER_MASK    GENMASK(19, 16)
 
 #endif
