@@ -13,7 +13,8 @@
  * nothing we could measure changes with it. Registers that are not here read 0.
  *
  * All rates are without the spread spectrum of the clock generator, see
- * clockgen.c. With it, all clocks made from the 37 MHz are up to 1.5 % slower.
+ * clockgen.c. With it, all clocks made from the 37 MHz are slower by half of its value on
+ * average, up to 1.5 %.
  *
  * The clocks come from the clock generator, a chip outside of the SoC:
  *
@@ -510,8 +511,8 @@ enum pervasive_dev {
 
 /*
  * USB PHY of the 3 buses. With TUNE_ENABLE the TUNE field is used. As a host it breaks
- * the high speed link with 2 to 15 on bus 2 and 6 to 15 on bus 0. All other bits
- * change nothing that can be seen. NOT_READY only counts when the port starts.
+ * the high speed link with 2 to 15 on bus 2 and 6 to 15 on bus 0. NOT_READY only counts
+ * when the port starts. The UNK bits change nothing that can be seen, but for UNK_15.
  */
 #define PERVASIVE_MISC_REG_USB_PHY_CONFIG0(port) (0x150 + 4 * (port))
 #define PERVASIVE_USB_PHY_CONFIG0_TUNE_MASK	 GENMASK(4, 0)
@@ -615,17 +616,17 @@ enum pervasive_dev {
 #define PERVASIVE2_REG_VENEZIA_RANGE_MODE     0x344
 #define PERVASIVE2_RANGE_MASK		      GENMASK(31, 18)
 #define PERVASIVE2_RANGE_MODE_BLOCK	      0 /* The ranges are blocked */
-#define PERVASIVE2_RANGE_MODE_ALLOW	      1 /* All but the ranges is */
+#define PERVASIVE2_RANGE_MODE_ALLOW    1 /* Only the ranges are allowed */
 /* The last access that was blocked. n is a part of Vip */
-#define PERVASIVE2_REG_VIP_BLOCKED(n)	      (0x248 + 12 * (n))
-#define PERVASIVE2_VIP_BAP		      0
-#define PERVASIVE2_VIP_VDPD		      1
-#define PERVASIVE2_VIP_VDPM		      2
-#define PERVASIVE2_REG_VENEZIA_BLOCKED	      0x348
+#define PERVASIVE2_REG_VIP_BLOCKED(n)  (0x248 + 12 * (n))
+#define PERVASIVE2_VIP_BAP	       0
+#define PERVASIVE2_VIP_VDPD	       1
+#define PERVASIVE2_VIP_VDPM	       2
+#define PERVASIVE2_REG_VENEZIA_BLOCKED 0x348
 /* Words of the two */
-#define PERVASIVE2_BLOCKED_STATUS	      0x0 /* Bit 0, write 0 to clear */
-#define PERVASIVE2_BLOCKED_COMMAND	      0x4 /* BUS_ERROR_COMMAND_* */
-#define PERVASIVE2_BLOCKED_ADDRESS	      0x8
+#define PERVASIVE2_BLOCKED_STATUS      0x0 /* Bit 0, write 0 to clear */
+#define PERVASIVE2_BLOCKED_COMMAND     0x4 /* BUS_ERROR_COMMAND_* */
+#define PERVASIVE2_BLOCKED_ADDRESS     0x8
 
 /*
  * Where the areas of Venezia are in memory. It takes these words when it starts, a

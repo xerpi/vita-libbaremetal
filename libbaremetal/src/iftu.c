@@ -309,7 +309,8 @@ static uint32_t iftu_row_bytes_1_2(enum iftu_pixelformat pixelformat,
 
 /*
  * A matrix is only used between an RGB and a YCbCr format: csc_rgb on the way to
- * YCbCr, csc_ycbcr on the way to RGB. So the output is of the other kind.
+ * YCbCr, csc_ycbcr on the way to RGB. So RGB goes out as YCbCr, and the YCbCr formats
+ * with less chroma go out as RGB. The ones with 32 bits a pixel stay as they are.
  */
 static enum iftu_pixelformat iftu_output_format(
 	enum iftu_pixelformat pixelformat)

@@ -201,8 +201,9 @@
  * as measured, in link clocks. Two of them are a byte on a lane.
  */
 #define DSI_REG_STARTCNTRL     0x804
-#define DSI_STARTCNTRL_START   1     /* Starts the PPI-TX */
-#define DSI_REG_PHY_STATUS     0x808 /* Read only, always 1 */
+/* Starts the PPI-TX, no picture without it. Does nothing on a port that runs */
+#define DSI_STARTCNTRL_START   1
+#define DSI_REG_PHY_STATUS     0x808 /* Read only, 1 once it is started */
 #define DSI_REG_LINEINITCNT    0x810 /* n */
 #define DSI_REG_LPTXTIMECNT    0x814 /* n + 1, half of a bit in low power */
 /* 15:8 zero, 2 * n. 7:0 prepare, n. Only when the clock lane stops */
