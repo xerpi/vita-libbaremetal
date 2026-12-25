@@ -12,6 +12,10 @@
  * The four hosts of the SoC follow version 2.00. What came with version 3.00 is not
  * there: Host Control 2, the upper bits of the divider, the preset values and the
  * 64 bit addresses. Every host repeats its registers each 0x100 bytes.
+ *
+ * It is the Arasan core of version 8.9a, as in the Xilinx Zynq-7000. The names of the
+ * bits for SPI and boot, which the specification does not have, are from the open source
+ * driver of Xilinx, sdps.
  */
 
 /* Address of an SDMA transfer */
@@ -95,6 +99,15 @@
 #define SDHCI_BLOCK_GAP_CONTINUE  BIT(1)
 #define SDHCI_BLOCK_GAP_READ_WAIT BIT(2)
 #define SDHCI_BLOCK_GAP_INTERRUPT BIT(3)
+#define SDHCI_BLOCK_GAP_SPI	  BIT(4) /* SPI mode, not tried with a card */
+/*
+ * Read the boot area of an eMMC. BOOT holds the CMD line low from the next command with
+ * data on, ALT_BOOT starts at once, for a card that got CMD0 with 0xFFFFFFFA. BOOT_ACK
+ * expects the acknowledge of the card. Not tried with a card.
+ */
+#define SDHCI_BLOCK_GAP_BOOT	  BIT(5)
+#define SDHCI_BLOCK_GAP_ALT_BOOT  BIT(6)
+#define SDHCI_BLOCK_GAP_BOOT_ACK  BIT(7)
 
 /* Which card events wake the system up */
 #define SDHCI_WAKE_UP_CONTROL 0x2B
@@ -145,6 +158,8 @@
 #define SDHCI_INT_CARD_INSERT  BIT(6)
 #define SDHCI_INT_CARD_REMOVE  BIT(7)
 #define SDHCI_INT_CARD_INT     BIT(8)
+#define SDHCI_INT_BOOT_ACK     BIT(9)  /* The card sent the acknowledge */
+#define SDHCI_INT_BOOT_END     BIT(10) /* ALT_BOOT was turned off */
 #define SDHCI_INT_ERROR	       BIT(15)
 #define SDHCI_INT_TIMEOUT      BIT(16)
 #define SDHCI_INT_CRC	       BIT(17)
@@ -176,8 +191,8 @@
 
 /*
  * What the host can do, read only. All four hosts read 0x6DEF30B0: 48 MHz base and
- * timeout clock, ADMA2, SDMA, high speed, suspend, 3.3 V, 1.8 V and an 8 bit bus.
- * The block size reads 3, which the specification does not have.
+ * timeout clock, ADMA2, SDMA, high speed, suspend, 3.3 V, 1.8 V, an 8 bit bus and SPI.
+ * The block size reads 3, 4096 bytes, which the specification does not have.
  */
 #define SDHCI_CAPABILITIES     0x40
 #define SDHCI_TIMEOUT_CLK_MASK GENMASK(5, 0)
@@ -193,8 +208,10 @@
 #define SDHCI_CAN_VDD_330      BIT(24)
 #define SDHCI_CAN_VDD_300      BIT(25)
 #define SDHCI_CAN_VDD_180      BIT(26)
+#define SDHCI_CAN_INT_MODE     BIT(27) /* Interrupts between blocks */
 #define SDHCI_CAN_64BIT	       BIT(28)
-#define SDHCI_CAN_ASYNC_INT    BIT(29)
+#define SDHCI_CAN_SPI	       BIT(29)
+#define SDHCI_CAN_SPI_BLOCKS   BIT(30)
 
 /* Reads 1: 4 mA at 3.3 V, the other voltages are not given */
 #define SDHCI_MAX_CURRENT	   0x48
@@ -213,6 +230,18 @@
 #define SDHCI_ADMA_ERROR_STATE_MASK GENMASK(1, 0)
 #define SDHCI_ADMA_ERROR_LENGTH	    BIT(2)
 #define SDHCI_ADMA_ADDRESS	    0x58
+
+/*
+ * The data timeout with BLOCK_GAP_ALT_BOOT in clocks of the card, 32 bits. Version 3 has
+ * the preset values here.
+ */
+#define SDHCI_BOOT_TIMEOUT 0x60
+
+/*
+ * 8 bits, likely SPI_INT_SUPPORT of the Zynq-7000: a card in SPI mode can raise its
+ * interrupt also without its chip select
+ */
+#define SDHCI_SPI_INT_SUPPORT 0xF0
 
 /* Which slots have an interrupt, 16 bits */
 #define SDHCI_SLOT_INT_STATUS 0xFC
