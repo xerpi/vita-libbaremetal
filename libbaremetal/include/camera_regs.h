@@ -14,45 +14,90 @@
  *
  * Start: the receiver with ENABLE, RECEIVE and the camera first, then the words of the
  * interface, OUTPUT_ENABLE and START. INPUT_FORMAT is only safe to change while the
- * interface is stopped. If it stays busy after STOP, only the reset of the port helps.
+ * interface is stopped. STOP waits for the end of the picture. If the interface stays busy
+ * after it, only the reset of the port helps.
+ *
+ * The receiver needs a fast enough camera bus. That camera gives good packets with 133.2 MHz
+ * and more, and none with 83.25 MHz.
  */
 #define CSI_BASE(n) ((void *)(0xE3050000 + (n) * 0x10000))
 #define CIF_BASE(n) ((void *)(0xE3020000 + (n) * 0x10000))
 
+/* The first two were measured on port 1 */
+#define CSI_INTERRUPT(n)       (160 + 2 * (n)) /* Packets and READY */
+#define CSI_ERROR_INTERRUPT(n) (161 + 2 * (n)) /* ERRORS and PACKET_ERRORS */
+#define CIF_INTERRUPT(n)       (166 + 2 * (n))
+
 /* Receiver */
-#define CSI_REG_ENABLE	0x000 /* Bit 0 */
-#define CSI_REG_UNK_004 0x004 /* Bit 0 */
-#define CSI_REG_RECEIVE 0x008 /* Bit 0, after ENABLE, first off at the end */
-#define CSI_REG_UNK_00C 0x00C /* Bit 0 */
+#define CSI_REG_ENABLE	 0x000 /* Bit 0 */
+/*
+ * Bit 0. 0 takes the packets of all virtual channels as channel 0. With 1 channel 1 has its
+ * own events, and 2 and 3 give CSI_ERROR_CHANNEL.
+ */
+#define CSI_REG_CHANNELS 0x004
+#define CSI_REG_RECEIVE	 0x008 /* Bit 0, after ENABLE, first off at the end */
+#define CSI_REG_UNK_00C	 0x00C /* Bit 0 */
 /* Changes all the time while packets arrive, also 0x018 */
-#define CSI_REG_STATUS	0x014
-#define CSI_REG_HEADER	0x01C /* Read only, header of the last packet */
-#define CSI_REG_FRAMES	0x020 /* Read only, bits 31:16 count the frames */
-#define CSI_REG_UNK_028 0x028 /* 32 bits, all 1 after a reset */
-#define CSI_REG_UNK_02C 0x02C /* The same */
-/* More bits with a wrong TIMING, 0 after any write */
-#define CSI_REG_ERRORS	0x054
-#define CSI_REG_UNK_060 0x060	       /* Bits 15:8 and 3:0 */
-#define CSI_REG_UNK_064 0x064	       /* Bits 26, 20, 18, 14, 10 and 2:0 */
-#define CSI_REG_UNK_068 0x068	       /* Bits 1:0 */
-#define CSI_REG_UNK_070 0x070	       /* As 0x060 */
-#define CSI_REG_UNK_074 0x074	       /* As 0x064 */
-#define CSI_REG_UNK_078 0x078	       /* As 0x068 */
-#define CSI_REG_UNK_080 0x080	       /* Bit 0 */
-#define CSI_REG_UNK_084 0x084	       /* Bits 11, 9, 8 and 6:0 */
-#define CSI_REG_UNK_088 0x088	       /* Bits 12:8 and 4:0 */
-#define CSI_REG_INTERRUPT_ENABLE 0x08C /* Bits 22:20, 18:16 and 2:0 */
+#define CSI_REG_STATUS	 0x014
+#define CSI_REG_HEADER	 0x01C /* Read only, header of the last packet */
+#define CSI_REG_FRAMES	 0x020 /* Read only, bits 31:16 count the frames */
+#define CSI_REG_UNK_028	 0x028 /* 32 bits, all 1 after a reset */
+#define CSI_REG_UNK_02C	 0x02C /* The same */
+/*
+ * Events, write 1 to clear. SHORT_PACKETS has BIT(type) for each type that arrives, and
+ * LONG_PACKETS BIT(type - 0x10). READY is bit 0, it comes with the first end of a frame after
+ * RECEIVE. UNK_038 are bits 1:0, never seen.
+ */
+#define CSI_REG_SHORT_PACKETS(channel)	      (0x030 + 0x10 * (channel))
+#define CSI_REG_LONG_PACKETS(channel)	      (0x034 + 0x10 * (channel))
+#define CSI_REG_UNK_038(channel)	      (0x038 + 0x10 * (channel))
+#define CSI_REG_READY			      0x050
+#define CSI_REG_ERRORS			      0x054
+#define CSI_REG_PACKET_ERRORS		      0x058
+/*
+ * Interrupt enables of the events, the same bits. LONG_PACKETS has the types that the port
+ * takes: 0x10 to 0x12, 0x1A, 0x1E, 0x22, 0x24 and 0x2A.
+ */
+#define CSI_REG_SHORT_PACKETS_ENABLE(channel) (0x060 + 0x10 * (channel))
+#define CSI_REG_LONG_PACKETS_ENABLE(channel)  (0x064 + 0x10 * (channel))
+#define CSI_REG_UNK_068(channel)	      (0x068 + 0x10 * (channel))
+#define CSI_REG_READY_ENABLE		      0x080
+#define CSI_REG_ERRORS_ENABLE		      0x084
+#define CSI_REG_PACKET_ERRORS_ENABLE	      0x088
+#define CSI_REG_UNK_08C 0x08C /* Bits 22:20, 18:16 and 2:0 */
 /*
  * Bits 7:0, 0x15 after a reset. Packets arrive with 0x08 to 0x20, with other values none.
  * Likely the settle time of the lanes.
  */
-#define CSI_REG_TIMING		 0x100
+#define CSI_REG_TIMING	0x100
 
 /* As in MIPI CSI-2, 0x1E is YCbCr422 */
-#define CSI_HEADER_DATA_TYPE_MASK  GENMASK(7, 0)
+#define CSI_HEADER_DATA_TYPE_MASK  GENMASK(5, 0)
+#define CSI_HEADER_CHANNEL_MASK	   GENMASK(7, 6)
 /* Bytes, or the number of the frame */
 #define CSI_HEADER_WORD_COUNT_MASK GENMASK(23, 8)
 #define CSI_HEADER_ECC_MASK	   GENMASK(31, 24)
+
+#define CSI_TYPE_FRAME_START 0x00
+#define CSI_TYPE_FRAME_END   0x01
+#define CSI_TYPE_LINE_START  0x02
+#define CSI_TYPE_LINE_END    0x03
+
+/* Bits 6:0, 8, 9 and 11 */
+#define CSI_ERROR_SOT	   BIT(0) /* Bad start of a packet, it is still read */
+#define CSI_ERROR_SOT_SYNC BIT(1) /* No start found, the packet is lost */
+#define CSI_ERROR_UNK_4	   BIT(4) /* Seen when the receiver is turned on */
+#define CSI_ERROR_ECC_SINGLE BIT(8)  /* The header was corrected */
+#define CSI_ERROR_ECC_MULTI  BIT(9)  /* The header is lost */
+#define CSI_ERROR_CHANNEL    BIT(11) /* Virtual channel 2 or 3 */
+
+/*
+ * Bits 4:0 for channel 0 and 12:8 for channel 1. FRAME is an end of a frame without a start,
+ * TYPE a type that the port does not take. UNK_2 was seen with bad packets.
+ */
+#define CSI_PACKET_ERROR_FRAME(channel) BIT(0 + 8 * (channel))
+#define CSI_PACKET_ERROR_UNK_2(channel) BIT(2 + 8 * (channel))
+#define CSI_PACKET_ERROR_TYPE(channel)	BIT(3 + 8 * (channel))
 
 /* Interface. The words from 0x008 to 0x0C0 can be read at + 0x100 too */
 #define CIF_REG_STOP	     0x000
