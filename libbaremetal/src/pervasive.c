@@ -1,14 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include <stddef.h>
 #include "pervasive.h"
+#include "pervasive_regs.h"
 #include "timer.h"
 #include "utils.h"
-
-#define PERVASIVE_RESET_BASE   ((void *)0xE3101000)
-#define PERVASIVE_GATE_BASE    ((void *)0xE3102000)
-#define PERVASIVE_BASECLK_BASE ((void *)0xE3103000)
-#define PERVASIVE_MISC_BASE    ((void *)0xE3100000)
-#define PERVASIVE2_BASE	       ((void *)0xE3110000)
 
 /* Buses and ports with their own registers in the misc block */
 #define PERVASIVE_USB_BUSES  3
@@ -21,86 +16,22 @@
 #define PERVASIVE_DEV_I2C(port)	 (PERVASIVE_DEV_I2C0 + (port))
 #define PERVASIVE_DEV_UART(port) (PERVASIVE_DEV_UART0 + (port))
 
-#define PERVASIVE_MISC_REG_SOC_REVISION	  0x000
-#define PERVASIVE_MISC_REG_USB_MODE(port) (0x084 + 4 * (port)) /* Bit 0 */
-#define PERVASIVE_MISC_REG_USB_PORT_CONTROL \
-	0x17C /* 2 bits per port, at port * 2 */
-#define PERVASIVE_MISC_REG_SDIF_CONFIG(port) \
-	(0x110 + 4 * (port))			       /* Bits 8 to 10 */
-#define PERVASIVE_MISC_REG_SDIF_VOLTAGE		 0x124 /* 1 << port: 1.8 V */
-#define PERVASIVE_MISC_REG_DSI0_CONTROL		 0x140
-#define PERVASIVE_MISC_REG_DSI1_CONTROL		 0x148
-#define PERVASIVE_MISC_REG_USB_PHY_CONFIG0(port) (0x150 + 4 * (port))
-#define PERVASIVE_MISC_REG_USB_PHY_CONFIG1(port) (0x15C + 4 * (port))
-#define PERVASIVE_MISC_REG_SDIF_MODE 0x310 /* 3 bits per port, at port * 8 */
-
-#define PERVASIVE_SDIF_CONFIG_MASK	   0x700
 #define PERVASIVE_SDIF_VOLTAGE_SHIFT(port) (port)
 #define PERVASIVE_SDIF_MODE_SHIFT(port)	   (8 * (port))
 #define PERVASIVE_SDIF_MODE_FIELD	   7
 
-/* The msif clock register: the bus mode clock, and the faster source */
-#define PERVASIVE_BASECLK_MSIF_CLOCK_MASK 0x3
-#define PERVASIVE_BASECLK_MSIF_FAST	  BIT(16)
-
 #define PERVASIVE_USB_PORT_CONTROL_SHIFT(port) (2 * (port))
 #define PERVASIVE_USB_PORT_CONTROL_FIELD       3
-
-#define PERVASIVE_BASECLK_REG_MSIF	    0x0B0
-#define PERVASIVE_BASECLK_REG_DSI(port)	    (0x180 - (port) * 0x80)
-#define PERVASIVE_BASECLK_REG_CEC_CLOCK_OUT 0x1D0
-
-/* Registers in each DSI pixel clock block */
-#define PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET	     0x00
-#define PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET	     0x04
-#define PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET	     0x08
-#define PERVASIVE_PIXEL_CLOCK_REG_SOURCE	     0x20
-#define PERVASIVE_PIXEL_CLOCK_REG_PLL_CONFIG	     0x24
-#define PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(n) (0x30 + 4 * (n))
-#define PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(n)	     (0x40 + 4 * (n))
-
-#define PERVASIVE2_REG_USB_PHY_READY	0xF30 /* 1 << port */
-#define PERVASIVE2_REG_USB_VBUS		0xF50 /* 1 << port */
-#define PERVASIVE2_REG_MSIF_CARD_INSERT 0xF40
-#define PERVASIVE2_REG_MSIF_INTERRUPT 0xF44 /* Bit 0 removed, bit 1 inserted */
 
 #define PERVASIVE_PIXEL_CLOCK_BASE(port) \
 	(PERVASIVE_BASECLK_BASE + PERVASIVE_BASECLK_REG_DSI(port))
 
-/* Bit 4 of the PLL configuration: the PLL is used, with these coefficients */
-#define PERVASIVE_PIXEL_CLOCK_PLL_USED 0x10
-
-/*
- * Devices in the reset and clock gate blocks, one register each, numbered
- * as in psp2ref (github.com/SKGleba/psp2ref)
- */
-enum pervasive_dev {
-	PERVASIVE_DEV_DSI0 = 32,
-	PERVASIVE_DEV_DSI1 = 33,
-	PERVASIVE_DEV_IFTU = 34,
-	PERVASIVE_DEV_USB0 = 36,
-	PERVASIVE_DEV_USB1 = 37,
-	PERVASIVE_DEV_USB2 = 38,
-	PERVASIVE_DEV_SDIF0 = 40,
-	PERVASIVE_DEV_SDIF1 = 41,
-	PERVASIVE_DEV_SDIF2 = 42,
-	PERVASIVE_DEV_SDIF3 = 43,
-	PERVASIVE_DEV_MSIF = 44,
-	PERVASIVE_DEV_GPIO = 64,
-	PERVASIVE_DEV_SPI0 = 65,
-	PERVASIVE_DEV_SPI1 = 66,
-	PERVASIVE_DEV_SPI2 = 67,
-	PERVASIVE_DEV_I2C0 = 68,
-	PERVASIVE_DEV_I2C1 = 69,
-	PERVASIVE_DEV_UART0 = 72,
-};
-
 struct pervasive_pixel_clock {
-	uint32_t pll_config;
-	uint32_t source;
-	const uint32_t *pll_coefficient; /* 3 words */
-	uint32_t divider[3];
-	double frequency;	/* MHz */
+	uint32_t input;	       /* PERVASIVE_PIXEL_CLOCK_INPUT_* */
+	uint32_t divider;      /* PERVASIVE_PIXEL_CLOCK_DIVIDER_* */
+	const uint32_t *pll_a; /* 3 words */
+	uint32_t pll_b[3];
+	double frequency;	/* PLL B / 4, in MHz */
 	double pixel_frequency; /* MHz */
 };
 
@@ -110,22 +41,16 @@ struct pervasive_pixel_clock_entry {
 };
 
 /*
- * Both PLLs of a pixel clock take the same three words:
- *   word 0: N - 1 in bits 6:0, K in bits 10:8, M - 1 in bits 22:16
- *   word 1: D in bits 2:0, P - 1 in bits 11:8
- *   word 2: does not change the frequency
- * K and D are indexes into 1, 2, 3, 4, 5, 6, 8, 10.
+ * PLL A = 27 MHz * N * K / (M * P), or 27 MHz when it is not used
+ * frequency = PLL A * N * K / (M * P) / 4, with the values of PLL B
+ * pixel frequency = frequency / divider
  *
- *   first PLL = 27 MHz * N * K / (M * P), or 27 MHz when it is not used
- *   frequency = first PLL * N * K / (M * P) / 4
- *   pixel frequency = frequency / (4, 5, 6 or 7.5), chosen with source 0 to 3
- *
- * D sits inside the loop and does not change the output. The oscillator runs
- * at input * N * K * D / M, from 770 to 1510 MHz in this table. All of this
- * was measured on a PS TV with the hardware timers.
+ * The oscillators run at input * N * K * D / M, from 770 to 1510 MHz in this table.
+ * All of this was measured on a PS TV with the hardware timers. The fields of the
+ * words are in pervasive_regs.h, the fourth word stays 0.
  */
 
-/* First PLL, shared by the clocks below */
+/* PLL A, shared by the clocks below */
 /* clang-format off */
 static const uint32_t pervasive_pll_0[3] = {0x17, 0xB01, 0x4180301};
 static const uint32_t pervasive_pll_1[3] = {0x4C074C, 0x904, 0x10180301};
@@ -155,7 +80,7 @@ static const uint32_t pervasive_pll_13[3] = {0x60063, 0xC01, 0x10000301};
 #define PERVASIVE_MHZ_2356363 235.63636, 39.27273
 #endif
 
-/* Pixel clocks: PLL setup, source, dividers, and the frequency and pixel frequency in MHz */
+/* Pixel clocks: input, divider, both PLLs, and the frequency and pixel frequency in MHz */
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1006301 = {0x10, 0, pervasive_pll_0, {0xC0060, 1, 0x10000301}, 100.73077392578125, 25.182693481445312};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1080000 = {0, 0, pervasive_pll_1, {0xF, 2, 0x4180301}, 108.0, 27.0};
 static const struct pervasive_pixel_clock pervasive_pixel_clock_1258741 = {0x10, 1, pervasive_pll_2, {0xA014F, 0x200, 0x10000301}, 125.8741226196289, 25.174823760986328};
@@ -462,39 +387,39 @@ void pervasive_dsi_set_pixel_clock(int port, int pixelclock)
 	const struct pervasive_pixel_clock *clock =
 		pervasive_find_pixel_clock(pixelclock);
 
-	/* Hold the output and the dividers in reset */
+	/* Hold the output and PLL B in reset */
 	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_OUTPUT_RESET);
-	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
-	read32(base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
+	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B_RESET);
 	dsb();
 
-	/* Set up the PLL, and let it run if this clock uses it */
-	write32(clock->pll_config, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_CONFIG);
-	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
-	read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
+	/* Choose the input, and let PLL A run if this clock uses it */
+	write32(clock->input, base + PERVASIVE_PIXEL_CLOCK_REG_INPUT);
+	write32(1, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A_RESET);
 	dsb();
 
-	if (clock->pll_config & PERVASIVE_PIXEL_CLOCK_PLL_USED) {
-		write32(clock->pll_coefficient[0],
-			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(0));
-		write32(clock->pll_coefficient[1],
-			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(1));
-		write32(clock->pll_coefficient[2],
-			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_COEFFICIENT(2));
-		write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
-		read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_RESET);
+	if (clock->input & PERVASIVE_PIXEL_CLOCK_INPUT_PLL_A) {
+		write32(clock->pll_a[0],
+			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A(0));
+		write32(clock->pll_a[1],
+			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A(1));
+		write32(clock->pll_a[2],
+			base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A(2));
+		write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A_RESET);
+		read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_A_RESET);
 		dsb();
 
 		udelay(1000);
 	}
 
-	/* Set the dividers and the source, then release them and the output */
-	write32(clock->divider[0], base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(0));
-	write32(clock->divider[1], base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(1));
-	write32(clock->divider[2], base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER(2));
-	write32(clock->source, base + PERVASIVE_PIXEL_CLOCK_REG_SOURCE);
-	write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
-	read32(base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER_RESET);
+	/* Set PLL B and the divider, then release PLL B and the output */
+	write32(clock->pll_b[0], base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B(0));
+	write32(clock->pll_b[1], base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B(1));
+	write32(clock->pll_b[2], base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B(2));
+	write32(clock->divider, base + PERVASIVE_PIXEL_CLOCK_REG_DIVIDER);
+	write32(0, base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B_RESET);
+	read32(base + PERVASIVE_PIXEL_CLOCK_REG_PLL_B_RESET);
 	dsb();
 
 	udelay(1000);
@@ -507,11 +432,11 @@ void pervasive_dsi_set_pixel_clock(int port, int pixelclock)
 void pervasive_dsi_control_clear(int port)
 {
 	if (port) {
-		write32(0,
-			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI1_CONTROL);
+		write32(0, PERVASIVE_MISC_BASE +
+				   PERVASIVE_MISC_REG_DSI_CONTROL(1));
 	} else {
-		write32(0,
-			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI0_CONTROL);
+		write32(0, PERVASIVE_MISC_BASE +
+				   PERVASIVE_MISC_REG_DSI_CONTROL(0));
 	}
 
 	dmb();
@@ -520,11 +445,11 @@ void pervasive_dsi_control_clear(int port)
 void pervasive_dsi_control_set(int port)
 {
 	if (port) {
-		write32(1,
-			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI1_CONTROL);
+		write32(1, PERVASIVE_MISC_BASE +
+				   PERVASIVE_MISC_REG_DSI_CONTROL(1));
 	} else {
-		write32(1,
-			PERVASIVE_MISC_BASE + PERVASIVE_MISC_REG_DSI0_CONTROL);
+		write32(1, PERVASIVE_MISC_BASE +
+				   PERVASIVE_MISC_REG_DSI_CONTROL(0));
 	}
 
 	dmb();
@@ -532,8 +457,9 @@ void pervasive_dsi_control_set(int port)
 
 void pervasive_cec_clock_out_set_enabled(bool enable)
 {
-	write32(enable,
-		PERVASIVE_BASECLK_BASE + PERVASIVE_BASECLK_REG_CEC_CLOCK_OUT);
+	write32(enable ? PERVASIVE_BASECLK_CEC_6_75M
+		       : PERVASIVE_BASECLK_CEC_OFF,
+		PERVASIVE_BASECLK_BASE + PERVASIVE_BASECLK_REG_CEC);
 	dmb();
 }
 
