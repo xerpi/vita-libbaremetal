@@ -16,8 +16,9 @@ enum spi_bus {
 
 /*
  * CONTROL values: plain transfers, the panel bus (MIPI DBI) and full duplex
- * byte transfers. Bit 0 makes the controller drive the clock. Syscon most
- * likely drives it on its own bus, plain transfers leave the bit clear.
+ * byte transfers. Bit 0 makes the controller drive the clock. On its own bus
+ * syscon drives it, so plain transfers leave the bit clear. The other bits are in
+ * spi.c.
  */
 #define SPI_CONTROL_PLAIN 0
 #define SPI_CONTROL_DBI	  0x30001
@@ -26,7 +27,10 @@ enum spi_bus {
 /* Most bytes spi_transfer() moves at once, the TX FIFO holds one more */
 #define SPI_TRANSFER_MAX_SIZE 127
 
-/* Clock dividers for spi_init_dbi(), by panel. The clock is 48 MHz / 2^n */
+/*
+ * Clock dividers for spi_init_dbi(), by panel. The clock is 48 MHz / 2^n, with n
+ * from 0 to 7.
+ */
 #define SPI_CLOCK_DIV_OLED 3 /* 6 MHz */
 #define SPI_CLOCK_DIV_LCD  4 /* 3 MHz */
 
@@ -45,9 +49,10 @@ void spi_suspend(enum spi_bus bus);
 void spi_resume(enum spi_bus bus);
 
 /*
- * Transfer building blocks. The FIFOs hold 16 bit words, only the low half
- * of each word written to the TX FIFO goes out. The waits give up after
- * POLL_TRIES reads and return false.
+ * Transfer building blocks. The FIFOs hold 128 words of 16 bits each, only the
+ * low half of a word written to the TX FIFO goes out. The hardware can also do 32
+ * bits a word, see SPI_FORMAT_WIDE in spi.c. The waits give up after POLL_TRIES
+ * reads and return false.
  */
 void spi_rx_drain(enum spi_bus bus);
 bool spi_rx_pending(enum spi_bus bus);

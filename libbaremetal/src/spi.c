@@ -7,10 +7,14 @@
 #define SPI1_BASE ((void *)0xE0A10000)
 #define SPI2_BASE ((void *)0xE0A20000)
 
+/* All registers are 0 after a reset. The interrupt of SPI 2 is 0xEA */
 #define SPI_REG_RX_FIFO	      0x00
 #define SPI_REG_TX_FIFO	      0x04
 #define SPI_REG_CONTROL	      0x08
-/* The bus clock is 48 MHz / 2^n, n from 0 to 7 */
+/*
+ * The bus clock is 48 MHz / 2^n. SPI 1 and 2 can also run from 47.57 MHz, see
+ * PERVASIVE_BASECLK_REG_SDIF_SPI.
+ */
 #define SPI_REG_CLOCK_DIV     0x0C
 #define SPI_REG_START	      0x10
 #define SPI_REG_FORMAT	      0x14
@@ -18,21 +22,36 @@
 #define SPI_REG_RX_TRIGGER    0x1C /* RX level that raises SPI_INT_RX_LEVEL */
 #define SPI_REG_INT_ENABLE    0x20 /* Same bits as INT_STATUS */
 #define SPI_REG_INT_STATUS    0x24 /* Write 1 to clear */
-#define SPI_REG_RX_FIFO_LEVEL 0x28
+#define SPI_REG_RX_FIFO_LEVEL 0x28 /* Words in the FIFO, 0 to 128 */
 #define SPI_REG_TX_FIFO_LEVEL 0x2C
+
+/* CONTROL bits, the others cannot be written */
+#define SPI_CONTROL_MASTER BIT(0) /* Drive the clock, else the device does */
+/*
+ * Likely clock polarity and phase, which one is which is not known. Both at 0
+ * and both at 1 read syscon right, only one of them does not.
+ */
+#define SPI_CONTROL_CLOCK_MASK GENMASK(17, 16)
+
+#define SPI_CLOCK_DIV_MASK   GENMASK(2, 0)
+#define SPI_CLOCK_DIV_UNK_31 BIT(31) /* Can be written, no effect found */
+
+#define SPI_RX_TRIGGER_MASK GENMASK(7, 0) /* 0 is off */
+
 /* The TX FIFO holds 128 words, stop one short of it */
-#define SPI_TX_FIFO_FULL      0x7F
+#define SPI_TX_FIFO_FULL 0x7F
 
 /* Set to start a transfer, clear to stop it, reads back the state */
 #define SPI_START_RUN BIT(0)
 
 /* INT_STATUS and INT_ENABLE bits */
-#define SPI_INT_RX_LEVEL BIT(0)	 /* RX_TRIGGER words or more in the RX FIFO */
-#define SPI_INT_RX_EMPTY BIT(8)	 /* Word read from an empty RX FIFO */
-#define SPI_INT_RX_FULL	 BIT(9)	 /* Word received with the RX FIFO full */
-#define SPI_INT_BIT10	 BIT(10) /* Purpose unknown */
+#define SPI_INT_RX_LEVEL BIT(0) /* RX_TRIGGER words or more in the RX FIFO */
+#define SPI_INT_RX_EMPTY BIT(8) /* Word read from an empty RX FIFO */
+#define SPI_INT_RX_FULL	 BIT(9) /* Word received with the RX FIFO full */
+/* The device drives the clock and a word starts with the TX FIFO empty */
+#define SPI_INT_TX_EMPTY BIT(10)
 #define SPI_INT_TX_FULL	 BIT(11) /* Word written to a full TX FIFO */
-#define SPI_INT_ALL	 0xF01
+#define SPI_INT_ALL	 (GENMASK(11, 8) | BIT(0))
 
 /*
  * FORMAT fields. A FIFO word holds 1 to 16 bits, or 1 to 32 when it is WIDE,
@@ -209,7 +228,7 @@ bool spi_write(enum spi_bus bus, const void *buffer, size_t size)
 	spi_rx_drain(bus);
 
 	read32(base + SPI_REG_TX_FIFO_LEVEL);
-	write32(SPI_INT_RX_FULL | SPI_INT_BIT10, base + SPI_REG_INT_STATUS);
+	write32(SPI_INT_RX_FULL | SPI_INT_TX_EMPTY, base + SPI_REG_INT_STATUS);
 
 	for (i = 0; i < size; i += 2) {
 		uint32_t word = data[i];
