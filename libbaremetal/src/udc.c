@@ -50,8 +50,16 @@
 #define UDC_REG_DMA_EVENTS(n)	  (UDC_REG_DMA(n) + 0x0C) /* Write 1 to clear */
 /* The bits of EVENTS, 1 turns the interrupt off. 0x701FF after a reset */
 #define UDC_REG_DMA_EVENT_MASK(n) (UDC_REG_DMA(n) + 0x10)
-#define UDC_REG_DMA_DESCRIPTOR(n) (UDC_REG_DMA(n) + 0x18) /* 16 bytes aligned */
-#define UDC_REG_DMA_RECEIVED(n)	  (UDC_REG_DMA(n) + 0x28)
+/* Bytes moved for the current descriptor */
+#define UDC_REG_DMA_COUNT(n)	  (UDC_REG_DMA(n) + 0x14)
+/* The current descriptor, 16 bytes aligned, and the next one */
+#define UDC_REG_DMA_DESCRIPTOR(n) (UDC_REG_DMA(n) + 0x18)
+#define UDC_REG_DMA_NEXT(n)	  (UDC_REG_DMA(n) + 0x1C)
+#define UDC_REG_DMA_STATE(n)	  (UDC_REG_DMA(n) + 0x20)
+/* Bytes missing in the packet on the way to the FIFO, or left in the one from it */
+#define UDC_REG_DMA_PACKET_LEFT(n) (UDC_REG_DMA(n) + 0x24)
+/* Bytes moved since the start, both directions */
+#define UDC_REG_DMA_RECEIVED(n)	   (UDC_REG_DMA(n) + 0x28)
 
 /* The events go to one line and the DMA channels to another, also with polling */
 #define UDC_LINE_EVENTS	    0
@@ -159,30 +167,52 @@
 #define UDC_COMMAND(ep, cmd)   ((ep) << 4 | (cmd))
 #define UDC_COMMAND_TIMEOUT_US 1000
 
-#define UDC_DMA_CONTROL_START BIT(0)
-#define UDC_DMA_CONTROL_ABORT BIT(1)
-#define UDC_DMA_STATUS_BUSY   BIT(0)
-#define UDC_DMA_STATUS_UNK_1  BIT(1) /* 1 while the channel stands still */
+#define UDC_DMA_CONTROL_START	  BIT(0)
+#define UDC_DMA_CONTROL_ABORT	  BIT(1)
+#define UDC_DMA_STATUS_BUSY	  BIT(0)
+/* IN: the FIFO has room for a packet. OUT: the FIFO is empty */
+#define UDC_DMA_STATUS_FIFO_READY BIT(1)
 
-#define UDC_DMA_EVENT_DONE   BIT(0)
-#define UDC_DMA_EVENT_SHORT  BIT(2)
-#define UDC_DMA_EVENT_END    BIT(3)
-#define UDC_DMA_EVENT_CANCEL BIT(4)
-#define UDC_DMA_EVENT_ERROR  BIT(6)
-#define UDC_DMA_EVENT_FAULT  BIT(8)
-#define UDC_DMA_EVENT_UNK_16 BIT(16)
-#define UDC_DMA_EVENT_RESET  BIT(18) /* 1, 5, 7 and 17 are unknown too */
-#define UDC_DMA_EVENTS_OUT_END                                          \
-	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_SHORT | UDC_DMA_EVENT_END | \
-	 UDC_DMA_EVENT_CANCEL)
+/*
+ * Bits 8:0 are also the result in the descriptor. DONE only comes with DESC_EVENT, and the
+ * list goes on after it. NO_SIZE, USED and BUS_ERROR stop the channel.
+ */
+#define UDC_DMA_EVENT_DONE    BIT(0)
+#define UDC_DMA_EVENT_UNK_1   BIT(1)
+#define UDC_DMA_EVENT_UNK_2   BIT(2)
+#define UDC_DMA_EVENT_SHORT   BIT(3) /* A short packet ended an OUT transfer */
+#define UDC_DMA_EVENT_NO_SIZE BIT(4) /* OUT with a size of 0 */
+#define UDC_DMA_EVENT_USED    BIT(5) /* The descriptor has a result already */
+#define UDC_DMA_EVENT_STOPPED BIT(6) /* START went to 0 before the end */
+/* No access to the buffer or to the next descriptor */
+#define UDC_DMA_EVENT_BUS_ERROR BIT(7)
+#define UDC_DMA_EVENT_UNK_8	BIT(8)
+#define UDC_DMA_EVENT_LEFT BIT(16) /* The FIFO still has bytes after the end */
+#define UDC_DMA_EVENT_UNK_17 BIT(17)
+#define UDC_DMA_EVENT_RESET  BIT(18) /* ABORT, or the bus is not running */
+#define UDC_DMA_EVENTS_OUT_END                                            \
+	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_UNK_2 | UDC_DMA_EVENT_SHORT | \
+	 UDC_DMA_EVENT_NO_SIZE)
 #define UDC_DMA_EVENTS_ERROR \
-	(UDC_DMA_EVENT_ERROR | UDC_DMA_EVENT_FAULT | UDC_DMA_EVENT_RESET)
+	(UDC_DMA_EVENT_STOPPED | UDC_DMA_EVENT_UNK_8 | UDC_DMA_EVENT_RESET)
 
-#define UDC_DMA_DESC_SHORT_END	BIT(0) /* A short packet ends an OUT transfer */
-#define UDC_DMA_DESC_END	(BIT(2) | BIT(3)) /* The last descriptor */
-#define UDC_DMA_DESC_ISO	BIT(4)
-#define UDC_DMA_DESC_IN		BIT(5)
-#define UDC_DMA_DESCRIPTOR_LAST 0xFFFFFFFF
+/*
+ * The control word of a descriptor. What ends an OUT transfer: all bytes, or also a short
+ * packet, or with FRAMES a time, where the size is a number of microframes and not of bytes.
+ */
+#define UDC_DMA_DESC_END_MASK	  GENMASK(1, 0)
+#define UDC_DMA_DESC_END_SIZE	  0
+#define UDC_DMA_DESC_END_SHORT	  1
+#define UDC_DMA_DESC_END_FRAMES	  2
+#define UDC_DMA_DESC_EVENT	  BIT(2) /* EVENT_DONE after it */
+#define UDC_DMA_DESC_WRITE_RESULT BIT(3) /* Write RESULT and the size back */
+#define UDC_DMA_DESC_ISO	  BIT(4)
+/* IN: its end also ends the packet. Without it the next one goes on in the same packet */
+#define UDC_DMA_DESC_PACKET_END	  BIT(5)
+/* 0 at the start, then the bits 8:0 of the events. Any bit set is EVENT_USED */
+#define UDC_DMA_DESC_RESULT_MASK  GENMASK(24, 16)
+/* The next descriptor of the last one, only this value ends the list */
+#define UDC_DMA_DESCRIPTOR_LAST	  0xFFFFFFFF
 
 /* The clock and reset bits udc_attach() turns on, the controller and the PHY */
 #define UDC_PERVASIVE_DEVICE (PERVASIVE_USB_DEVICE | PERVASIVE_USB_PHY)
@@ -1172,7 +1202,7 @@ int udc_ep_enable(struct udc *udc, uint8_t address, uint8_t type,
 		/* Events a bus reset left on the channel would end the next transfer */
 		udc_write(udc, udc_read(udc, UDC_REG_DMA_EVENTS(n)),
 			  UDC_REG_DMA_EVENTS(n));
-		udc_write(udc, UDC_DMA_EVENT_UNK_16, UDC_REG_DMA_EVENT_MASK(n));
+		udc_write(udc, UDC_DMA_EVENT_LEFT, UDC_REG_DMA_EVENT_MASK(n));
 	}
 
 	udc_ep_reset_state(ep);
@@ -1223,12 +1253,12 @@ static struct udc_ep *udc_ep_check(struct udc *udc, uint8_t address)
 
 static uint32_t udc_dma_descriptor_control(const struct udc_ep *ep)
 {
-	uint32_t control = UDC_DMA_DESC_END;
+	uint32_t control = UDC_DMA_DESC_EVENT | UDC_DMA_DESC_WRITE_RESULT;
 
 	if (ep->in)
-		control |= UDC_DMA_DESC_IN;
+		control |= UDC_DMA_DESC_PACKET_END;
 	else if (ep->type != USB_ENDPOINT_XFER_CONTROL)
-		control |= UDC_DMA_DESC_SHORT_END;
+		control |= UDC_DMA_DESC_END_SHORT;
 	if (ep->type == USB_ENDPOINT_XFER_ISOC)
 		control |= UDC_DMA_DESC_ISO;
 	return control;
@@ -1274,7 +1304,8 @@ int udc_ep_start(struct udc *udc, uint8_t address, void *buf, uint32_t size)
 		desc[1] = desc[0];
 		desc[1].buffer = 0;
 		desc[1].size = 0;
-		desc[0].control &= ~UDC_DMA_DESC_END;
+		desc[0].control &=
+			~(UDC_DMA_DESC_EVENT | UDC_DMA_DESC_WRITE_RESULT);
 		desc[0].next = (uintptr_t)&desc[1];
 	}
 	dsb();

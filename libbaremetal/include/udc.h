@@ -94,12 +94,12 @@ struct udc_driver {
 	void *priv;
 };
 
-/* The DMA descriptor of an endpoint, the controller reads it from memory */
+/* The DMA descriptor of an endpoint, the controller reads it and writes the result */
 struct udc_dma_descriptor {
 	uint32_t control;
-	uint32_t buffer;
-	uint32_t size;
-	uint32_t next; /* Next descriptor, or UDC_DMA_DESCRIPTOR_LAST */
+	uint32_t buffer; /* Any address */
+	uint32_t size;	 /* Afterwards the bytes that came, for OUT */
+	uint32_t next;	 /* Next descriptor, or UDC_DMA_DESCRIPTOR_LAST */
 };
 
 struct udc_ep {
