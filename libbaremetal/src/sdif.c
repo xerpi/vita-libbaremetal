@@ -19,6 +19,10 @@
 #define SDIF_CLOCK_DIV_POWER_UP	     128
 /* And while an MMC is identified, 375 kHz */
 #define SDIF_CLOCK_DIV_IDENTIFY	     64
+/*
+ * The hosts can also run from 47.57 MHz, see PERVASIVE_BASECLK_REG_SDIF_SPI. The
+ * library leaves that off.
+ */
 #define SDIF_BASE_CLOCK_HZ	     48000000
 /* How long the internal clock may take to settle, as in Linux sdhci */
 #define SDIF_CLOCK_STABLE_TIMEOUT_US 150000
