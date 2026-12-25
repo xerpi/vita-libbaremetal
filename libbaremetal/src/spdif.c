@@ -107,6 +107,7 @@
  * bank that is not sent.
  */
 #define SPDIF_CONFIG_COUNT	    18
+#define SPDIF_CONFIG_BANKS	    2
 #define SPDIF_CONFIG_CHANNEL_STATUS 12 /* The first word of it */
 
 /* Bits 0 to 31 of the channel status. The other bits are 0, so PCM for home devices */
@@ -131,9 +132,13 @@ static void spdif_write_config(void)
 		FIELD_PREP(SPDIF_CHANNEL_STATUS_RATE_MASK,
 			   SPDIF_CHANNEL_STATUS_RATE_48000);
 
-	for (int i = 0; i < SPDIF_CONFIG_COUNT; i++) {
-		write32(i == SPDIF_CONFIG_CHANNEL_STATUS ? channel_status : 0,
-			SPDIF_BASE + SPDIF_REG_CONFIG(i));
+	for (int bank = 0; bank < SPDIF_CONFIG_BANKS; bank++) {
+		for (int i = 0; i < SPDIF_CONFIG_COUNT; i++) {
+			write32(i == SPDIF_CONFIG_CHANNEL_STATUS
+					? channel_status
+					: 0,
+				SPDIF_BASE + SPDIF_REG_CONFIG(i));
+		}
 	}
 }
 
