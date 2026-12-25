@@ -78,6 +78,23 @@ struct [[gnu::aligned(32)]] dmac_tag {
 /*
  * COMMAND. DMAC0 to 4 only know the bits FILL and INTERRUPT, all operations of DMAC5
  * without FILL are copies there.
+ *
+ * Bits 2:0 of an operation are its kind and 5:3 the mode:
+ *
+ *   Mode         0     1       2       3    4          5            6            7
+ *   1 encrypt    ECB   CBC     OFB     CFB  CTR        ECB          ECB          -
+ *   2 decrypt    ECB   CBC     OFB     CFB  CTR        ECB          ECB          -
+ *   3 hash       SHA1  SHA224  SHA256  MD5  HMAC SHA1  HMAC SHA224  HMAC SHA256  CMAC
+ *   4            random numbers, all other modes fill
+ *   0, 5, 6, 7   copy
+ *
+ * CFB feeds back whole blocks. The counter of CTR has 128 bits, little endian. HMAC always
+ * takes a key of 256 bits, CMAC is AES also with the bit DES.
+ *
+ * The two with a - never end. A stop or a reset of the block does not free the channel then.
+ *
+ * What the ciphers write to IV at the end, a transfer can go on with it: CBC and CFB the last
+ * block of the encrypted data, OFB the last output of the cipher, CTR the next counter.
  */
 #define DMAC_COMMAND_OPERATION_MASK GENMASK(5, 0)
 #define DMAC_COMMAND_COPY	    0x00
@@ -85,37 +102,48 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC5_COMMAND_RANDOM	    0x04
 #define DMAC5_COMMAND_ENCRYPT_ECB   0x01
 #define DMAC5_COMMAND_ENCRYPT_CBC   0x09
-#define DMAC5_COMMAND_ENCRYPT_CTR   0x11
+#define DMAC5_COMMAND_ENCRYPT_OFB   0x11
+#define DMAC5_COMMAND_ENCRYPT_CFB   0x19
+#define DMAC5_COMMAND_ENCRYPT_CTR   0x21
 #define DMAC5_COMMAND_DECRYPT_ECB   0x02
 #define DMAC5_COMMAND_DECRYPT_CBC   0x0A
-#define DMAC5_COMMAND_DECRYPT_CTR   0x12
+#define DMAC5_COMMAND_DECRYPT_OFB   0x12
+#define DMAC5_COMMAND_DECRYPT_CFB   0x1A
+#define DMAC5_COMMAND_DECRYPT_CTR   0x22
 #define DMAC5_COMMAND_SHA1	    0x03
 #define DMAC5_COMMAND_SHA224	    0x0B
 #define DMAC5_COMMAND_SHA256	    0x13
+#define DMAC5_COMMAND_MD5	    0x1B
 #define DMAC5_COMMAND_HMAC_SHA1	    0x23
 #define DMAC5_COMMAND_HMAC_SHA224   0x2B
 #define DMAC5_COMMAND_HMAC_SHA256   0x33
-#define DMAC5_COMMAND_DES	    BIT(6) /* DES for AES */
+#define DMAC5_COMMAND_CMAC	    0x3B
+/* DES for AES. It only has ECB and CBC, the other modes are ECB. Its IV has 8 bytes */
+#define DMAC5_COMMAND_DES	    BIT(6)
 #define DMAC5_COMMAND_KEY_REGISTERS BIT(7) /* DMAC5_REG_KEY for the key ring */
+/* 192 is triple DES with three keys, the others are single DES. AES takes 64 as 128 */
 #define DMAC5_COMMAND_KEY_SIZE_MASK GENMASK(9, 8)
 #define DMAC5_COMMAND_KEY_SIZE_64   0
 #define DMAC5_COMMAND_KEY_SIZE_128  1
 #define DMAC5_COMMAND_KEY_SIZE_192  2
 #define DMAC5_COMMAND_KEY_SIZE_256  3
 /*
- * A hash in pieces, with its state at the address in IV. UPDATE reads the state and
- * writes it back, so the first piece needs the start values of the hash there. FINAL
- * reads it and writes the result. With both at 0 the data is one whole hash.
+ * A hash, HMAC or CMAC in pieces, with its state at the address in IV. The first piece needs
+ * nothing there. The state is 32 bytes and then the length so far in bits, for MD5 it is 16
+ * bytes and the length, for CMAC only 16 bytes.
  */
-#define DMAC5_COMMAND_HASH_UPDATE   BIT(10)
-#define DMAC5_COMMAND_HASH_FINAL    BIT(11)
-#define DMAC_COMMAND_INTERRUPT	    BIT(12) /* At the end of this tag */
-#define DMAC_COMMAND_UNK_13	    BIT(13) /* No effect found */
+#define DMAC5_COMMAND_HASH_PIECE_MASK	 GENMASK(11, 10)
+#define DMAC5_COMMAND_HASH_WHOLE	 0
+#define DMAC5_COMMAND_HASH_FIRST	 1
+#define DMAC5_COMMAND_HASH_LAST		 2 /* Writes the result */
+#define DMAC5_COMMAND_HASH_MIDDLE	 3
+#define DMAC_COMMAND_INTERRUPT		 BIT(12) /* At the end of this tag */
+#define DMAC_COMMAND_UNK_13		 BIT(13) /* No effect found */
 /*
  * The device that asks for each block of BLOCK_SIZE, DMAC4_REQUEST_*. 0 does not wait, and
  * a request that never comes leaves the channel busy until it is stopped.
  */
-#define DMAC_COMMAND_SOURCE_REQUEST_MASK      GENMASK(18, 14)
+#define DMAC_COMMAND_SOURCE_REQUEST_MASK GENMASK(18, 14)
 #define DMAC_COMMAND_DESTINATION_REQUEST_MASK GENMASK(23, 19)
 /* Accesses through the caches of the ARM, with the signals in COHERENCY */
 #define DMAC_COMMAND_COHERENT_SOURCE	      BIT(24)
