@@ -86,7 +86,10 @@
 #define UART_INT_TX_OVERRUN BIT(10) /* TX_FIFO was written while full */
 #define UART_INT_ALL	    (GENMASK(10, 8) | GENMASK(6, 0))
 
-/* 0 to 3 */
+/*
+ * 0 to 3, also when the FIFOs ask for the next block of a DMA transfer, see DMAC4_REQUEST_UART.
+ * Such a block is the RX trigger when it receives, and fits on top of the TX trigger when it sends.
+ */
 #define UART_FIFO_TRIGGER_TX_MASK GENMASK(9, 8) /* Below 1, 4, 8 or 16 */
 #define UART_FIFO_TRIGGER_RX_MASK GENMASK(1, 0) /* 1, 4, 8 or 16 bytes */
 

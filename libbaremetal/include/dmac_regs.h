@@ -132,18 +132,20 @@ struct [[gnu::aligned(32)]] dmac_tag {
  * nothing there. The state is 32 bytes and then the length so far in bits, for MD5 it is 16
  * bytes and the length, for CMAC only 16 bytes.
  */
-#define DMAC5_COMMAND_HASH_PIECE_MASK	 GENMASK(11, 10)
-#define DMAC5_COMMAND_HASH_WHOLE	 0
-#define DMAC5_COMMAND_HASH_FIRST	 1
-#define DMAC5_COMMAND_HASH_LAST		 2 /* Writes the result */
-#define DMAC5_COMMAND_HASH_MIDDLE	 3
-#define DMAC_COMMAND_INTERRUPT		 BIT(12) /* At the end of this tag */
-#define DMAC_COMMAND_UNK_13		 BIT(13) /* No effect found */
+#define DMAC5_COMMAND_HASH_PIECE_MASK GENMASK(11, 10)
+#define DMAC5_COMMAND_HASH_WHOLE      0
+#define DMAC5_COMMAND_HASH_FIRST      1
+#define DMAC5_COMMAND_HASH_LAST	      2 /* Writes the result */
+#define DMAC5_COMMAND_HASH_MIDDLE     3
+#define DMAC_COMMAND_INTERRUPT	      BIT(12) /* At the end of this tag */
+#define DMAC_COMMAND_UNK_13 BIT(13) /* No effect found, also with a request */
 /*
  * The device that asks for each block of BLOCK_SIZE, DMAC4_REQUEST_*. 0 does not wait, and
- * a request that never comes leaves the channel busy until it is stopped.
+ * a request that never comes leaves the channel busy until it is stopped. Of 0 to 5 only
+ * controller 4 has them, and only for a side with an address wrap in LENGTH. The length has
+ * to be a multiple of the block then, or the channel stays busy after the last bytes.
  */
-#define DMAC_COMMAND_SOURCE_REQUEST_MASK GENMASK(18, 14)
+#define DMAC_COMMAND_SOURCE_REQUEST_MASK      GENMASK(18, 14)
 #define DMAC_COMMAND_DESTINATION_REQUEST_MASK GENMASK(23, 19)
 /* Accesses through the caches of the ARM, with the signals in COHERENCY */
 #define DMAC_COMMAND_COHERENT_SOURCE	      BIT(24)
@@ -172,8 +174,14 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC_LENGTH_BYTES_MASK		   GENMASK(23, 0)
 #define DMAC4_LENGTH_SOURCE_WRAP_MASK	   GENMASK(27, 24)
 #define DMAC4_LENGTH_DESTINATION_WRAP_MASK GENMASK(31, 28)
+#define DMAC4_LENGTH_WRAP_1_BYTE	   1
 #define DMAC4_LENGTH_WRAP_16_BYTES	   5
 
+/*
+ * Port n, received bytes as the source and room to send as the destination. The wrap is 1 byte.
+ * To receive, a block has to be as large as the trigger of the RX FIFO.
+ */
+#define DMAC4_REQUEST_UART(n)		    (6 + (n))
 /* As the source, a block is 128 bytes */
 #define DMAC4_REQUEST_I2S0		    13
 #define DMAC4_REQUEST_I2S1		    14
