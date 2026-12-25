@@ -35,21 +35,30 @@
 #define MSIF_REG_SEQ_ADDRESS	  0x02 /* Where to load or start a program */
 #define MSIF_REG_SEQ_RESET	  0x04
 #define MSIF_REG_SEQ_RESULT	  0x08
-#define MSIF_REG_SEQ_CONFIG	  0x0C /* 32 bits, purpose unknown */
+/* 32 bits. A wait for the card ends too early with bit 18 set, others unknown */
+#define MSIF_REG_SEQ_CONFIG	  0x0C
 #define MSIF_REG_SEQ_R(n)	  (0x10 + 2 * (n))
 /* What the programs here use the registers for */
 #define MSIF_REG_SEQ_SECTOR_COUNT MSIF_REG_SEQ_R(0)
 #define MSIF_REG_SEQ_CODE	  MSIF_REG_SEQ_R(3) /* 0 is no error */
 /* 0x18 and 0x1A take any value, purpose unknown */
 #define MSIF_REG_SEQ_PROGRAM	  0x20 /* Takes one instruction per write */
-#define MSIF_REG_SEQ_COMMAND 0x24 /* 8 bits, data for MSIF_SEQ_SEND_COMMAND */
+/*
+ * 8 bits, a queue for commands and other short data. It goes to the card or comes
+ * from it, see MSIF_SEQ_CONTROL_COMMAND_OUT
+ */
+#define MSIF_REG_SEQ_COMMAND	  0x24
 /*
  * 32 bits, bytes the program has put out. A read takes them away, it gives all
  * ones when there are none.
  */
-#define MSIF_REG_SEQ_OUTPUT  0x28
+#define MSIF_REG_SEQ_OUTPUT	  0x28
 
-/* DMA channels, the sector data goes through the second one. 32 bits */
+/*
+ * DMA channels, 32 bits. The first one moves bytes of the card from the queue of
+ * MSIF_REG_SEQ_COMMAND to memory, it does not fill that queue. The sector data
+ * goes through the second one, both ways
+ */
 #define MSIF_REG_DMA_ADDRESS(ch) (0x80 + (ch) * 0x10)
 #define MSIF_REG_DMA_NEXT(ch)	 (0x84 + (ch) * 0x10)
 #define MSIF_REG_DMA_CONTROL(ch) (0x88 + (ch) * 0x10)
@@ -90,12 +99,19 @@
 #define MSIF_COMMAND_TPC_SHIFT 12
 #define MSIF_COMMAND_SIZE_MASK 0x7FF
 
-#define MSIF_SEQ_CONTROL_START	  0x0001
-#define MSIF_SEQ_CONTROL_DONE	  0x0004
-#define MSIF_SEQ_CONTROL_DONE_ACK 0x0008
-#define MSIF_SEQ_CONTROL_READ	  0x00E0 /* Set up for a sector read */
-#define MSIF_SEQ_CONTROL_WRITE	  0x0090 /* Set up for a sector write */
-#define MSIF_SEQ_CONTROL_INIT	  0x0060 /* Set up for the init program */
+#define MSIF_SEQ_CONTROL_START	     0x0001
+#define MSIF_SEQ_CONTROL_DONE	     0x0004
+#define MSIF_SEQ_CONTROL_DONE_ACK    0x0008
+/* The sector data goes to the card, else it comes from it */
+#define MSIF_SEQ_CONTROL_DATA_OUT    0x0010
+/* The same for the bytes of MSIF_REG_SEQ_COMMAND */
+#define MSIF_SEQ_CONTROL_COMMAND_OUT 0x0080
+#define MSIF_SEQ_CONTROL_UNK_65	     0x0060 /* A read works with any value */
+#define MSIF_SEQ_CONTROL_READ \
+	(MSIF_SEQ_CONTROL_COMMAND_OUT | MSIF_SEQ_CONTROL_UNK_65)
+#define MSIF_SEQ_CONTROL_WRITE \
+	(MSIF_SEQ_CONTROL_COMMAND_OUT | MSIF_SEQ_CONTROL_DATA_OUT)
+#define MSIF_SEQ_CONTROL_INIT MSIF_SEQ_CONTROL_UNK_65
 
 /* The low byte of MSIF_REG_SEQ_ADDRESS is where the program stopped */
 #define MSIF_SEQ_ADDRESS_PC_MASK  0x00FF
@@ -108,11 +124,13 @@
 #define MSIF_SEQ_RESULT_CODE_MASK 0x000F /* From MSIF_SEQ_HALT, 0 is success */
 #define MSIF_SEQ_RESULT_STOPPED	  0x0020 /* A wait or a TPC ran out of time */
 #define MSIF_SEQ_RESULT_ENDED	  0x0040 /* Reached a halt, see the code */
-/* A transfer error, without STOPPED and ENDED */
+/* A transfer error. ENDED is not set with it after MSIF_SEQ_TPC_STOP_ERROR */
 #define MSIF_SEQ_RESULT_ERROR	  0x0080
+/* Bytes from the card in MSIF_REG_SEQ_COMMAND */
+#define MSIF_SEQ_RESULT_COMMAND	  0x0100
 #define MSIF_SEQ_RESULT_OUTPUT	  0x0200 /* Bytes in MSIF_REG_SEQ_OUTPUT */
 #define MSIF_SEQ_RESULT_EQUAL	  0x1000 /* The last compare was equal */
-#define MSIF_SEQ_RESULT_UNK_14	  0x4000 /* Always 1 after a run */
+#define MSIF_SEQ_RESULT_UNK_14	  0x4000 /* Always 1, also after a reset */
 
 #define MSIF_SEQ_CONFIG_UNK_MASK 0x00300000 /* Cleared for sector transfers */
 
@@ -230,28 +248,57 @@
 
 /*
  * Run a TPC and wait for its end. The low 4 bits are the time limit, the program
- * stops after it. The second word is as in MSIF_REG_COMMAND. The meaning of the
- * other bits is not known one by one.
+ * stops after it. The second word is as in MSIF_REG_COMMAND. Bits 4 and 6 have no
+ * effect.
  */
+#define MSIF_SEQ_RUN_TPC	  0x2000
+/* Words that follow, the TPC and the data in the program. 0 works like 5 */
+#define MSIF_SEQ_TPC_WORDS_MASK	  GENMASK(12, 10)
+#define MSIF_SEQ_TPC_WORDS(n)	  FIELD_PREP(MSIF_SEQ_TPC_WORDS_MASK, n)
+/*
+ * Where the data is: in the program, in MSIF_REG_DATA, in the queue of
+ * MSIF_REG_SEQ_COMMAND or in the one for sectors (DMA channel 1). The queue of
+ * MSIF_REG_SEQ_COMMAND works with 1 and 5 too, and received data gets there with 2
+ * and 3. With 4 the time runs out.
+ */
+#define MSIF_SEQ_TPC_DATA_MASK	  GENMASK(9, 7)
+#define MSIF_SEQ_TPC_DATA(n)	  FIELD_PREP(MSIF_SEQ_TPC_DATA_MASK, n)
+#define MSIF_SEQ_TPC_DATA_INLINE  MSIF_SEQ_TPC_DATA(0)
+#define MSIF_SEQ_TPC_DATA_FIFO	  MSIF_SEQ_TPC_DATA(1)
+#define MSIF_SEQ_TPC_DATA_COMMAND MSIF_SEQ_TPC_DATA(6)
+#define MSIF_SEQ_TPC_DATA_SECTOR  MSIF_SEQ_TPC_DATA(7)
+/* Stop the program after a transfer error, else it goes on */
+#define MSIF_SEQ_TPC_STOP_ERROR	  BIT(5)
+
 #define MSIF_SEQ_TPC(tpc, size) (((tpc) << MSIF_COMMAND_TPC_SHIFT) | (size))
-#define MSIF_SEQ_TPC_UNK11	0x0800 /* Set in the command and DMA forms */
-/* The data comes from MSIF_REG_SEQ_COMMAND or goes through the DMA channel */
-#define MSIF_SEQ_SEND_COMMAND(tpc, size) \
-	(0x2720 | MSIF_SEQ_TIME_1_MS),   \
-		(MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
-#define MSIF_SEQ_DMA_READ(tpc, size)   \
-	(0x27A0 | MSIF_SEQ_TIME_4_MS), \
-		(MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
-#define MSIF_SEQ_DMA_WRITE(tpc, size)    \
-	(0x27A0 | MSIF_SEQ_TIME_7_5_MS), \
-		(MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
+/*
+ * In the second word: the data goes through the queues of the sequencer. Without
+ * it received data stays in MSIF_REG_DATA
+ */
+#define MSIF_SEQ_TPC_QUEUE	0x0800
+
+#define MSIF_SEQ_SEND_COMMAND(tpc, size)                       \
+	(MSIF_SEQ_RUN_TPC | MSIF_SEQ_TPC_WORDS(1) |            \
+	 MSIF_SEQ_TPC_DATA_COMMAND | MSIF_SEQ_TPC_STOP_ERROR | \
+	 MSIF_SEQ_TIME_1_MS),                                  \
+		(MSIF_SEQ_TPC_QUEUE | MSIF_SEQ_TPC(tpc, size))
+#define MSIF_SEQ_DMA(tpc, size, time)                                          \
+	(MSIF_SEQ_RUN_TPC | MSIF_SEQ_TPC_WORDS(1) | MSIF_SEQ_TPC_DATA_SECTOR | \
+	 MSIF_SEQ_TPC_STOP_ERROR | (time)),                                    \
+		(MSIF_SEQ_TPC_QUEUE | MSIF_SEQ_TPC(tpc, size))
+#define MSIF_SEQ_DMA_READ(tpc, size) MSIF_SEQ_DMA(tpc, size, MSIF_SEQ_TIME_4_MS)
+#define MSIF_SEQ_DMA_WRITE(tpc, size) \
+	MSIF_SEQ_DMA(tpc, size, MSIF_SEQ_TIME_7_5_MS)
 /* The received byte stays in MSIF_REG_DATA */
-#define MSIF_SEQ_READ_INT(tpc, size) \
-	(0x24A0 | MSIF_SEQ_TIME_1_MS), MSIF_SEQ_TPC(tpc, size)
-/* The data is in the four words that follow */
-#define MSIF_SEQ_SEND_INLINE(tpc, size, d0, d1, d2, d3)                     \
-	(0x3420 | MSIF_SEQ_TIME_1_MS), MSIF_SEQ_TPC(tpc, size), (d0), (d1), \
-		(d2), (d3)
+#define MSIF_SEQ_READ_INT(tpc, size)                                         \
+	(MSIF_SEQ_RUN_TPC | MSIF_SEQ_TPC_WORDS(1) | MSIF_SEQ_TPC_DATA_FIFO | \
+	 MSIF_SEQ_TPC_STOP_ERROR | MSIF_SEQ_TIME_1_MS),                      \
+		MSIF_SEQ_TPC(tpc, size)
+/* The data is in the four words that follow, high byte first */
+#define MSIF_SEQ_SEND_INLINE(tpc, size, d0, d1, d2, d3)                        \
+	(MSIF_SEQ_RUN_TPC | MSIF_SEQ_TPC_WORDS(5) | MSIF_SEQ_TPC_DATA_INLINE | \
+	 MSIF_SEQ_TPC_STOP_ERROR | MSIF_SEQ_TIME_1_MS),                        \
+		MSIF_SEQ_TPC(tpc, size), (d0), (d1), (d2), (d3)
 
 /* The output of the init program, its first byte is 1 for a writable card */
 #define MSIF_SEQ_OUTPUT_WRITABLE  0x0100
@@ -263,6 +310,7 @@
 #define MSIF_DMA_CONTROL_BURST_16    (3 << 16)
 #define MSIF_DMA_CONTROL_BURST_32    (5 << 16)
 #define MSIF_DMA_CONTROL_BURST_64    (7 << 16)
+#define MSIF_DMA_CONTROL_UNK_29	     BIT(29) /* Can be written */
 #define MSIF_DMA_CONTROL_NEXT	     BIT(30) /* Another descriptor follows */
 #define MSIF_DMA_CONTROL_ENABLE	     BIT(31)
 
