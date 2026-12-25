@@ -52,16 +52,16 @@
 
 /*
  * Nine dividers of the audio clock, one for each input, output and clock of the three
- * converters. Each gives the program one interrupt per sample. They take the 24.576 or
- * 22.5792 MHz itself, PERVASIVE_BASECLK_AUDIO_HALF changes nothing here. I2S and S/PDIF
- * do not use them.
+ * converters. Each gives the program one interrupt per sample. SOURCE picks the clock of
+ * each: the audio clock, 24.576 or 22.5792 MHz, or the 48 MHz of the clock generator.
+ * PERVASIVE_BASECLK_AUDIO_HALF changes nothing here. I2S and S/PDIF do not use them.
  *
  * Never read here while all three gates are off or all three resets are on, the read
  * does not end. One converter that is on is enough.
  *
  * A divider makes COUNT periods with the first word, then COUNT with the second one,
- * and starts again. One period is DIVISOR audio clocks, from 16 to 4095. 48 kHz is 512,
- * once in both words. 44.1 kHz from 24.576 MHz is 41 times 558 and 106 times 557.
+ * and starts again. One period is DIVISOR clocks, from 16 to 4095. 48 kHz is 512 audio
+ * clocks, once in both words. 44.1 kHz from 24.576 MHz is 41 times 558 and 106 times 557.
  */
 #define SRC_CLOCK_BASE ((void *)0xE04DC000)
 
@@ -69,17 +69,23 @@
  * One bit for each divider. A divider with a COUNT of 0 turns its own bit off, and good
  * words alone do not turn it on again.
  */
-#define SRC_CLOCK_REG_ENABLE  0x000
-#define SRC_CLOCK_REG_UNK_004 0x004 /* Bits 0x3F3F3F can be written */
+#define SRC_CLOCK_REG_ENABLE 0x000
+/* 2 bits for each divider, read when the divider is turned on */
+#define SRC_CLOCK_REG_SOURCE 0x004
 /* The word 0 or 1, reads 0 while the divider is off */
 #define SRC_CLOCK_REG_DIVIDER(divider, word) \
 	(0x008 + 8 * (divider) + 4 * (word))
-#define SRC_CLOCK_REG_UNK_074 0x074 /* Bits 1:0 */
-#define SRC_CLOCK_REG_UNK_078 0x078 /* Bits 7:4 and 0 */
-#define SRC_CLOCK_REG_UNK_07C 0x07C /* All bits, also 0x80 and 0x84 */
-#define SRC_CLOCK_REG_UNK_088 0x088 /* Bits 3:0 */
+/* Each bit stops all dividers and clears ENABLE */
+#define SRC_CLOCK_REG_STOP	    0x074
+/* Counts the periods of one divider, up from the value in COUNT */
+#define SRC_CLOCK_REG_COUNT_CONTROL 0x078
+#define SRC_CLOCK_REG_COUNT	    0x07C /* Can be written while it runs */
+/* Two words of 32 bits and bits 3:0. No effect on the count, the dividers or interrupts */
+#define SRC_CLOCK_REG_UNK_080	    0x080
+#define SRC_CLOCK_REG_UNK_084	    0x084
+#define SRC_CLOCK_REG_UNK_088	    0x088
 /* One bit for each divider, reads 0. New words count from here or from ENABLE on */
-#define SRC_CLOCK_REG_RESTART 0x100
+#define SRC_CLOCK_REG_RESTART	    0x100
 
 /* Number of a divider. OTHER is the third interrupt of the program */
 #define SRC_CLOCK_DIVIDER_INPUT(n)  (3 * (n) + 0)
@@ -88,5 +94,19 @@
 
 #define SRC_CLOCK_DIVIDER_DIVISOR_MASK GENMASK(11, 0)
 #define SRC_CLOCK_DIVIDER_COUNT_MASK   GENMASK(23, 16)
+
+#define SRC_CLOCK_SOURCE_SHIFT(divider) \
+	(8 * ((divider) / 3) + 2 * ((divider) % 3))
+#define SRC_CLOCK_SOURCE_AUDIO 0 /* 1 is the same */
+#define SRC_CLOCK_SOURCE_48M   2
+#define SRC_CLOCK_SOURCE_NONE  3
+
+#define SRC_CLOCK_STOP_UNK_0 \
+	BIT(0) /* ENABLE can be written, but nothing runs */
+#define SRC_CLOCK_STOP_RESET BIT(1) /* ENABLE stays 0 */
+
+#define SRC_CLOCK_COUNT_ENABLE		 BIT(0)
+#define SRC_CLOCK_COUNT_DIVIDER_MASK	 GENMASK(7, 4)
+#define SRC_CLOCK_COUNT_DIVIDER(divider) (4 * ((divider) / 3) + (divider) % 3)
 
 #endif
