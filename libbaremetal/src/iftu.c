@@ -38,8 +38,15 @@
 #define IFTU_CREG_BLENDING_CONTROL_FACTOR_B_MASK GENMASK(1, 0)
 #define IFTU_CREG_BLENDING_CONTROL_FACTOR_A_MASK GENMASK(3, 2)
 
-/* Bits 29 to 0, purpose unknown, they change nothing visible */
-#define IFTU_CREG_UNK_24 0x24
+/*
+ * What the whole output shows once plane A has stopped, for example with a scale step
+ * below IFTU_PLANE_BANK_SCALE_MIN. Black after a reset.
+ */
+#define IFTU_CREG_STOP_COLOR		0x24
+#define IFTU_CREG_STOP_COLOR_BLUE_MASK	GENMASK(9, 0)
+#define IFTU_CREG_STOP_COLOR_GREEN_MASK GENMASK(19, 10)
+#define IFTU_CREG_STOP_COLOR_RED_MASK	GENMASK(29, 20)
+
 /* Bit 0, purpose unknown, it changes nothing visible */
 #define IFTU_CREG_UNK_F0 0xF0
 
