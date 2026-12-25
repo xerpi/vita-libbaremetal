@@ -193,8 +193,9 @@
 #define UDC_DMA_EVENTS_OUT_END                                            \
 	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_UNK_2 | UDC_DMA_EVENT_SHORT | \
 	 UDC_DMA_EVENT_NO_SIZE)
-#define UDC_DMA_EVENTS_ERROR \
-	(UDC_DMA_EVENT_STOPPED | UDC_DMA_EVENT_UNK_8 | UDC_DMA_EVENT_RESET)
+#define UDC_DMA_EVENTS_ERROR                          \
+	(UDC_DMA_EVENT_USED | UDC_DMA_EVENT_STOPPED | \
+	 UDC_DMA_EVENT_BUS_ERROR | UDC_DMA_EVENT_UNK_8 | UDC_DMA_EVENT_RESET)
 
 /*
  * The control word of a descriptor. What ends an OUT transfer: all bytes, or also a short
