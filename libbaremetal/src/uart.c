@@ -2,6 +2,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include "uart.h"
+#include "pervasive_regs.h"
 #include "utils.h"
 
 #define UART0_BASE ((void *)0xE2030000)
@@ -12,39 +13,96 @@
 #define UART5_BASE ((void *)0xE2080000)
 #define UART6_BASE ((void *)0xE2090000)
 
-#define UARTCLKGEN_BASE ((void *)0xE3105000)
+/*
+ * The seven UARTs are the same. Interrupt 224 + bus.
+ *
+ * The bit clock comes from one of two places:
+ * - DIVIDER 1: the UART clock of the SoC (PERVASIVE_UART_CLOCK_REG) / 16. It has
+ *   its own divider and does not change with the bus clock. The driver uses this.
+ * - DIVIDER 2 and up: I/O bus clock / (16 * (DIVIDER + H / (H + L))), with H and
+ *   L from FRACTION. It changes with the bus clock.
+ */
+#define UART_REG_ENABLE	  0x04
+#define UART_REG_DIVIDER  0x10 /* 0 stops, 1 is the UART clock */
+#define UART_REG_FRACTION 0x14 /* UART_FRACTION_*, not used with DIVIDER 1 */
+#define UART_REG_MODE	  0x20
+#define UART_REG_TX_HOLD 0x24 /* Bit 0: send nothing, the FIFO keeps its data */
+#define UART_REG_STATUS	 0x28
+#define UART_REG_FLOW	 0x30
+/* Event RX_TIMEOUT this many times 10 bits after the last byte, 0 is off */
+#define UART_REG_RX_TIMEOUT   0x40
+/* UART_INT_* bits. A 1 in the mask turns one off, it then also reads 0 */
+#define UART_REG_INT_MASK     0x50
+#define UART_REG_INT_CLEAR    0x54
+#define UART_REG_INT_STATUS   0x5C
+#define UART_REG_FIFO_TRIGGER 0x60
+#define UART_REG_FIFO_RESET   0x64 /* Write only */
+#define UART_REG_FIFO_LEVEL   0x68 /* Both FIFOs hold 32 bytes */
+#define UART_REG_TX_FIFO      0x70
+#define UART_REG_RX_FIFO      0x78
 
-/* Clock generator, one register per bus */
-#define UARTCLKGEN_REG(bus) (4 * (bus))
+#define UART_ENABLE_ON BIT(0)
 
-#define UART_REG_ENABLE	       0x04
-#define UART_REG_CONTROL       0x10
-#define UART_REG_MODE	       0x20
-#define UART_REG_STATUS	       0x28
-#define UART_REG_FLOW_CONTROL  0x30
-#define UART_REG_IRQ_CONFIG    0x40
-#define UART_REG_IRQ_MASK      0x50
-#define UART_REG_STATUS_CLEAR  0x54
-#define UART_REG_FIFO_CONFIG   0x60
-#define UART_REG_FIFO_CONTROL  0x64
-#define UART_REG_RX_FIFO_LEVEL 0x68
-#define UART_REG_TX_FIFO       0x70
-#define UART_REG_RX_FIFO       0x78
+#define UART_DIVIDER_UART_CLOCK 1
 
-#define UART_STATUS_TX_READY BIT(8)
-#define UART_STATUS_READY    BIT(9)
+/* Reset value 1: H is 0, no fraction. Never write 0 */
+#define UART_FRACTION_H_MASK GENMASK(15, 8)
+#define UART_FRACTION_L_MASK GENMASK(7, 0)
 
-#define UART_RX_FIFO_LEVEL_MASK 0x3F
+#define UART_MODE_DATA_BITS_MASK GENMASK(1, 0) /* Data bits - 5 */
+#define UART_MODE_STOP_2	 BIT(2)	       /* 1.5 with 5 data bits */
+#define UART_MODE_PARITY	 BIT(3)
+#define UART_MODE_PARITY_MASK	 GENMASK(5, 4)
+#define UART_PARITY_ODD		 0
+#define UART_PARITY_EVEN	 1
+#define UART_PARITY_MARK	 2 /* Always 1 */
+#define UART_PARITY_SPACE	 3 /* Always 0 */
 
-#define UART_STATUS_CLEAR_ALL 0x77F
+#define UART_STATUS_RX_TRIGGER BIT(0) /* RX level reached its trigger */
+#define UART_STATUS_TX_TRIGGER BIT(8) /* TX level is below its trigger */
+#define UART_STATUS_TX_IDLE    BIT(9) /* Nothing left to send */
 
-/* The setup uart_init() writes, the bits of these values have no names yet */
-#define UART_MODE_INIT	       3
-#define UART_CONTROL_INIT      1
-#define UART_FIFO_CONFIG_INIT  0x303
-#define UART_FIFO_CONTROL_INIT 0x10001
+#define UART_FLOW_RTS	   BIT(0) /* RTS follows the RX trigger */
+#define UART_FLOW_CTS	   BIT(1) /* Send only when CTS allows it */
+#define UART_FLOW_LOOPBACK BIT(4) /* Connect TX to RX inside */
 
-#define UART_ENABLE_ON 1
+#define UART_INT_RX_TRIGGER    BIT(0)
+#define UART_INT_RX_OVERRUN    BIT(1)
+#define UART_INT_PARITY_ERROR  BIT(2)
+#define UART_INT_FRAMING_ERROR BIT(3)
+#define UART_INT_BREAK	       BIT(4) /* Likely */
+#define UART_INT_UNK_5	       BIT(5)
+#define UART_INT_RX_TIMEOUT    BIT(6)
+#define UART_INT_TX_TRIGGER    BIT(8)
+#define UART_INT_TX_IDLE       BIT(9)
+#define UART_INT_UNK_10	       BIT(10)
+#define UART_INT_ALL	       (GENMASK(10, 8) | GENMASK(6, 0))
+
+/* 0 to 3 */
+#define UART_FIFO_TRIGGER_TX_MASK GENMASK(9, 8) /* Below 1, 4, 8 or 16 */
+#define UART_FIFO_TRIGGER_RX_MASK GENMASK(1, 0) /* 1, 4, 8 or 16 bytes */
+
+/* A 1 empties the FIFO. No effect is known for bit 16 */
+#define UART_FIFO_RESET_RX     BIT(0)
+#define UART_FIFO_RESET_TX     BIT(8)
+#define UART_FIFO_RESET_UNK_16 BIT(16)
+
+#define UART_FIFO_LEVEL_TX_MASK GENMASK(13, 8)
+#define UART_FIFO_LEVEL_RX_MASK GENMASK(5, 0)
+
+/* What a read of RX_FIFO gives next to the byte */
+#define UART_RX_FIFO_PARITY_ERROR  BIT(8)
+#define UART_RX_FIFO_FRAMING_ERROR BIT(9)
+#define UART_RX_FIFO_BREAK	   BIT(10) /* Likely */
+#define UART_RX_FIFO_DATA_MASK	   GENMASK(7, 0)
+
+/* 8 data bits, one stop bit, no parity */
+#define UART_MODE_INIT FIELD_PREP(UART_MODE_DATA_BITS_MASK, 8 - 5)
+#define UART_FIFO_TRIGGER_INIT                      \
+	(FIELD_PREP(UART_FIFO_TRIGGER_TX_MASK, 3) | \
+	 FIELD_PREP(UART_FIFO_TRIGGER_RX_MASK, 3))
+/* The TX FIFO keeps what is still in it */
+#define UART_FIFO_RESET_INIT (UART_FIFO_RESET_UNK_16 | UART_FIFO_RESET_RX)
 
 struct uart_baudrate {
 	uint32_t baudrate;
@@ -106,15 +164,16 @@ int uart_init(int bus, uint32_t baudrate)
 
 	write32(0, base + UART_REG_ENABLE);
 
-	write32(value, UARTCLKGEN_BASE + UARTCLKGEN_REG(bus));
+	write32(value,
+		PERVASIVE_UART_CLOCK_BASE + PERVASIVE_UART_CLOCK_REG(bus));
 
 	write32(UART_MODE_INIT, base + UART_REG_MODE);
-	write32(UART_CONTROL_INIT, base + UART_REG_CONTROL);
-	write32(0, base + UART_REG_FLOW_CONTROL);
-	write32(UART_FIFO_CONFIG_INIT, base + UART_REG_FIFO_CONFIG);
-	write32(0, base + UART_REG_IRQ_CONFIG);
-	write32(0, base + UART_REG_IRQ_MASK);
-	write32(UART_FIFO_CONTROL_INIT, base + UART_REG_FIFO_CONTROL);
+	write32(UART_DIVIDER_UART_CLOCK, base + UART_REG_DIVIDER);
+	write32(0, base + UART_REG_FLOW);
+	write32(UART_FIFO_TRIGGER_INIT, base + UART_REG_FIFO_TRIGGER);
+	write32(0, base + UART_REG_RX_TIMEOUT);
+	write32(0, base + UART_REG_INT_MASK);
+	write32(UART_FIFO_RESET_INIT, base + UART_REG_FIFO_RESET);
 
 	write32(UART_ENABLE_ON, base + UART_REG_ENABLE);
 
@@ -127,7 +186,7 @@ void uart_wait_ready(int bus)
 {
 	const void *base = uart_bases[bus];
 
-	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_READY))
+	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_TX_IDLE))
 		dmb();
 }
 
@@ -135,7 +194,7 @@ void uart_write(int bus, uint32_t data)
 {
 	void *base = uart_bases[bus];
 
-	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_TX_READY))
+	while (!(read32(base + UART_REG_STATUS) & UART_STATUS_TX_TRIGGER))
 		dmb();
 
 	write32(data, base + UART_REG_TX_FIFO);
@@ -143,8 +202,8 @@ void uart_write(int bus, uint32_t data)
 
 uint32_t uart_read_fifo_data_available(int bus)
 {
-	return read32(uart_bases[bus] + UART_REG_RX_FIFO_LEVEL) &
-	       UART_RX_FIFO_LEVEL_MASK;
+	return read32(uart_bases[bus] + UART_REG_FIFO_LEVEL) &
+	       UART_FIFO_LEVEL_RX_MASK;
 }
 
 uint32_t uart_read(int bus)
@@ -153,13 +212,11 @@ uint32_t uart_read(int bus)
 
 	void *base = uart_bases[bus];
 
-	while (!(read32(base + UART_REG_RX_FIFO_LEVEL) &
-		 UART_RX_FIFO_LEVEL_MASK)) {
+	while (!(read32(base + UART_REG_FIFO_LEVEL) & UART_FIFO_LEVEL_RX_MASK))
 		dmb();
-	}
 
 	result = read32(base + UART_REG_RX_FIFO);
-	write32(UART_STATUS_CLEAR_ALL, base + UART_REG_STATUS_CLEAR);
+	write32(UART_INT_ALL, base + UART_REG_INT_CLEAR);
 
 	return result;
 }
