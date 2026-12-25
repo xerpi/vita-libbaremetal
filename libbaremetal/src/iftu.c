@@ -276,17 +276,17 @@ static uint32_t iftu_bytes_per_pixel(enum iftu_pixelformat pixelformat)
 	switch (pixelformat) {
 	case IFTU_PIXELFORMAT_BGR565:
 	case IFTU_PIXELFORMAT_RGB565:
-	case IFTU_PIXELFORMAT_BGRA5551:
-	case IFTU_PIXELFORMAT_RGBA5551:
+	case IFTU_PIXELFORMAT_ABGR1555:
+	case IFTU_PIXELFORMAT_ARGB1555:
 		return 2;
-	case IFTU_PIXELFORMAT_BGRX8888:
-	case IFTU_PIXELFORMAT_RGBX8888:
-	case IFTU_PIXELFORMAT_BGRA1010102:
-	case IFTU_PIXELFORMAT_RGBA1010102:
-	case IFTU_PIXELFORMAT_RGBX8888_MULT:
-	case IFTU_PIXELFORMAT_BGRX8888_MULT:
-	case IFTU_PIXELFORMAT_RGBA1010102_MULT:
-	case IFTU_PIXELFORMAT_BGRA1010102_MULT:
+	case IFTU_PIXELFORMAT_XBGR8888:
+	case IFTU_PIXELFORMAT_XRGB8888:
+	case IFTU_PIXELFORMAT_ABGR2101010:
+	case IFTU_PIXELFORMAT_ARGB2101010:
+	case IFTU_PIXELFORMAT_XYUV8888:
+	case IFTU_PIXELFORMAT_XVUY8888:
+	case IFTU_PIXELFORMAT_AYUV2101010:
+	case IFTU_PIXELFORMAT_AVUY2101010:
 		return 4;
 	case IFTU_PIXELFORMAT_BGRP:
 	case IFTU_PIXELFORMAT_NV12:
@@ -315,8 +315,8 @@ static uint32_t iftu_row_bytes_1_2(enum iftu_pixelformat pixelformat,
 }
 
 /*
- * A matrix is only used between a plain RGB format and a _MULT or YCbCr one:
- * csc_rgb on the way to the latter, csc_ycbcr on the way to plain RGB.
+ * A matrix is only used between an RGB and a YCbCr format: csc_rgb on the way to
+ * YCbCr, csc_ycbcr on the way to RGB. So the output is of the other kind.
  */
 static enum iftu_pixelformat iftu_output_format(
 	enum iftu_pixelformat pixelformat)
@@ -325,9 +325,9 @@ static enum iftu_pixelformat iftu_output_format(
 	case IFTU_PIXELFORMAT_NV12:
 	case IFTU_PIXELFORMAT_YUV420:
 	case IFTU_PIXELFORMAT_YUV422:
-		return IFTU_PIXELFORMAT_BGRX8888;
+		return IFTU_PIXELFORMAT_XBGR8888;
 	default:
-		return IFTU_PIXELFORMAT_BGRX8888_MULT;
+		return IFTU_PIXELFORMAT_XVUY8888;
 	}
 }
 

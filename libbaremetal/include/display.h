@@ -49,7 +49,7 @@ struct display {
  */
 [[nodiscard]] int display_init_hdmi(struct display *display, uint32_t vic);
 /*
- * Show the BGRX8888 framebuffer at paddr right away. pitch is in pixels and
+ * Show the XBGR8888 framebuffer at paddr right away. pitch is in pixels and
  * at least the width aligned to 16, 0 picks that.
  */
 void display_set_framebuffer(struct display *display, uint32_t paddr,

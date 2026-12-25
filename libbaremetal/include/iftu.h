@@ -34,8 +34,8 @@ enum iftu_bus {
  *     |      is around the picture
  *     |
  *     +---------------------+----------------------+
- *     | source: plain RGB   | source: _MULT, YCbCr | source and output of
- *     | output: _MULT, YCbCr| output: plain RGB    | the same kind
+ *     | source: RGB         | source: YCbCr        | source and output of
+ *     | output: YCbCr       | output: RGB          | the same kind
  *     v                     v                      |
  *   CSC RGB               CSC YCBCR                |
  *   0x130 to 0x168        0x104 to 0x12C           | no matrix
@@ -100,26 +100,38 @@ enum iftu_chroma_position {
 	IFTU_CHROMA_LEFT = 1,	/* On the left pixel, as in H.264 and MPEG-2 */
 };
 
-/* Pixel format names as in the vitasdk SceIftuPixelformat */
+/*
+ * Pixel formats, with the names of Linux (DRM_FORMAT_*): a little endian word with
+ * the first letter in the highest bits. X is for bits that are not used. Plane B
+ * can take its alpha from the pixels (IFTU_PLANE_ALPHA_PIXEL), then the X of
+ * XBGR8888 and XRGB8888 is the alpha, as in ABGR8888 and ARGB8888.
+ *
+ * The YCbCr formats can hold any other three components too. For the matrix it
+ * only matters which kind a format is, RGB or YCbCr.
+ */
 enum iftu_pixelformat : uint32_t {
+	/* RGB, 2 bytes */
 	IFTU_PIXELFORMAT_BGR565 = 0x01,
 	IFTU_PIXELFORMAT_RGB565 = 0x02,
-	IFTU_PIXELFORMAT_BGRA5551 = 0x04,
-	IFTU_PIXELFORMAT_RGBA5551 = 0x08,
-	/* R in bits 0 to 7, G in 8 to 15 and B in 16 to 23 */
-	IFTU_PIXELFORMAT_BGRX8888 = 0x10,
-	IFTU_PIXELFORMAT_RGBX8888 = 0x20,
-	IFTU_PIXELFORMAT_BGRA1010102 = 0x40,
-	IFTU_PIXELFORMAT_RGBA1010102 = 0x80,
-	IFTU_PIXELFORMAT_BGRP = 0x100, /* 3 colour planes: R, G, B */
-	IFTU_PIXELFORMAT_RGBX8888_MULT = 0x1000,
-	IFTU_PIXELFORMAT_BGRX8888_MULT = 0x2000,
-	IFTU_PIXELFORMAT_RGBA1010102_MULT = 0x4000,
-	IFTU_PIXELFORMAT_BGRA1010102_MULT = 0x8000,
-	IFTU_PIXELFORMAT_NV12 =
-		0x10000, /* 2 colour planes: Y, Cb and Cr interleaved */
-	IFTU_PIXELFORMAT_YUV420 = 0x20000,  /* 3 colour planes: Y, Cb, Cr */
-	IFTU_PIXELFORMAT_YUV422 = 0x200000, /* 3 colour planes: Y, Cb, Cr */
+	IFTU_PIXELFORMAT_ABGR1555 = 0x04,
+	IFTU_PIXELFORMAT_ARGB1555 = 0x08,
+	/* RGB, 4 bytes */
+	IFTU_PIXELFORMAT_XBGR8888 = 0x10, /* R in bits 0 to 7 */
+	IFTU_PIXELFORMAT_XRGB8888 = 0x20, /* B in bits 0 to 7 */
+	IFTU_PIXELFORMAT_ABGR2101010 = 0x40,
+	IFTU_PIXELFORMAT_ARGB2101010 = 0x80,
+	/* RGB, 3 colour planes: R, G, B */
+	IFTU_PIXELFORMAT_BGRP = 0x100,
+	/* YCbCr 4:4:4, 4 bytes. U is Cb and V is Cr */
+	IFTU_PIXELFORMAT_XYUV8888 = 0x1000, /* Cr in bits 0 to 7 */
+	IFTU_PIXELFORMAT_XVUY8888 = 0x2000, /* Y in bits 0 to 7 */
+	IFTU_PIXELFORMAT_AYUV2101010 = 0x4000,
+	IFTU_PIXELFORMAT_AVUY2101010 = 0x8000,
+	/* YCbCr 4:2:0, 2 colour planes: Y, Cb and Cr interleaved */
+	IFTU_PIXELFORMAT_NV12 = 0x10000,
+	/* YCbCr 4:2:0 and 4:2:2, 3 colour planes: Y, Cb, Cr */
+	IFTU_PIXELFORMAT_YUV420 = 0x20000,
+	IFTU_PIXELFORMAT_YUV422 = 0x200000,
 };
 
 /* The vitasdk SceIftuFrameBuf, with a pitch instead of the padding */
@@ -194,9 +206,9 @@ void iftu_plane_set_csc_rgb(enum iftu_bus bus, enum iftu_plane plane,
 			    const struct iftu_csc_params *csc);
 
 /*
- * The plain RGB formats go through the matrix of iftu_plane_set_csc_rgb(),
- * NV12, YUV420 and YUV422 through the one of iftu_plane_set_csc_ycbcr(), and
- * the _MULT formats through none.
+ * RGB goes through the matrix of iftu_plane_set_csc_rgb(), NV12, YUV420 and
+ * YUV422 through the one of iftu_plane_set_csc_ycbcr(), and the YCbCr formats
+ * with 4 bytes through none.
  */
 void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
 			  enum iftu_bank bank, const struct iftu_framebuf *fb,
