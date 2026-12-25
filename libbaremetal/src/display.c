@@ -84,7 +84,7 @@ static void display_load_bank(const struct display *display,
 			      enum iftu_plane plane, enum iftu_bank bank)
 {
 	const struct iftu_framebuf fb = {
-		.paddr = display->config.addr,
+		.paddr0 = display->config.addr,
 		.pixelformat = IFTU_PIXELFORMAT_BGRX8888,
 		.width = display->config.width,
 		.height = display->config.height,

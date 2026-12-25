@@ -69,15 +69,24 @@
 #define IFTU_PLANE_BANK_BASE(bus, plane, bank) \
 	(IFTU_PLANE_BASE(bus, plane) + 0x200 + (bank) * 0x100)
 
-#define IFTU_PLANE_BANK_FB_PADDR 0x00
-#define IFTU_PLANE_BANK_SRC_CONFIG(n) \
-	(0x20 + 4 * (n)) /* One per source plane */
+#define IFTU_PLANE_BANK_FB_PADDR0	0x00
+#define IFTU_PLANE_BANK_FB_PADDR1	0x04
+#define IFTU_PLANE_BANK_FB_PADDR2	0x08
+/*
+ * A second set of addresses, for a picture made from two (0x090 is 1): the even
+ * lines come from the set above, the odd ones from this one. Only NV12 and YUV420
+ * give a whole picture that way.
+ */
+#define IFTU_PLANE_BANK_FB_PADDR0_ODD	0x20
+#define IFTU_PLANE_BANK_FB_PADDR1_ODD	0x24
+#define IFTU_PLANE_BANK_FB_PADDR2_ODD	0x28
 #define IFTU_PLANE_BANK_SRC_PIXELFMT	0x40
 #define IFTU_PLANE_BANK_SRC_WIDTH	0x44 /* Aligned to 16 pixels */
 #define IFTU_PLANE_BANK_SRC_HEIGHT	0x48 /* Aligned to 8 rows */
 #define IFTU_PLANE_BANK_CONTROL		0x4C
 #define IFTU_PLANE_BANK_CONTROL_DISABLE BIT(0)
 #define IFTU_PLANE_BANK_SRC_ROW_PAD	0x54 /* Bytes after each row */
+#define IFTU_PLANE_BANK_SRC_ROW_PAD_1_2 0x58 /* In planes 1 and 2 */
 #define IFTU_PLANE_BANK_SRC_CROP_TOP	0x60
 #define IFTU_PLANE_BANK_SRC_CROP_BOTTOM 0x64
 #define IFTU_PLANE_BANK_SRC_CROP_LEFT	0x68
@@ -98,7 +107,7 @@ static void *const iftu_bases[] = {
 	[IFTU_BUS_1] = IFTU1_BASE,
 };
 
-/* Bytes per pixel of the single plane formats, 0 for the planar ones */
+/* Bytes per pixel in source plane 0 */
 static uint32_t iftu_bytes_per_pixel(enum iftu_pixelformat pixelformat)
 {
 	switch (pixelformat) {
@@ -116,8 +125,46 @@ static uint32_t iftu_bytes_per_pixel(enum iftu_pixelformat pixelformat)
 	case IFTU_PIXELFORMAT_RGBA1010102_MULT:
 	case IFTU_PIXELFORMAT_BGRA1010102_MULT:
 		return 4;
+	case IFTU_PIXELFORMAT_BGRP:
+	case IFTU_PIXELFORMAT_NV12:
+	case IFTU_PIXELFORMAT_YUV420:
+	case IFTU_PIXELFORMAT_YUV422:
+		return 1;
 	default:
 		return 0;
+	}
+}
+
+/* Bytes that a number of pixels in a row takes in source planes 1 and 2 */
+static uint32_t iftu_row_bytes_1_2(enum iftu_pixelformat pixelformat,
+				   uint32_t pixels)
+{
+	switch (pixelformat) {
+	case IFTU_PIXELFORMAT_BGRP:
+	case IFTU_PIXELFORMAT_NV12:
+		return pixels;
+	case IFTU_PIXELFORMAT_YUV420:
+	case IFTU_PIXELFORMAT_YUV422:
+		return pixels / 2;
+	default:
+		return 0;
+	}
+}
+
+/*
+ * A matrix is only used between a plain RGB format and a _MULT or YCbCr one:
+ * csc1 on the way to the latter, csc2 on the way to plain RGB.
+ */
+static enum iftu_pixelformat iftu_output_format(
+	enum iftu_pixelformat pixelformat)
+{
+	switch (pixelformat) {
+	case IFTU_PIXELFORMAT_NV12:
+	case IFTU_PIXELFORMAT_YUV420:
+	case IFTU_PIXELFORMAT_YUV422:
+		return IFTU_PIXELFORMAT_BGRX8888;
+	default:
+		return IFTU_PIXELFORMAT_BGRX8888_MULT;
 	}
 }
 
@@ -273,20 +320,25 @@ void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
 	const uint32_t row_pad =
 		(pitch - width) * iftu_bytes_per_pixel(fb->pixelformat);
 
-	write32(fb->paddr, regs + IFTU_PLANE_BANK_FB_PADDR);
-	write32(0, regs + IFTU_PLANE_BANK_SRC_CONFIG(1));
-	write32(0, regs + IFTU_PLANE_BANK_SRC_CONFIG(2));
+	write32(fb->paddr0, regs + IFTU_PLANE_BANK_FB_PADDR0);
+	write32(fb->paddr1, regs + IFTU_PLANE_BANK_FB_PADDR1);
+	write32(fb->paddr2, regs + IFTU_PLANE_BANK_FB_PADDR2);
+	write32(0, regs + IFTU_PLANE_BANK_FB_PADDR0_ODD);
+	write32(0, regs + IFTU_PLANE_BANK_FB_PADDR1_ODD);
+	write32(0, regs + IFTU_PLANE_BANK_FB_PADDR2_ODD);
 	write32(fb->pixelformat, regs + IFTU_PLANE_BANK_SRC_PIXELFMT);
 	write32(width, regs + IFTU_PLANE_BANK_SRC_WIDTH);
 	write32(height, regs + IFTU_PLANE_BANK_SRC_HEIGHT);
 	/* Writing 0 also enables the plane */
 	write32(0, regs + IFTU_PLANE_BANK_CONTROL);
 	write32(row_pad, regs + IFTU_PLANE_BANK_SRC_ROW_PAD);
+	write32(iftu_row_bytes_1_2(fb->pixelformat, pitch - width),
+		regs + IFTU_PLANE_BANK_SRC_ROW_PAD_1_2);
 	write32(0, regs + IFTU_PLANE_BANK_SRC_CROP_TOP);
 	write32(height - fb->height, regs + IFTU_PLANE_BANK_SRC_CROP_BOTTOM);
 	write32(0, regs + IFTU_PLANE_BANK_SRC_CROP_LEFT);
 	write32(width - fb->width, regs + IFTU_PLANE_BANK_SRC_CROP_RIGHT);
-	write32(IFTU_PIXELFORMAT_BGRX8888_MULT,
+	write32(iftu_output_format(fb->pixelformat),
 		regs + IFTU_PLANE_BANK_DST_PIXELFMT);
 	write32(dst_w, regs + IFTU_PLANE_BANK_DST_WIDTH);
 	write32(dst_h, regs + IFTU_PLANE_BANK_DST_HEIGHT);

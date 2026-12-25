@@ -48,13 +48,19 @@ enum iftu_pixelformat : uint32_t {
 	IFTU_PIXELFORMAT_YUV422 = 0x200000, /* 3 planes: Y, Cb, Cr */
 };
 
-/* The vitasdk SceIftuFrameBuf for one plane, with a pitch instead of the padding */
+/* The vitasdk SceIftuFrameBuf, with a pitch instead of the padding */
 struct iftu_framebuf {
-	uint32_t paddr;
+	/* One per colour plane, the packed formats only have plane 0 */
+	uint32_t paddr0;
+	uint32_t paddr1;
+	uint32_t paddr2;
 	enum iftu_pixelformat pixelformat;
 	uint32_t width;
 	uint32_t height;
-	/* In pixels, at least the width aligned to 16 */
+	/*
+	 * In pixels, at least the width aligned to 16. The Cb and Cr planes of
+	 * YUV420 and YUV422 have half of it.
+	 */
 	uint32_t pitch;
 };
 
@@ -102,6 +108,11 @@ void iftu_plane_set_csc2(enum iftu_bus bus, enum iftu_plane plane,
 void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
 			 const struct iftu_csc_params *csc);
 
+/*
+ * The plain RGB formats go through the matrix of iftu_plane_set_csc1(), NV12,
+ * YUV420 and YUV422 through the one of iftu_plane_set_csc2(), and the _MULT
+ * formats through none.
+ */
 void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
 			  enum iftu_bank bank, const struct iftu_framebuf *fb,
 			  uint32_t dst_x, uint32_t dst_y, uint32_t dst_w,
