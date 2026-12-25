@@ -66,36 +66,157 @@
 /* A 16 byte frame and its retransmissions take about 1.3 s */
 #define HDMI_CEC_TX_TIMEOUT_US 2000000
 
-/* ADV7533 Main registers */
-#define ADV7533_REG_PACKET_ENABLE0   0x40
+/*
+ * ADV7533 Main registers. The names are the ones of the Linux adv7511 driver, the
+ * two chips share this map.
+ */
+#define ADV7533_REG_CHIP_REVISION    0x00 /* 0x14 on the PS TV */
+/* Audio clock regeneration, 20 bits each, the highest first */
+#define ADV7533_REG_AUDIO_N(x)	     (0x01 + (x))
+#define ADV7533_REG_SPDIF_FREQ	     0x04 /* 7:4 the rate found, SAMPLE_FREQ */
+#define ADV7533_REG_CTS_AUTOMATIC(x) (0x05 + (x)) /* 0x04 has the top 4 bits */
+#define ADV7533_REG_CTS_MANUAL(x)    (0x07 + (x))
+#define ADV7533_REG_AUDIO_SOURCE     0x0A
+#define ADV7533_REG_AUDIO_CONFIG     0x0B
+#define ADV7533_REG_I2S_CONFIG	     0x0C
+#define ADV7533_REG_I2S_WIDTH	     0x0D
+#define ADV7533_REG_AUDIO_SUB_SRC(x) (0x0E + (x)) /* Channel map, 4 bytes */
+#define ADV7533_REG_AUDIO_CFG(x)     (0x12 + (x)) /* Channel status, 3 bytes */
+#define ADV7533_REG_INPUT_ID	     0x15
+#define ADV7533_REG_INPUT_CFG1	     0x16
 #define ADV7533_REG_VIDEO_CFG	     0x17
+/* Colour conversion, 12 coefficients of 13 bits, high byte first */
+#define ADV7533_REG_CSC_UPPER(x)     (0x18 + (x) * 2)
+#define ADV7533_REG_CSC_LOWER(x)     (0x19 + (x) * 2)
+/* Sync and data enable made from a parallel input, not used with DSI */
+#define ADV7533_REG_SYNC_DECODER(x)  (0x30 + (x)) /* 5 bytes */
+#define ADV7533_REG_DE_GENERATOR(x)  (0x35 + (x)) /* 6 bytes */
+#define ADV7533_REG_PIXEL_REPETITION 0x3B
+#define ADV7533_REG_VIC_MANUAL	     0x3C /* Sent instead of the one found */
+#define ADV7533_REG_VIC_SENT	     0x3D
+#define ADV7533_REG_VIC_DETECTED     0x3E /* 7:2 what the chip found, or 0 */
+#define ADV7533_REG_AUX_VIC_DETECTED 0x3F
+#define ADV7533_REG_PACKET_ENABLE0   0x40
 #define ADV7533_REG_POWER	     0x41
 #define ADV7533_REG_STATUS	     0x42
+#define ADV7533_REG_EDID_I2C_ADDR    0x43
+#define ADV7533_REG_PACKET_ENABLE1   0x44
+#define ADV7533_REG_PACKET_I2C_ADDR  0x45
+#define ADV7533_REG_DSD_ENABLE	     0x46
+#define ADV7533_REG_INPUT_CFG2	     0x48
 #define ADV7533_REG_DOWN_DITHER	     0x49
 #define ADV7533_REG_INFOFRAME_UPDATE 0x4A
-#define ADV7533_REG_GC(x)	     (0x4B + (x))
-#define ADV7533_REG_AVI_INFOFRAME(x) (0x55 + (x))
-#define ADV7533_REG_INT(x)	     (0x96 + (x))
-#define ADV7533_REG_PLL_STATUS	     0x9E
-#define ADV7533_REG_EDID_I2C_ADDR    0x43
-#define ADV7533_REG_PACKET_I2C_ADDR  0x45
-#define ADV7533_REG_HDCP_HDMI_CFG    0xAF
-#define ADV7533_REG_EDID_SEGMENT     0xC4
-#define ADV7533_REG_EDID_CTRL	     0xC9
-#define ADV7533_REG_CEC_I2C_ADDR     0xE1
-#define ADV7533_REG_CEC_CTRL	     0xE2
-#define ADV7533_REG_BLACK_IMAGE	     0xD5
-#define ADV7533_REG_POWER2	     0xD6
-#define ADV7533_REG_V1P2	     0xE4
+#define ADV7533_REG_GC(x)	     (0x4B + (x)) /* 7 bytes */
+/* INFOFRAME(x) is data byte x + 1 of a packet, the chip makes the checksums */
+#define ADV7533_REG_AVI_INFOFRAME_VERSION    0x52
+#define ADV7533_REG_AVI_INFOFRAME_LENGTH     0x53
+#define ADV7533_REG_AVI_INFOFRAME_CHECKSUM   0x54
+#define ADV7533_REG_AVI_INFOFRAME(x)	     (0x55 + (x))
+#define ADV7533_REG_AUDIO_INFOFRAME_VERSION  0x70
+#define ADV7533_REG_AUDIO_INFOFRAME_LENGTH   0x71
+#define ADV7533_REG_AUDIO_INFOFRAME_CHECKSUM 0x72
+#define ADV7533_REG_AUDIO_INFOFRAME(x)	     (0x73 + (x))
+#define ADV7533_REG_INT_ENABLE(x)   (0x94 + (x)) /* Bits as in INT(x) */
+#define ADV7533_REG_INT(x)	    (0x96 + (x)) /* Write 1 to clear */
+#define ADV7533_REG_INPUT_CLK_DIV   0x9D
+#define ADV7533_REG_PLL_STATUS	    0x9E
+#define ADV7533_REG_HDMI_POWER	    0xA1
+#define ADV7533_REG_HDCP_HDMI_CFG   0xAF
+#define ADV7533_REG_HDCP_AN(x)	    (0xB0 + (x)) /* 8 bytes */
+#define ADV7533_REG_HDCP_STATUS	    0xB8
+#define ADV7533_REG_CLOCK_DELAY	    0xBA /* 7:5, of a parallel input */
+#define ADV7533_REG_HDCP_BCAPS	    0xBE
+#define ADV7533_REG_HDCP_BKSV(x)    (0xBF + (x)) /* 5 bytes */
+#define ADV7533_REG_EDID_SEGMENT    0xC4
+#define ADV7533_REG_DDC_STATUS	    0xC8
+#define ADV7533_REG_EDID_CTRL	    0xC9
+#define ADV7533_REG_HDCP_BSTATUS(x) (0xCA + (x)) /* 2 bytes */
+#define ADV7533_REG_TIMING_GEN_SEQ  0xD0
+#define ADV7533_REG_BLACK_IMAGE	    0xD5
+#define ADV7533_REG_POWER2	    0xD6
+#define ADV7533_REG_SYNC_ADJUST(x)  (0xD7 + (x)) /* 6 bytes, parallel input */
+#define ADV7533_REG_TMDS_CLOCK_INV  0xDE
+#define ADV7533_REG_ARC_CTRL	 0xDF /* Bit 0 turns the return channel off */
+#define ADV7533_REG_CEC_I2C_ADDR 0xE1
+#define ADV7533_REG_CEC_CTRL	 0xE2
+#define ADV7533_REG_V1P2	 0xE4
+#define ADV7533_REG_CHIP_ID_HIGH 0xF5
+#define ADV7533_REG_CHIP_ID_LOW	 0xF6
+#define ADV7533_REG_HSYNC_PLACEMENT_MSB 0xFA
 
-#define ADV7533_PACKET_ENABLE_GC  BIT(7)
-#define ADV7533_PACKET_ENABLE_SPD BIT(6)
+/* AUDIO_SOURCE: bits 6:4 the input */
+#define ADV7533_AUDIO_SOURCE_MASK  GENMASK(6, 4)
+#define ADV7533_AUDIO_SOURCE_I2S   0
+#define ADV7533_AUDIO_SOURCE_SPDIF 1
+#define ADV7533_AUDIO_SOURCE_DSD   2
+#define ADV7533_AUDIO_SOURCE_HBR   3
+#define ADV7533_AUDIO_SOURCE_DST   4
+
+#define ADV7533_AUDIO_CONFIG_SPDIF_ENABLE BIT(7)
+#define ADV7533_AUDIO_CONFIG_CLOCK_INVERT BIT(6)
+
+#define ADV7533_I2S_FORMAT_MASK	   GENMASK(1, 0)
+#define ADV7533_I2S_FORMAT_I2S	   0
+#define ADV7533_I2S_FORMAT_RIGHT_J 1
+#define ADV7533_I2S_FORMAT_LEFT_J  2
+#define ADV7533_I2S_FORMAT_IEC958  3
+
+/* AUDIO_CFG(0) */
+#define ADV7533_AUDIO_CFG0_NO_COPYRIGHT BIT(5)
+/* AUDIO_CFG(2), the bits of a sample */
+#define ADV7533_AUDIO_CFG2_LENGTH_MASK	GENMASK(3, 0)
+#define ADV7533_AUDIO_LENGTH_16		0x2
+#define ADV7533_AUDIO_LENGTH_18		0x4
+#define ADV7533_AUDIO_LENGTH_20		0x3
+#define ADV7533_AUDIO_LENGTH_24		0xB
+
+/* INPUT_ID: the rate of I2S audio, and the format of a parallel input */
+#define ADV7533_INPUT_ID_SAMPLE_FREQ_MASK GENMASK(7, 4)
+#define ADV7533_INPUT_ID_VIDEO_MASK	  GENMASK(3, 0)
+#define ADV7533_SAMPLE_FREQ_44100	  0x0
+#define ADV7533_SAMPLE_FREQ_48000	  0x2
+#define ADV7533_SAMPLE_FREQ_32000	  0x3
+#define ADV7533_SAMPLE_FREQ_88200	  0x8
+#define ADV7533_SAMPLE_FREQ_96000	  0xA
+#define ADV7533_SAMPLE_FREQ_176400	  0xC
+#define ADV7533_SAMPLE_FREQ_192000	  0xE
+
+#define ADV7533_INPUT_CFG1_OUTPUT_422	BIT(7)
+#define ADV7533_INPUT_CFG1_DEPTH_MASK	GENMASK(5, 4)
+#define ADV7533_INPUT_CFG1_STYLE_MASK	GENMASK(3, 2)
+#define ADV7533_INPUT_CFG1_OUTPUT_YCBCR BIT(0)
+
+/* Polarity of the sync of a parallel input */
+#define ADV7533_VIDEO_CFG_VSYNC_INVERT BIT(6)
+#define ADV7533_VIDEO_CFG_HSYNC_INVERT BIT(5)
+/* Aspect of the input, picks the VIC of the 480p and 576p modes */
+#define ADV7533_VIDEO_CFG_ASPECT_16_9  BIT(1)
+
+/* CSC_UPPER(0) and CSC_UPPER(1), above the coefficient */
+#define ADV7533_CSC_ENABLE	     BIT(7)
+#define ADV7533_CSC_SCALE_MASK	     GENMASK(6, 5) /* Result times 1, 2 or 4 */
+#define ADV7533_CSC_UPDATE_HOLD	     BIT(5) /* In CSC_UPPER(1), 0 takes them */
+#define ADV7533_CSC_COEFFICIENT_MASK GENMASK(4, 0)
+
+#define ADV7533_PACKET_ENABLE_GC     BIT(7)
+#define ADV7533_PACKET_ENABLE_SPD    BIT(6)
+#define ADV7533_PACKET_ENABLE_MPEG   BIT(5)
+#define ADV7533_PACKET_ENABLE_ACP    BIT(4)
+#define ADV7533_PACKET_ENABLE_ISRC   BIT(3)
+#define ADV7533_PACKET_ENABLE_GM     BIT(2)
+#define ADV7533_PACKET_ENABLE_SPARE2 BIT(1)
+#define ADV7533_PACKET_ENABLE_SPARE1 BIT(0)
+
+/* In PACKET_ENABLE1 */
+#define ADV7533_PACKET_ENABLE1_N_CTS	       BIT(6)
+#define ADV7533_PACKET_ENABLE1_AUDIO_SAMPLE    BIT(5)
+#define ADV7533_PACKET_ENABLE1_AVI_INFOFRAME   BIT(4)
+#define ADV7533_PACKET_ENABLE1_AUDIO_INFOFRAME BIT(3)
 
 #define ADV7533_POWER_POWER_DOWN BIT(6)
 
-/* Aspect of the input, picks the VIC of the 480p and 576p modes */
-#define ADV7533_VIDEO_CFG_ASPECT_16_9 BIT(1)
-
+/* Hold the packets while their bytes are changed */
+#define ADV7533_INFOFRAME_UPDATE_AUDIO BIT(5)
 /* Frame rates of 30 Hz and less, as in the Linux adv7511 driver */
 #define ADV7533_LOW_REFRESH_RATE_MASK  0x0C
 #define ADV7533_LOW_REFRESH_RATE_SHIFT 2
@@ -116,26 +237,66 @@
 #define ADV7533_GC_COLOR_DEPTH_MASK  0x0F
 #define ADV7533_GC_COLOR_DEPTH_24BPP 0x04
 
+/* Scan information S1:S0 in AVI_INFOFRAME(0), as in CEA-861 */
+#define ADV7533_AVI_INFOFRAME0_SCAN_MASK      GENMASK(1, 0)
+#define ADV7533_AVI_INFOFRAME0_SCAN_OVERSCAN  1
+#define ADV7533_AVI_INFOFRAME0_SCAN_UNDERSCAN 2
+
 /* Picture aspect M1:M0 and active format R3:R0, as in CEA-861 */
 #define ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_MASK   0x30
 #define ADV7533_AVI_INFOFRAME1_PICTURE_ASPECT_SHIFT  4
 #define ADV7533_AVI_INFOFRAME1_ACTIVE_ASPECT_MASK    0x0F
 #define ADV7533_AVI_INFOFRAME1_ACTIVE_ASPECT_PICTURE 0x08
 
+/* Content is IT, and the quantization range Q1:Q0 */
+#define ADV7533_AVI_INFOFRAME2_ITC     BIT(7)
 #define ADV7533_AVI_INFOFRAME2_Q_MASK  0x0C
 #define ADV7533_AVI_INFOFRAME2_Q_SHIFT 2
 
+/* Content type CN1:CN0: graphics, photo, cinema or game */
+#define ADV7533_AVI_INFOFRAME4_CN_MASK GENMASK(5, 4)
+
+/* The frames of a retail PS TV are only seen with both HDCP bits */
 #define ADV7533_HDMI_CFG_HDCP_ENABLE	  BIT(7)
 #define ADV7533_HDMI_CFG_FRAME_ENCRYPTION BIT(4)
-#define ADV7533_HDMI_CFG_MODE_HDMI	  BIT(1)
+#define ADV7533_HDMI_CFG_MODE_HDMI	  BIT(1) /* Else DVI */
+
+/* On while the frames are encrypted, off after a failed link check */
+#define ADV7533_HDCP_STATUS_ENCRYPTED BIT(6)
+
+/*
+ * The controller of the EDID and HDCP lines, as in the ADV7511 programming guide.
+ * An error stays there after a handshake that worked later.
+ */
+#define ADV7533_DDC_STATUS_ERROR_MASK GENMASK(7, 4)
+#define ADV7533_DDC_ERROR_NONE	      0
+#define ADV7533_DDC_ERROR_BKSV	      1 /* Not a valid key */
+#define ADV7533_DDC_ERROR_RI	      2 /* The link check failed */
+#define ADV7533_DDC_ERROR_PJ	      3
+#define ADV7533_DDC_ERROR_I2C	      4
+#define ADV7533_DDC_ERROR_TIMEOUT     5
+#define ADV7533_DDC_ERROR_CASCADE     6 /* Too many repeaters in a row */
+#define ADV7533_DDC_ERROR_HASH	      7
+#define ADV7533_DDC_ERROR_DEVICES     8 /* Too many behind a repeater */
+#define ADV7533_DDC_STATUS_STATE_MASK GENMASK(3, 0)
+#define ADV7533_DDC_STATE_RESET	      0
+#define ADV7533_DDC_STATE_EDID	      1
+#define ADV7533_DDC_STATE_IDLE	      2
+#define ADV7533_DDC_STATE_HDCP_INIT   3
+#define ADV7533_DDC_STATE_HDCP	      4 /* HDCP is on */
+#define ADV7533_DDC_STATE_REPEATER    5
 
 #define ADV7533_V1P2_ENABLE 0xC0
 
 #define ADV7533_BLACK_IMAGE_ENABLE BIT(0)
 
+#define ADV7533_INT0_HPD		BIT(7)
+#define ADV7533_INT0_VSYNC		BIT(5)
+#define ADV7533_INT0_AUDIO_FIFO_FULL	BIT(4)
 #define ADV7533_INT0_EDID_READY		BIT(2)
 #define ADV7533_INT0_HDCP_AUTHENTICATED BIT(1)
 
+/* Linux calls it DDC_ERROR, an EDID read that fails sets it too */
 #define ADV7533_INT1_HDCP_ERROR		  BIT(7)
 #define ADV7533_INT1_BKSV		  BIT(6)
 #define ADV7533_INT1_CEC_TX_READY	  BIT(5)
@@ -150,23 +311,33 @@
 
 #define ADV7533_CEC_CTRL_POWER_DOWN BIT(0)
 
-#define ADV7533_STATUS_HPD	BIT(6)
-#define ADV7533_STATUS_RX_SENSE BIT(5)
+#define ADV7533_STATUS_HPD	 BIT(6)
+#define ADV7533_STATUS_RX_SENSE	 BIT(5)
+#define ADV7533_STATUS_I2S_32BIT BIT(3)
 
 #define ADV7533_PLL_STATUS_LOCKED BIT(4)
 
+/* What counts as a TV that is plugged in */
 #define ADV7533_REG_POWER2_HPD_SRC_MASK 0xC0
+#define ADV7533_REG_POWER2_HPD_SRC_BOTH 0
 #define ADV7533_REG_POWER2_HPD_SRC_HPD	BIT(6)
+#define ADV7533_REG_POWER2_HPD_SRC_CEC	BIT(7)
+#define ADV7533_REG_POWER2_HPD_SRC_NONE 0xC0 /* Always plugged in */
+#define ADV7533_POWER2_TMDS_ENABLE	BIT(4)
+#define ADV7533_POWER2_GATE_INPUT_CLOCK BIT(0)
 
 /* CEC engine registers in the CEC map, at 0x70 as in the Linux adv7533 driver */
 #define ADV7533_REG_CEC_TX_FRAME(x)   (0x70 + (x))
 #define ADV7533_REG_CEC_TX_FRAME_LEN  0x80
 #define ADV7533_REG_CEC_TX_ENABLE     0x81
 #define ADV7533_REG_CEC_TX_RETRY      0x82
+#define ADV7533_REG_CEC_TX_LOW_COUNT  0x84
+/* The receive buffers are at adv7533_cec_rx_frame[] */
 #define ADV7533_REG_CEC_RX_STATUS     0x96
 #define ADV7533_REG_CEC_RX_BUFFERS    0xBA
 #define ADV7533_REG_CEC_LOG_ADDR_MASK 0xBB
 #define ADV7533_REG_CEC_LOG_ADDR_0_1  0xBC
+#define ADV7533_REG_CEC_LOG_ADDR_2    0xBD
 #define ADV7533_REG_CEC_CLK_DIV	      0xBE
 #define ADV7533_REG_CEC_SOFT_RESET    0xC0
 
@@ -188,12 +359,15 @@
 #define ADV7533_CEC_RX_BUFFER_COUNT	  3
 #define ADV7533_CEC_RX_FRAME_LEN_MASK	  0x1F
 
-/* ADV7533 CEC registers */
+/* ADV7533 CEC map, the DSI side of the chip */
 #define ADV7533_REG_CEC_HDMI_ENABLE	    0x03
 #define ADV7533_REG_CEC_DSI_CLOCK_DIV	    0x16
 #define ADV7533_REG_CEC_DSI_LANES	    0x1C
-#define ADV7533_REG_CEC_DSI_VIDEO	    0x25
+#define ADV7533_REG_CEC_DSI_VIDEO	    0x25 /* 0x12 after a reset */
+/* Purpose unknown, belongs to the timing generator */
+#define ADV7533_REG_CEC_DSI_UNK_26	    0x26
 #define ADV7533_REG_CEC_DSI_INTERNAL_TIMING 0x27
+/* 12 bits each: bits 11:4, then bits 3:0 at the top of the next register */
 #define ADV7533_REG_CEC_DSI_HTOTAL	    0x28
 #define ADV7533_REG_CEC_DSI_HSYNC	    0x2A
 #define ADV7533_REG_CEC_DSI_HFP		    0x2C
@@ -203,24 +377,37 @@
 #define ADV7533_REG_CEC_DSI_VFP		    0x34
 #define ADV7533_REG_CEC_DSI_VBP		    0x36
 #define ADV7533_REG_CEC_TEST_MODE	    0x55
+/* Read only, changes on its own, meaning unknown */
+#define ADV7533_REG_CEC_UNK_56		    0x56
 
-#define ADV7533_CEC_HDMI_ENABLE 0x89
+#define ADV7533_CEC_HDMI_ENABLE	 0x89
+#define ADV7533_CEC_HDMI_DISABLE 0x0B
 
+/* Bits 6:3, see adv7533_clock_div_by_lanes[] */
 #define ADV7533_CEC_DSI_CLOCK_DIV_SHIFT 3
 
-#define ADV7533_CEC_DSI_LANES_SHIFT 4
+#define ADV7533_CEC_DSI_LANES_SHIFT 4 /* Bits 6:4 */
 
 /* The DSI stream is interlaced, needed to detect a 1080i stream */
 #define ADV7533_CEC_DSI_VIDEO_INTERLACED BIT(7)
 
+/* The sync comes from the DSI stream when the generator is off */
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_DISABLE 0x0B
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_ENABLE	0xCB
 #define ADV7533_CEC_DSI_INTERNAL_TIMING_RESET	0x8B
 
+/* A test picture, only seen with the internal timing on */
 #define ADV7533_CEC_TEST_MODE_ENABLE BIT(7)
 
-/* ADV7533 Packet registers */
-#define ADV7533_PACKET_SPD(x) (0x00 + (x))
+/* ADV7533 Packet map, 32 bytes for each packet */
+#define ADV7533_PACKET_SPD(x)	 (0x00 + (x))
+#define ADV7533_PACKET_MPEG(x)	 (0x20 + (x))
+#define ADV7533_PACKET_ACP(x)	 (0x40 + (x))
+#define ADV7533_PACKET_ISRC1(x)	 (0x60 + (x))
+#define ADV7533_PACKET_ISRC2(x)	 (0x80 + (x))
+#define ADV7533_PACKET_GM(x)	 (0xA0 + (x))
+#define ADV7533_PACKET_SPARE1(x) (0xC0 + (x))
+#define ADV7533_PACKET_SPARE2(x) (0xE0 + (x))
 
 /* SPD infoframe layout, from CEA-861 */
 #define HDMI_INFOFRAME_TYPE_SPD 0x83
