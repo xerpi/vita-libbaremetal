@@ -44,8 +44,16 @@
 #define I2C_REG_TIMEOUT	      0x30
 #define I2C_REG_STOP_WAIT     0x34
 #define I2C_REG_STOP_LOW      0x38
-/* Purpose unknown up to 0x134, some change with the transfers */
-#define I2C_REG_UNK_124	      0x124
+/*
+ * The core that makes the signals, the commands drive it. Its registers have the layout of
+ * the serial bus interface in Toshiba microcontrollers. No need to touch them. If BUSY
+ * stays set, neither INIT nor the reset of the core help, only the reset of the block.
+ */
+#define I2C_REG_CORE_CONTROL1 0x124 /* Only bit 4 can be read, I2C_CORE_ACK */
+#define I2C_REG_CORE_CONTROL2 0x128
+#define I2C_REG_CORE_DATA     0x12C /* The byte on the bus, sent or received */
+#define I2C_REG_CORE_ADDR     0x130 /* Own address, reads 0xFF */
+#define I2C_REG_CORE_STATUS   0x134 /* Read only */
 
 #define I2C_FIFO_LEVEL_RX_MASK GENMASK(15, 8)
 #define I2C_FIFO_LEVEL_TX_MASK GENMASK(7, 0)
@@ -57,6 +65,21 @@
 #define I2C_TIMEOUT_MASK   GENMASK(31, 8)
 #define I2C_STOP_WAIT_MASK GENMASK(11, 4)
 #define I2C_STOP_LOW_MASK  GENMASK(11, 4)
+
+#define I2C_CORE_ACK BIT(4) /* Off for the last byte of a read */
+
+/* CORE_CONTROL2 and CORE_STATUS. 0xF8 makes a start, 0xD8 a stop */
+#define I2C_CORE_MASTER	  BIT(7)
+#define I2C_CORE_TRANSMIT BIT(6)
+#define I2C_CORE_BUS_BUSY BIT(5)
+#define I2C_CORE_IDLE	  BIT(4) /* 0 between two bytes */
+
+/* CORE_CONTROL2 only */
+#define I2C_CORE_MODE_MASK  GENMASK(3, 2) /* 2 is I2C, 0 and 3 give a NACK */
+#define I2C_CORE_RESET_MASK GENMASK(1, 0) /* 2 and then 1 resets the core */
+
+/* CORE_STATUS only. Bits 3:1 stay 0, likely for a second master and the own address */
+#define I2C_CORE_LAST_BIT BIT(0) /* SDA as it was when SCL went high */
 
 /* INT_STATUS and INT_MASK bits */
 #define I2C_INT_DONE	 BIT(0)	 /* The write or read went through */
