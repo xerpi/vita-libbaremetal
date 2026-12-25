@@ -95,7 +95,7 @@ enum pervasive_dev {
 	PERVASIVE_DEV_SDIF2 = 42,
 	PERVASIVE_DEV_SDIF3 = 43,
 	PERVASIVE_DEV_MSIF = 44,
-	/* I2S, in the order of the addresses, see i2s_regs.h */
+	/* I2S, in the order of the addresses, see i2s.h */
 	PERVASIVE_DEV_I2S0 = 48,
 	PERVASIVE_DEV_I2S1 = 49,
 	PERVASIVE_DEV_I2S2 = 50,

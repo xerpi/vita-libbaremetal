@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef I2S_REGS_H
-#define I2S_REGS_H
-
+#include "i2s.h"
+#include "pervasive.h"
+#include "timer.h"
 #include "utils.h"
 
 /*
@@ -21,9 +21,6 @@
  *
  * The buffer holds 64 words in two halves of 32. An output sends whole halves only: 33
  * to 63 words send the first 32.
- *
- * To send on port 7: set FORMAT of port 3 to I2S_FORMAT_DEFAULT, then FORMAT, SLAVE,
- * TRANSFER_ENABLE, TRANSFER_MODE and START of port 7, then write words to DATA.
  */
 #define I2S0_BASE ((void *)0xE0420000)
 #define I2S1_BASE ((void *)0xE0430000)
@@ -124,4 +121,61 @@
 /* 0: the buffer is used as always, but an input reads zeros and an output is silent */
 #define I2S_TRANSFER_ENABLE_DATA BIT(0)
 
-#endif
+#define I2S_RESET_US 5
+
+/* Half of the buffer, what a port asks for */
+#define I2S_BLOCK_SIZE 128
+
+struct i2s_port_info {
+	void *base;
+	uint32_t request; /* DMAC4_REQUEST_*, 0 for a clock port */
+};
+
+static const struct i2s_port_info i2s_ports[] = {
+	[I2S_PORT_0] = { I2S0_BASE, DMAC4_REQUEST_I2S0 },
+	[I2S_PORT_1] = { I2S1_BASE, DMAC4_REQUEST_I2S1 },
+	[I2S_PORT_2] = { I2S2_BASE, DMAC4_REQUEST_I2S2 },
+	[I2S_PORT_3] = { I2S3_BASE },
+	[I2S_PORT_4] = { I2S4_BASE, DMAC4_REQUEST_I2S4 },
+	[I2S_PORT_5] = { I2S5_BASE },
+	[I2S_PORT_7] = { I2S7_BASE, DMAC4_REQUEST_I2S7 },
+};
+
+void i2s_start(enum i2s_port port)
+{
+	const struct i2s_port_info *const info = &i2s_ports[port];
+
+	pervasive_i2s_clock_enable(port);
+	pervasive_i2s_reset_enable(port);
+	udelay(I2S_RESET_US);
+	pervasive_i2s_reset_disable(port);
+
+	write32(I2S_FORMAT_DEFAULT, info->base + I2S_REG_FORMAT);
+	write32(0, info->base + I2S_REG_FRAME_MODE);
+	write32(I2S_CONTROL_STOP, info->base + I2S_REG_CONTROL);
+	if (info->request) {
+		write32(FIELD_PREP(I2S_CLOCK_UNK_2_0_MASK, 1),
+			info->base + I2S_REG_CLOCK);
+		write32(I2S_TRANSFER_ENABLE_DATA,
+			info->base + I2S_REG_TRANSFER_ENABLE);
+		write32(I2S_TRANSFER_MODE_DMA,
+			info->base + I2S_REG_TRANSFER_MODE);
+		write32(I2S_CONTROL_START, info->base + I2S_REG_CONTROL);
+	}
+	dsb();
+}
+
+void i2s_stop(enum i2s_port port)
+{
+	pervasive_i2s_reset_enable(port);
+	pervasive_i2s_clock_disable(port);
+}
+
+struct dmac_device i2s_get_dmac_device(enum i2s_port port)
+{
+	return (struct dmac_device){
+		.address = (uint32_t)(i2s_ports[port].base + I2S_REG_DATA),
+		.request = i2s_ports[port].request,
+		.block_size = I2S_BLOCK_SIZE,
+	};
+}
