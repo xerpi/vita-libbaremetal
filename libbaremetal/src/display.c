@@ -111,9 +111,9 @@ static void display_init_iftu_plane(const struct display *display,
 	const enum iftu_bus bus = display->bus;
 
 	iftu_plane_set_alpha(bus, plane, IFTU_PLANE_ALPHA_OPAQUE);
-	iftu_plane_set_csc2(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
+	iftu_plane_set_csc_ycbcr(bus, plane, &display_csc_bt709_ycbcr_to_rgb);
 	/* HDMI sinks expect limited range RGB, the panels take the full range */
-	iftu_plane_set_csc1(
+	iftu_plane_set_csc_rgb(
 		bus, plane,
 		bus == IFTU_BUS_HDMI
 			? display_hdmi_csc(HDMI_QUANTIZATION_RANGE_DEFAULT)
@@ -325,10 +325,10 @@ int display_set_brightness(struct display *display, uint32_t brightness)
 
 void display_set_hdmi_rgb_range(enum hdmi_quantization_range range)
 {
-	iftu_plane_set_csc1(IFTU_BUS_HDMI, IFTU_PLANE_A,
-			    display_hdmi_csc(range));
-	iftu_plane_set_csc1(IFTU_BUS_HDMI, IFTU_PLANE_B,
-			    display_hdmi_csc(range));
+	iftu_plane_set_csc_rgb(IFTU_BUS_HDMI, IFTU_PLANE_A,
+			       display_hdmi_csc(range));
+	iftu_plane_set_csc_rgb(IFTU_BUS_HDMI, IFTU_PLANE_B,
+			       display_hdmi_csc(range));
 	hdmi_set_rgb_quantization_range(range);
 }
 

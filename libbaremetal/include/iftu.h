@@ -109,15 +109,15 @@ void iftu_plane_set_background(enum iftu_bus bus, enum iftu_plane plane,
 			       uint32_t c0, uint32_t c1, uint32_t c2);
 void iftu_plane_set_csc_enabled(enum iftu_bus bus, enum iftu_plane plane,
 				bool enabled);
-void iftu_plane_set_csc2(enum iftu_bus bus, enum iftu_plane plane,
-			 const struct iftu_csc_params *csc);
-void iftu_plane_set_csc1(enum iftu_bus bus, enum iftu_plane plane,
-			 const struct iftu_csc_params *csc);
+void iftu_plane_set_csc_ycbcr(enum iftu_bus bus, enum iftu_plane plane,
+			      const struct iftu_csc_params *csc);
+void iftu_plane_set_csc_rgb(enum iftu_bus bus, enum iftu_plane plane,
+			    const struct iftu_csc_params *csc);
 
 /*
- * The plain RGB formats go through the matrix of iftu_plane_set_csc1(), NV12,
- * YUV420 and YUV422 through the one of iftu_plane_set_csc2(), and the _MULT
- * formats through none.
+ * The plain RGB formats go through the matrix of iftu_plane_set_csc_rgb(),
+ * NV12, YUV420 and YUV422 through the one of iftu_plane_set_csc_ycbcr(), and
+ * the _MULT formats through none.
  */
 void iftu_plane_load_bank(enum iftu_bus bus, enum iftu_plane plane,
 			  enum iftu_bank bank, const struct iftu_framebuf *fb,
