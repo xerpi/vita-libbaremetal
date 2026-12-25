@@ -16,6 +16,9 @@
  *
  * An address where nothing answers keeps the channel busy for good. A stop does not help
  * then, only a reset of the console. Address 0 is a read error.
+ *
+ * All of them reach the memories and the registers of nearly all devices. 4 and 5 get an
+ * error from I2C, from SDIF 1 to 3 and from the registers of controller 4 and 5.
  */
 #define DMAC0_BASE ((void *)0xE3000000)
 #define DMAC1_BASE ((void *)0xE3010000)
@@ -170,12 +173,24 @@ struct [[gnu::aligned(32)]] dmac_tag {
 /*
  * LENGTH of controller 4: an address goes back to its start after 1 << (value - 1) bytes for
  * 1 to 5 and after 64 bytes from 6 on, for the data register of a device. 0 for memory.
+ * A block of BLOCK_SIZE smaller than that leaves the channel busy after the last byte,
+ * until it is stopped.
  */
 #define DMAC_LENGTH_BYTES_MASK		   GENMASK(23, 0)
 #define DMAC4_LENGTH_SOURCE_WRAP_MASK	   GENMASK(27, 24)
 #define DMAC4_LENGTH_DESTINATION_WRAP_MASK GENMASK(31, 28)
 #define DMAC4_LENGTH_WRAP_1_BYTE	   1
 #define DMAC4_LENGTH_WRAP_16_BYTES	   5
+
+/*
+ * The requests are in the order of the clock gates in PERVASIVE_GATE: first the UARTs from
+ * 0x120 on, then the sound blocks from 0xC0 on (I2S port 5 is before 4 there). 1 to 5 have
+ * the place of SPI 0 to 2 and I2C 0 and 1, but never come, also not while those are busy.
+ * Nor do 16, 17 and 19, the places of the I2S ports 3, 5 and 6, and 28 to 31.
+ *
+ * Without a request a transfer to a FIFO works too, as long as all of it fits. With a wrap of
+ * 1 byte each byte is one word of the FIFO, with 4 bytes each word.
+ */
 
 /*
  * Port n, received bytes as the source and room to send as the destination. The wrap is 1 byte.
