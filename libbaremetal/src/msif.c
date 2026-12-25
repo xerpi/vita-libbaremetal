@@ -23,19 +23,33 @@
 
 #define MSIF_BASE ((void *)0xE0900000)
 
-/* Sequencer, a small microcode engine that runs whole card commands */
+/*
+ * The registers have 16 bits if nothing else is said. A read of 32 bits gives the
+ * one with the lower address in the upper half.
+ *
+ * Sequencer, a small 16 bit processor that runs whole card commands. It has four
+ * registers R0 to R3, a flag for the last compare and its own memory for 256
+ * instructions.
+ */
 #define MSIF_REG_SEQ_CONTROL	  0x00
 #define MSIF_REG_SEQ_ADDRESS	  0x02 /* Where to load or start a program */
 #define MSIF_REG_SEQ_RESET	  0x04
 #define MSIF_REG_SEQ_RESULT	  0x08
-#define MSIF_REG_SEQ_CONFIG	  0x0C
-#define MSIF_REG_SEQ_SECTOR_COUNT 0x10
-#define MSIF_REG_SEQ_ERROR	  0x16 /* 0 after a command that went through */
+#define MSIF_REG_SEQ_CONFIG	  0x0C /* 32 bits, purpose unknown */
+#define MSIF_REG_SEQ_R(n)	  (0x10 + 2 * (n))
+/* What the programs here use the registers for */
+#define MSIF_REG_SEQ_SECTOR_COUNT MSIF_REG_SEQ_R(0)
+#define MSIF_REG_SEQ_CODE	  MSIF_REG_SEQ_R(3) /* 0 is no error */
+/* 0x18 and 0x1A take any value, purpose unknown */
 #define MSIF_REG_SEQ_PROGRAM	  0x20 /* Takes one instruction per write */
-#define MSIF_REG_SEQ_COMMAND	  0x24 /* Takes one EX_SET_CMD byte per write */
-#define MSIF_REG_SEQ_MEDIA	  0x28 /* Set by the init program */
+#define MSIF_REG_SEQ_COMMAND 0x24 /* 8 bits, data for MSIF_SEQ_SEND_COMMAND */
+/*
+ * 32 bits, bytes the program has put out. A read takes them away, it gives all
+ * ones when there are none.
+ */
+#define MSIF_REG_SEQ_OUTPUT  0x28
 
-/* DMA channels, the sector data goes through the second one */
+/* DMA channels, the sector data goes through the second one. 32 bits */
 #define MSIF_REG_DMA_ADDRESS(ch) (0x80 + (ch) * 0x10)
 #define MSIF_REG_DMA_NEXT(ch)	 (0x84 + (ch) * 0x10)
 #define MSIF_REG_DMA_CONTROL(ch) (0x88 + (ch) * 0x10)
@@ -43,10 +57,20 @@
 
 /* Transfer engine, one TPC at a time through the FIFO */
 #define MSIF_REG_COMMAND 0x30
-#define MSIF_REG_DATA	 0x34
+#define MSIF_REG_DATA	 0x34 /* 32 bits */
 #define MSIF_REG_STATUS	 0x38
 #define MSIF_REG_SYSTEM	 0x3C
-#define MSIF_REG_CONFIG	 0xA0
+/*
+ * Purpose unknown, with the bits that can be written: 0xFF01 in 0x40 (0x0220 after
+ * a reset), 0x0503 in 0x44 (1), none in 0x48 (0x1100), all in 0x4C (0) and in 0x7C
+ * (0x209E).
+ */
+#define MSIF_REG_UNK_40	 0x40
+#define MSIF_REG_UNK_44	 0x44
+#define MSIF_REG_UNK_48	 0x48
+#define MSIF_REG_UNK_4C	 0x4C
+#define MSIF_REG_UNK_7C	 0x7C
+#define MSIF_REG_CONFIG	 0xA0 /* 32 bits, differs between the models */
 
 #define MSIF_COMMAND_TPC_SHIFT 12
 #define MSIF_COMMAND_SIZE_MASK 0x7FF
@@ -59,16 +83,21 @@
 #define MSIF_SEQ_CONTROL_INIT	  0x0060 /* Set up for the init program */
 
 /* The low byte of MSIF_REG_SEQ_ADDRESS is where the program stopped */
-#define MSIF_SEQ_ADDRESS_PC_MASK      0x00FF
-/* Stopped here, the reason is in MSIF_REG_SEQ_ERROR */
-#define MSIF_SEQ_ADDRESS_PC_CMD_ERROR 0x02
+#define MSIF_SEQ_ADDRESS_PC_MASK  0x00FF
+/* After the wait at address 1, the reason is in MSIF_REG_SEQ_CODE */
+#define MSIF_SEQ_ADDRESS_PC_ERROR 0x02
 
 #define MSIF_SEQ_RESET_START 0x0001
 #define MSIF_SEQ_RESET_UNK2  0x0004
 
-#define MSIF_SEQ_RESULT_CODE_MASK 0x000F /* Set by the program, 0 is success */
-#define MSIF_SEQ_RESULT_STOPPED	  0x0020 /* Stopped early by a failed TPC */
-#define MSIF_SEQ_RESULT_ENDED	  0x0040 /* Ran to its end, see the code */
+#define MSIF_SEQ_RESULT_CODE_MASK 0x000F /* From MSIF_SEQ_HALT, 0 is success */
+#define MSIF_SEQ_RESULT_STOPPED	  0x0020 /* A wait or a TPC ran out of time */
+#define MSIF_SEQ_RESULT_ENDED	  0x0040 /* Reached a halt, see the code */
+/* A transfer error, without STOPPED and ENDED */
+#define MSIF_SEQ_RESULT_ERROR	  0x0080
+#define MSIF_SEQ_RESULT_OUTPUT	  0x0200 /* Bytes in MSIF_REG_SEQ_OUTPUT */
+#define MSIF_SEQ_RESULT_EQUAL	  0x1000 /* The last compare was equal */
+#define MSIF_SEQ_RESULT_UNK_14	  0x4000 /* Always 1 after a run */
 
 #define MSIF_SEQ_CONFIG_UNK_MASK 0x00300000 /* Cleared for sector transfers */
 
@@ -90,81 +119,147 @@
 #define MSIF_DETECT_DEBOUNCE_MS	   200
 
 /*
- * Sequencer instruction encoders. Branch offsets count 16 bit words from
- * the branch itself, so they are written as target minus here. A test
- * compares a register with value, ignoring the bits set in mask, and the
- * branches that follow take its result.
+ * Sequencer instructions. The high byte is the operation, in most of them its low
+ * two bits are the number of a register. More words can follow.
  */
-#define MSIF_SEQ_HALT(code)	     (code) /* Code 0 is a normal end */
-#define MSIF_SEQ_DELAY(ticks)	     (0x0200 | (ticks))
-#define MSIF_SEQ_WAIT(events)	     (0x0300 | (events))
-#define MSIF_SEQ_SET_COUNT(n)	     0x4400, (n) /* Loads MSIF_SEQ_REG_COUNT */
-#define MSIF_SEQ_SET_REG(reg, value) 0x4600, (value), (0x6200 | (reg))
-#define MSIF_SEQ_SET_CODE(code)	     0x4700, (code)
-#define MSIF_SEQ_DEC(reg, value)     (0x8400 | (reg)), (value)
-#define MSIF_SEQ_UNK_E000	     0xE000 /* At 1 in the init program */
-#define MSIF_SEQ_TEST(reg, value, mask) \
-	(0x8900 | (reg)), (uint16_t)(value), (uint16_t)(mask)
-/* Equal when none of the bits are set */
-#define MSIF_SEQ_TEST_NONE(reg, bits) MSIF_SEQ_TEST(reg, ~(bits), ~(bits))
-/* Equal when the bits read value */
-#define MSIF_SEQ_TEST_BITS(reg, bits, value) MSIF_SEQ_TEST(reg, value, ~(bits))
-/* The same test on a byte in the high half, as for the serial INT */
-#define MSIF_SEQ_TEST_HIGH(reg, value, mask) \
-	(0x8A00 | (reg)), (uint16_t)(value), (uint16_t)(mask)
-/* Equal when all of the bits are set */
-#define MSIF_SEQ_TEST_HIGH_ALL(reg, bits) \
-	MSIF_SEQ_TEST_HIGH(reg, (bits) << 8, ~((bits) << 8))
 
+/* Times in the low 4 bits, all 8 % longer than given here. More from 11 up */
+#define MSIF_SEQ_TIME_1_MS    1
+#define MSIF_SEQ_TIME_4_MS    2
+#define MSIF_SEQ_TIME_5_MS    3
+#define MSIF_SEQ_TIME_7_5_MS  4
+#define MSIF_SEQ_TIME_10_MS   5
+#define MSIF_SEQ_TIME_75_MS   6
+#define MSIF_SEQ_TIME_100_MS  7
+#define MSIF_SEQ_TIME_750_MS  8
+#define MSIF_SEQ_TIME_1000_MS 9
+#define MSIF_SEQ_TIME_1125_MS 10
+#define MSIF_SEQ_TIME_LONG    11
+
+#define MSIF_SEQ_HALT(code)  (code) /* Code 0 is a normal end */
+#define MSIF_SEQ_DELAY(time) (0x0200 | (time))
+/* Wait until the card raises INT. The program stops when the time is over */
+#define MSIF_SEQ_WAIT(time)  (0x0300 | (time))
+/* Words of the form 0xE000 do nothing that is known, one is in the init program */
+#define MSIF_SEQ_NOP	     0xE000
+
+/*
+ * Operands, the low byte of the instructions below. From 0x80 on it is a register
+ * of this page, MSIF_REG_XXX, the high byte of the data first. A compare puts it
+ * in Rn too.
+ */
+#define MSIF_SEQ_OPERAND_RN	  0x00 /* Rn itself */
+#define MSIF_SEQ_OPERAND_RN_UP	  0x40 /* Rn after adding 1, 0x50 adds 4 */
+#define MSIF_SEQ_OPERAND_RN_DOWN  0x60 /* Rn after taking 1, 0x70 takes 4 */
+#define MSIF_SEQ_OPERAND_BUS(reg) (0x80 | (reg))
+
+/* Rn = value */
+#define MSIF_SEQ_LOAD(n, value)		     (0x4400 | (n) << 8), (value)
+/* operand = Rn */
+#define MSIF_SEQ_STORE(n, operand)	     (0x6000 | (n) << 8 | (operand))
+/* operand = value */
+#define MSIF_SEQ_STORE_VALUE(operand, value) (0x6400 | (operand)), (value)
+/* Compare with value */
+#define MSIF_SEQ_COMPARE(n, operand, value) \
+	(0x8400 | (n) << 8 | (operand)), (value)
+/* Compare with value, without the bits that are set in mask */
+#define MSIF_SEQ_COMPARE_MASKED(n, operand, value, mask) \
+	(0x8800 | (n) << 8 | (operand)), (uint16_t)(value), (uint16_t)(mask)
+
+/*
+ * Branches on the last compare. The offset counts words from the branch itself, so
+ * it is written as target minus here.
+ */
 #define MSIF_SEQ_BEQ(offset) (0xA080 | ((offset) & 0x7F))
 #define MSIF_SEQ_BNE(offset) (0xA180 | ((offset) & 0x7F))
 #define MSIF_SEQ_B(offset)   (0xA280 | ((offset) & 0x7F))
 
-/* A TPC word as in MSIF_REG_COMMAND */
+/* The forms the programs use. The sector count is in R0, the code in R3 */
+#define MSIF_SEQ_SET_COUNT(n)	MSIF_SEQ_LOAD(0, n)
+#define MSIF_SEQ_COUNT_DOWN()	MSIF_SEQ_COMPARE(0, MSIF_SEQ_OPERAND_RN_DOWN, 0)
+#define MSIF_SEQ_SET_CODE(code) MSIF_SEQ_LOAD(3, code)
+#define MSIF_SEQ_PUT_OUTPUT(value) \
+	MSIF_SEQ_LOAD(2, value),   \
+		MSIF_SEQ_STORE(2,  \
+			       MSIF_SEQ_OPERAND_BUS(MSIF_REG_SEQ_OUTPUT + 1))
+#define MSIF_SEQ_TEST(operand, value, mask) \
+	MSIF_SEQ_COMPARE_MASKED(1, operand, value, mask)
+/* Equal when none of the bits are set */
+#define MSIF_SEQ_TEST_NONE(operand, bits) \
+	MSIF_SEQ_TEST(operand, ~(bits), ~(bits))
+/* Equal when the bits read value */
+#define MSIF_SEQ_TEST_BITS(operand, bits, value) \
+	MSIF_SEQ_TEST(operand, value, ~(bits))
+/* Equal when all of the bits of the first byte are set, in R2 */
+#define MSIF_SEQ_TEST_HIGH_ALL(operand, bits) \
+	MSIF_SEQ_COMPARE_MASKED(2, operand, (bits) << 8, ~((bits) << 8))
+
+/* What the programs compare */
+#define MSIF_SEQ_LAST	    MSIF_SEQ_OPERAND_RN /* The value of the last test */
+/* INT register in the parallel modes, the low byte of the status */
+#define MSIF_SEQ_INT	    MSIF_SEQ_OPERAND_BUS(MSIF_REG_STATUS)
+/* INT from MSIF_SEQ_READ_INT, in the high byte */
+#define MSIF_SEQ_INT_SERIAL MSIF_SEQ_OPERAND_BUS(MSIF_REG_DATA)
+
+/*
+ * Run a TPC and wait for its end. The low 4 bits are the time limit, the program
+ * stops after it. The second word is as in MSIF_REG_COMMAND. The meaning of the
+ * other bits is not known one by one.
+ */
 #define MSIF_SEQ_TPC(tpc, size) (((tpc) << MSIF_COMMAND_TPC_SHIFT) | (size))
 #define MSIF_SEQ_TPC_UNK11	0x0800 /* Set in the command and DMA forms */
-/* TPCs whose data comes from MSIF_REG_SEQ_COMMAND or the DMA channel */
+/* The data comes from MSIF_REG_SEQ_COMMAND or goes through the DMA channel */
 #define MSIF_SEQ_SEND_COMMAND(tpc, size) \
-	0x2721, (MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
-#define MSIF_SEQ_DMA_READ(tpc, size) \
-	0x27A2, (MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
-#define MSIF_SEQ_DMA_WRITE(tpc, size) \
-	0x27A4, (MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
-/* A TPC whose one received byte goes to MSIF_SEQ_REG_INT_SERIAL */
-#define MSIF_SEQ_READ_INT(tpc, size) 0x24A1, MSIF_SEQ_TPC(tpc, size)
-/* A TPC with its data in the four words that follow */
-#define MSIF_SEQ_SEND_INLINE(tpc, size, d0, d1, d2, d3) \
-	0x3421, MSIF_SEQ_TPC(tpc, size), (d0), (d1), (d2), (d3)
+	(0x2720 | MSIF_SEQ_TIME_1_MS),   \
+		(MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
+#define MSIF_SEQ_DMA_READ(tpc, size)   \
+	(0x27A0 | MSIF_SEQ_TIME_4_MS), \
+		(MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
+#define MSIF_SEQ_DMA_WRITE(tpc, size)    \
+	(0x27A0 | MSIF_SEQ_TIME_7_5_MS), \
+		(MSIF_SEQ_TPC_UNK11 | MSIF_SEQ_TPC(tpc, size))
+/* The received byte stays in MSIF_REG_DATA */
+#define MSIF_SEQ_READ_INT(tpc, size) \
+	(0x24A0 | MSIF_SEQ_TIME_1_MS), MSIF_SEQ_TPC(tpc, size)
+/* The data is in the four words that follow */
+#define MSIF_SEQ_SEND_INLINE(tpc, size, d0, d1, d2, d3)                     \
+	(0x3420 | MSIF_SEQ_TIME_1_MS), MSIF_SEQ_TPC(tpc, size), (d0), (d1), \
+		(d2), (d3)
 
-/* Sequencer registers the programs test */
-#define MSIF_SEQ_REG_TESTED	0x00 /* The value of the last test */
-#define MSIF_SEQ_REG_COUNT	0x60 /* Sectors left */
-#define MSIF_SEQ_REG_MEDIA	0xA9 /* Read back at MSIF_REG_SEQ_MEDIA */
-#define MSIF_SEQ_REG_INT_SERIAL 0xB4 /* INT from MSIF_SEQ_READ_INT */
-#define MSIF_SEQ_REG_INT	0xB8 /* INT register, parallel modes */
+/* The output of the init program, its first byte is 1 for a writable card */
+#define MSIF_SEQ_OUTPUT_WRITABLE  0x0100
+#define MSIF_SEQ_OUTPUT_READ_ONLY 0x0000
 
-/* MSIF_SEQ_REG_MEDIA, the low byte of MSIF_REG_SEQ_MEDIA reads 1 */
-#define MSIF_SEQ_MEDIA_WRITABLE 0x0100
-
-/* Length in 32 bit words in the low half */
-#define MSIF_DMA_CONTROL_BURST_64 (7 << 16)
-#define MSIF_DMA_CONTROL_NEXT	  BIT(30) /* Another descriptor follows */
-#define MSIF_DMA_CONTROL_ENABLE	  BIT(31)
+#define MSIF_DMA_CONTROL_LENGTH_MASK GENMASK(15, 0) /* In 32 bit words */
+/* Bytes in a burst, the length has to be a multiple of it */
+#define MSIF_DMA_CONTROL_BURST_4     (0 << 16)
+#define MSIF_DMA_CONTROL_BURST_16    (3 << 16)
+#define MSIF_DMA_CONTROL_BURST_32    (5 << 16)
+#define MSIF_DMA_CONTROL_BURST_64    (7 << 16)
+#define MSIF_DMA_CONTROL_NEXT	     BIT(30) /* Another descriptor follows */
+#define MSIF_DMA_CONTROL_ENABLE	     BIT(31)
 
 /* Bytes per descriptor, well inside the 16 bit word count */
 #define MSIF_DMA_CHUNK_SIZE (MSIF_DMA_DESC_SECTORS * MSIF_SECTOR_SIZE)
 
+/*
+ * Write a 1 to clear. With MSIF_SYSTEM_SRAC a read clears TIMEOUT, CRC_ERROR, READY
+ * and MSINT too.
+ */
+#define MSIF_STATUS_INT_MASK \
+	0x00FF /* MS_INT_REG_*, parallel modes, with MSINT */
 #define MSIF_STATUS_TIMEOUT   0x0100
 #define MSIF_STATUS_CRC_ERROR 0x0200
-#define MSIF_STATUS_READY     0x1000
+#define MSIF_STATUS_READY     0x1000 /* The TPC is over */
 #define MSIF_STATUS_MSINT     0x2000 /* The card raised INT */
-#define MSIF_STATUS_FIFO_RW   0x4000
+#define MSIF_STATUS_FIFO_RW   0x4000 /* 8 bytes can move through DATA */
 
 #define MSIF_SYSTEM_RESET	0x8000
 /* The sequencer needs it, and reads of MSIF_REG_STATUS then clear its events */
 #define MSIF_SYSTEM_SRAC	0x4000
 /* Interrupt enable, off while the init program runs */
 #define MSIF_SYSTEM_INTEN	0x2000
+#define MSIF_SYSTEM_DRQSL	0x0020 /* Set after a reset */
 #define MSIF_SYSTEM_BSY_MASK	0x0007
 #define MSIF_SYSTEM_BSY_DEFAULT 0x0005
 /* Host interface mode, the same bits as MS_SYS_*. Neither set: parallel 4 */
@@ -369,31 +464,31 @@ static_assert(sizeof(struct msif_dma_desc) == 12);
 
 /*
  * Sequencer program run on the serial bus after a reset. It polls GET_INT
- * until the card sets CED, up to 1000 times, then records in
- * MSIF_SEQ_REG_MEDIA whether the card is writable. It halts with code 5 if
+ * until the card sets CED, up to 1000 times, then puts out whether the card is
+ * writable. It halts with code 5 if
  * CED never comes or the card reports ERR without CMDNK.
  */
 /* clang-format off */
 static const uint16_t msif_seq_init_program[] = {
 	/* 0 */  MSIF_SEQ_B(2 - 0),
-	/* 1 */  MSIF_SEQ_UNK_E000,
+	/* 1 */  MSIF_SEQ_NOP,
 	/* 2 */  MSIF_SEQ_SET_CODE(0),
 	/* 4 */  MSIF_SEQ_SET_COUNT(1000),
-	/* 6 */  MSIF_SEQ_DELAY(4),
+	/* 6 */  MSIF_SEQ_DELAY(MSIF_SEQ_TIME_7_5_MS),
 	/* 7 */  MSIF_SEQ_READ_INT(MS_TPC_GET_INT, 1),
-	/* 9 */  MSIF_SEQ_TEST_HIGH_ALL(MSIF_SEQ_REG_INT_SERIAL, MS_INT_REG_CED),
+	/* 9 */  MSIF_SEQ_TEST_HIGH_ALL(MSIF_SEQ_INT_SERIAL, MS_INT_REG_CED),
 	/* 12 */ MSIF_SEQ_BEQ(17 - 12),
-	/* 13 */ MSIF_SEQ_DEC(MSIF_SEQ_REG_COUNT, 0),
+	/* 13 */ MSIF_SEQ_COUNT_DOWN(),
 	/* 15 */ MSIF_SEQ_BEQ(35 - 15),		/* Gave up */
 	/* 16 */ MSIF_SEQ_B(6 - 16),
 	/* 17 */ MSIF_SEQ_READ_INT(MS_TPC_GET_INT, 1),
-	/* 19 */ MSIF_SEQ_TEST_HIGH_ALL(MSIF_SEQ_REG_INT_SERIAL, MS_INT_REG_ERR),
+	/* 19 */ MSIF_SEQ_TEST_HIGH_ALL(MSIF_SEQ_INT_SERIAL, MS_INT_REG_ERR),
 	/* 22 */ MSIF_SEQ_BEQ(27 - 22),
-	/* 23 */ MSIF_SEQ_SET_REG(MSIF_SEQ_REG_MEDIA, MSIF_SEQ_MEDIA_WRITABLE),
+	/* 23 */ MSIF_SEQ_PUT_OUTPUT(MSIF_SEQ_OUTPUT_WRITABLE),
 	/* 26 */ MSIF_SEQ_HALT(0),
-	/* 27 */ MSIF_SEQ_TEST_HIGH_ALL(MSIF_SEQ_REG_TESTED, MS_INT_REG_CMDNK),
+	/* 27 */ MSIF_SEQ_TEST_HIGH_ALL(MSIF_SEQ_LAST, MS_INT_REG_CMDNK),
 	/* 30 */ MSIF_SEQ_BNE(35 - 30),
-	/* 31 */ MSIF_SEQ_SET_REG(MSIF_SEQ_REG_MEDIA, 0),	/* Read only */
+	/* 31 */ MSIF_SEQ_PUT_OUTPUT(MSIF_SEQ_OUTPUT_READ_ONLY),
 	/* 34 */ MSIF_SEQ_B(26 - 34),
 	/* 35 */ MSIF_SEQ_HALT(5),
 };
@@ -409,34 +504,34 @@ static const uint16_t msif_seq_init_program[] = {
 /* clang-format off */
 static const uint16_t msif_seq_read_program[] = {
 	/* 0 */  MSIF_SEQ_B(2 - 0),
-	/* 1 */  MSIF_SEQ_WAIT(0x01),		/* End of every error path */
+	/* 1 */  MSIF_SEQ_WAIT(MSIF_SEQ_TIME_1_MS),	/* End of every error path */
 	/* 2 */  MSIF_SEQ_SEND_COMMAND(MS_TPC_EX_SET_CMD, 7),
-	/* 4 */  MSIF_SEQ_WAIT(0x08),
-	/* 5 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_INT, MS_INT_REG_ERR | MS_INT_REG_CMDNK),
+	/* 4 */  MSIF_SEQ_WAIT(MSIF_SEQ_TIME_750_MS),
+	/* 5 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_INT, MS_INT_REG_ERR | MS_INT_REG_CMDNK),
 	/* 8 */  MSIF_SEQ_BNE(28 - 8),
-	/* 9 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_TESTED, MS_INT_REG_CED | MS_INT_REG_BREQ),
+	/* 9 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_LAST, MS_INT_REG_CED | MS_INT_REG_BREQ),
 	/* 12 */ MSIF_SEQ_BEQ(56 - 12),
 	/* 13 */ MSIF_SEQ_DMA_READ(MS_TPC_READ_LONG_DATA, MSIF_SECTOR_SIZE),
-	/* 15 */ MSIF_SEQ_WAIT(0x08),
-	/* 16 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_INT, MS_INT_REG_ERR),
+	/* 15 */ MSIF_SEQ_WAIT(MSIF_SEQ_TIME_750_MS),
+	/* 16 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_INT, MS_INT_REG_ERR),
 	/* 19 */ MSIF_SEQ_BNE(35 - 19),
-	/* 20 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_TESTED, MS_INT_REG_CED | MS_INT_REG_BREQ),
+	/* 20 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_LAST, MS_INT_REG_CED | MS_INT_REG_BREQ),
 	/* 23 */ MSIF_SEQ_BEQ(56 - 23),
-	/* 24 */ MSIF_SEQ_DEC(MSIF_SEQ_REG_COUNT, 0),
+	/* 24 */ MSIF_SEQ_COUNT_DOWN(),
 	/* 26 */ MSIF_SEQ_BNE(13 - 26),		/* Next sector */
 	/* 27 */ MSIF_SEQ_HALT(0),
-	/* 28 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_REG_TESTED, MS_INT_REG_CMDNK, 0),
+	/* 28 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_LAST, MS_INT_REG_CMDNK, 0),
 	/* 31 */ MSIF_SEQ_BEQ(35 - 31),
 	/* 32 */ MSIF_SEQ_SET_CODE(1),
 	/* 34 */ MSIF_SEQ_B(1 - 34),
 	/* 35 */ MSIF_SEQ_SEND_INLINE(MS_TPC_EX_SET_CMD, 7, MSPRO_CMD_STOP << 8, 0, 0, 0),
-	/* 41 */ MSIF_SEQ_WAIT(0x08),
-	/* 42 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_REG_INT,
+	/* 41 */ MSIF_SEQ_WAIT(MSIF_SEQ_TIME_750_MS),
+	/* 42 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_INT,
 		MS_INT_REG_CED | MS_INT_REG_CMDNK, MS_INT_REG_CED),
 	/* 45 */ MSIF_SEQ_BNE(49 - 45),
 	/* 46 */ MSIF_SEQ_SET_CODE(11),
 	/* 48 */ MSIF_SEQ_B(1 - 48),
-	/* 49 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_REG_TESTED, MS_INT_REG_CMDNK, 0),
+	/* 49 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_LAST, MS_INT_REG_CMDNK, 0),
 	/* 52 */ MSIF_SEQ_BNE(56 - 52),
 	/* 53 */ MSIF_SEQ_SET_CODE(4),
 	/* 55 */ MSIF_SEQ_B(1 - 55),
@@ -447,34 +542,34 @@ static const uint16_t msif_seq_read_program[] = {
 /* The same for a sector write. It sends no STOP */
 static const uint16_t msif_seq_write_program[] = {
 	/* 0 */  MSIF_SEQ_B(2 - 0),
-	/* 1 */  MSIF_SEQ_WAIT(0x01),		/* End of every error path */
+	/* 1 */  MSIF_SEQ_WAIT(MSIF_SEQ_TIME_1_MS),	/* End of every error path */
 	/* 2 */  MSIF_SEQ_SEND_COMMAND(MS_TPC_EX_SET_CMD, 7),
-	/* 4 */  MSIF_SEQ_WAIT(0x0B),
-	/* 5 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_INT, MS_INT_REG_ERR | MS_INT_REG_CMDNK),
+	/* 4 */  MSIF_SEQ_WAIT(MSIF_SEQ_TIME_LONG),
+	/* 5 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_INT, MS_INT_REG_ERR | MS_INT_REG_CMDNK),
 	/* 8 */  MSIF_SEQ_BNE(28 - 8),
-	/* 9 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_TESTED, MS_INT_REG_CED | MS_INT_REG_BREQ),
+	/* 9 */  MSIF_SEQ_TEST_NONE(MSIF_SEQ_LAST, MS_INT_REG_CED | MS_INT_REG_BREQ),
 	/* 12 */ MSIF_SEQ_BEQ(49 - 12),
 	/* 13 */ MSIF_SEQ_DMA_WRITE(MS_TPC_WRITE_LONG_DATA, MSIF_SECTOR_SIZE),
-	/* 15 */ MSIF_SEQ_WAIT(0x0B),
-	/* 16 */ MSIF_SEQ_DEC(MSIF_SEQ_REG_COUNT, 0),
+	/* 15 */ MSIF_SEQ_WAIT(MSIF_SEQ_TIME_LONG),
+	/* 16 */ MSIF_SEQ_COUNT_DOWN(),
 	/* 18 */ MSIF_SEQ_BNE(5 - 18),		/* Next sector */
-	/* 19 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_INT, MS_INT_REG_ERR | MS_INT_REG_CMDNK),
+	/* 19 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_INT, MS_INT_REG_ERR | MS_INT_REG_CMDNK),
 	/* 22 */ MSIF_SEQ_BNE(28 - 22),
-	/* 23 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_REG_TESTED, MS_INT_REG_CED | MS_INT_REG_BREQ),
+	/* 23 */ MSIF_SEQ_TEST_NONE(MSIF_SEQ_LAST, MS_INT_REG_CED | MS_INT_REG_BREQ),
 	/* 26 */ MSIF_SEQ_BEQ(49 - 26),
 	/* 27 */ MSIF_SEQ_HALT(0),
-	/* 28 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_REG_TESTED,
+	/* 28 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_LAST,
 		MS_INT_REG_ERR | MS_INT_REG_CMDNK, MS_INT_REG_ERR),
 	/* 31 */ MSIF_SEQ_BNE(35 - 31),
 	/* 32 */ MSIF_SEQ_SET_CODE(3),
 	/* 34 */ MSIF_SEQ_B(1 - 34),
-	/* 35 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_REG_TESTED,
+	/* 35 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_LAST,
 		MS_INT_REG_ERR | MS_INT_REG_CMDNK,
 		MS_INT_REG_ERR | MS_INT_REG_CMDNK),
 	/* 38 */ MSIF_SEQ_BNE(42 - 38),
 	/* 39 */ MSIF_SEQ_SET_CODE(10),
 	/* 41 */ MSIF_SEQ_B(1 - 41),
-	/* 42 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_REG_TESTED, MS_INT_REG_CMDNK, 0),
+	/* 42 */ MSIF_SEQ_TEST_BITS(MSIF_SEQ_LAST, MS_INT_REG_CMDNK, 0),
 	/* 45 */ MSIF_SEQ_BEQ(49 - 45),
 	/* 46 */ MSIF_SEQ_SET_CODE(1),
 	/* 48 */ MSIF_SEQ_B(1 - 48),
@@ -911,12 +1006,12 @@ static int msif_seq_run(void)
 	if (!(result & MSIF_SEQ_RESULT_STOPPED))
 		return MSIF_ERROR_CARD;
 	if ((read16(MSIF_BASE + MSIF_REG_SEQ_ADDRESS) &
-	     MSIF_SEQ_ADDRESS_PC_MASK) != MSIF_SEQ_ADDRESS_PC_CMD_ERROR) {
+	     MSIF_SEQ_ADDRESS_PC_MASK) != MSIF_SEQ_ADDRESS_PC_ERROR) {
 		return MSIF_ERROR_CARD;
 	}
 
-	return read16(MSIF_BASE + MSIF_REG_SEQ_ERROR) ? MSIF_ERROR_CARD
-						      : MSIF_OK;
+	return read16(MSIF_BASE + MSIF_REG_SEQ_CODE) ? MSIF_ERROR_CARD
+						     : MSIF_OK;
 }
 
 /*
@@ -1076,8 +1171,8 @@ static int msif_seq_init(void)
 	if (ret)
 		return ret;
 
-	/* Read once after the program. A low byte of 1 means writable */
-	read32(MSIF_BASE + MSIF_REG_SEQ_MEDIA);
+	/* Take the output of the program, a low byte of 1 means writable */
+	read32(MSIF_BASE + MSIF_REG_SEQ_OUTPUT);
 
 	return MSIF_OK;
 }
