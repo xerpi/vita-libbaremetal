@@ -23,11 +23,6 @@
 #define CSI_BASE(n) ((void *)(0xE3050000 + (n) * 0x10000))
 #define CIF_BASE(n) ((void *)(0xE3020000 + (n) * 0x10000))
 
-/* The first two were measured on port 1 */
-#define CSI_INTERRUPT(n)       (160 + 2 * (n)) /* Packets and READY */
-#define CSI_ERROR_INTERRUPT(n) (161 + 2 * (n)) /* ERRORS and PACKET_ERRORS */
-#define CIF_INTERRUPT(n)       (166 + 2 * (n))
-
 /* Receiver */
 #define CSI_REG_ENABLE	 0x000 /* Bit 0 */
 /*

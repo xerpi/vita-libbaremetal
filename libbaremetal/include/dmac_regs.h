@@ -30,8 +30,6 @@
 #define DMAC_CHANNELS	2
 #define DMAC4_CHANNELS	16
 #define DMAC_CHANNEL(n) (0x80 * (n)) /* Offset of a channel */
-#define DMAC0_INTERRUPT 112	     /* Channel 0 */
-#define DMAC5_INTERRUPT 124	     /* Channel 0 */
 
 /*
  * A tag of a chain, the same words as the first eight registers of a channel. It needs the

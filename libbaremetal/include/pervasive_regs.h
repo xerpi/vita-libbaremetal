@@ -732,23 +732,21 @@ enum pervasive_dev {
 
 /*
  * USB PHY and VBUS of the 3 buses, and the card detect pin of the memory card. A 1 in
- * a MASK word turns the interrupt off. A write of 1 clears an INTERRUPT bit.
+ * a MASK word turns the interrupt off. A write of 1 clears an INTERRUPT bit. The lines are
+ * in interrupts.h.
  */
 #define PERVASIVE2_REG_USB_PHY_READY	       0xF30 /* 1 << port */
 #define PERVASIVE2_REG_USB_PHY_INTERRUPT       0xF34 /* 1 << port */
 #define PERVASIVE2_REG_USB_PHY_INTERRUPT_MASK  0xF38 /* 1 << port */
-#define PERVASIVE2_USB2_PHY_INTERRUPT	       170
 #define PERVASIVE2_REG_MSIF_CARD_INSERT	       0xF40 /* Bit 0 */
 #define PERVASIVE2_REG_MSIF_INTERRUPT	       0xF44 /* PERVASIVE_MSIF_CARD_* */
 #define PERVASIVE2_REG_MSIF_INTERRUPT_MASK     0xF48 /* The same bits */
-#define PERVASIVE2_MSIF_CARD_INTERRUPT	       60
 #define PERVASIVE2_REG_MSIF_DEBOUNCE	       0xF4C /* 0x1500 after a reset */
 #define PERVASIVE2_REG_USB_VBUS		       0xF50 /* 1 << port */
 #define PERVASIVE2_REG_USB_VBUS_INTERRUPT      0xF54
 #define PERVASIVE2_REG_USB_VBUS_INTERRUPT_MASK 0xF58 /* The same bits */
 #define PERVASIVE2_USB_VBUS_ON(port)	       BIT(4 * (port))
 #define PERVASIVE2_USB_VBUS_OFF(port)	       BIT(4 * (port) + 1)
-#define PERVASIVE2_USB2_VBUS_INTERRUPT	       171
 #define PERVASIVE2_REG_USB_VBUS_DEBOUNCE       0xF5C /* 0x2400 after a reset */
 /* How long the pin has to be steady, in 12 clocks of the I/O bus. 0 is 65536 */
 #define PERVASIVE2_DEBOUNCE_TIME_MASK	       GENMASK(15, 0)

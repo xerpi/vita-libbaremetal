@@ -19,9 +19,6 @@
 /* The first bus error of the timers, see bus_error.h */
 #define TIMER_ERROR_BASE   ((void *)0xE20BF000)
 
-#define TIMER_WORD_INTERRUPT(n) (0x80 + (n))
-#define TIMER_LONG_INTERRUPT(n) (0x88 + (n))
-
 /* Word timers */
 #define TIMER_WORD_REG_COMPARE 0x00
 #define TIMER_WORD_REG_COUNT   0x04
