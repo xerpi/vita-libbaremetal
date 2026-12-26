@@ -60,7 +60,7 @@
 #define DSI_POSITION_ACTIVE	   BIT(31)
 /*
  * A bit comes up at the position in its word below, also while it is not enabled,
- * and stays until a 1 is written to it.
+ * and stays until a 1 is written to it. Interrupt 213 is DSI0, 210 is DSI1.
  */
 #define DSI_REG_INTERRUPT_STATUS   0x050
 #define DSI_REG_INTERRUPT_ENABLE   0x054
@@ -104,7 +104,12 @@
 #define DSI_BUS_ERROR_WRITE	    BIT(8)
 #define DSI_BUS_ERROR_READ	    BIT(9)
 #define DSI_BUS_ERROR_MASTER_MASK   GENMASK(21, 16) /* 1 to 4 are the CPUs */
-#define DSI_REG_UNK_300		    0x300 /* Reads 0xA, bits 7:0 are writable */
+/*
+ * A second interrupt of FIELD_START and FIELD_START_EVEN, a short pulse that needs no
+ * acknowledge. Bits 7:0 are its length in link clocks, 10 after a reset, 0 is off. The
+ * interrupt has to be edge triggered. 212 is DSI0, 209 is DSI1.
+ */
+#define DSI_REG_FIELD_PULSE_LENGTH  0x300
 
 /*
  * DSI-TX status and configuration (TC358768 DSI-TX block). The enable and halt words
