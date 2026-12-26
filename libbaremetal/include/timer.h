@@ -17,7 +17,7 @@
 #define TIMER_GLOBAL_BASE  ((void *)0xE20B0000)
 #define TIMER_LONG_BASE(n) ((void *)(0xE20B1000 + (n) * 0x1000))
 #define TIMER_WORD_BASE(n) ((void *)(0xE20B7000 + (n) * 0x1000))
-/* The first bus error of the timers, see bus_error.h */
+/* The first bus error of the timers, see bus.h */
 #define TIMER_ERROR_BASE   ((void *)0xE20BF000)
 
 /* Word timers */

@@ -223,7 +223,7 @@ struct [[gnu::aligned(32)]] dmac_tag {
 
 /*
  * Behind the channels. ACCESS is secure, which channels the normal world can use. The
- * first bus error, see bus_error.h.
+ * first bus error, see bus.h.
  */
 #define DMAC_REG_ACCESS(n)		     (0x100 + 4 * (n))
 #define DMAC_REG_BUS_ERROR_ADDRESS	     0x110

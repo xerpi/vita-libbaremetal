@@ -518,7 +518,7 @@ enum pervasive_dev {
 /* 1 << port: the pins are at 1.8 V, else 3.3 V. Bit 8 can be written too */
 #define PERVASIVE_MISC_REG_SDIF_VOLTAGE	     0x124
 
-/* The first bus error in these pages, see bus_error.h */
+/* The first bus error in these pages, see bus.h */
 #define PERVASIVE_MISC_REG_SECURE_BUS_ERROR_ATTRIBUTE 0x130
 #define PERVASIVE_MISC_REG_SECURE_BUS_ERROR_ADDRESS   0x134
 #define PERVASIVE_MISC_REG_BUS_ERROR_ATTRIBUTE	      0x138
@@ -697,7 +697,7 @@ enum pervasive_dev {
 #define PERVASIVE2_ARM_ALIAS_DRAM	1 /* 0x40000000 */
 
 /*
- * The first bus error of each target, see bus_error.h. A write of 0 to the attribute
+ * The first bus error of each target, see bus.h. A write of 0 to the attribute
  * clears it. An error that stays keeps Venezia from starting.
  */
 #define PERVASIVE2_REG_BUS_ERROR_ADDRESS(target)   (0xD04 + 0x10 * (target))

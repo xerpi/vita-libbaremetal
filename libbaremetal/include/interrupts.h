@@ -14,7 +14,7 @@
  * monitor. All others that are not here are not known.
  */
 
-/* Buses, see bus_error.h and bus.h */
+/* Buses, see bus.h */
 #define INTERRUPT_BUS_ERROR	   32
 #define INTERRUPT_BUS_ERROR_SECURE 33 /* Secure */
 
