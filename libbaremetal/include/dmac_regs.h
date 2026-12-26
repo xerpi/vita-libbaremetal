@@ -209,13 +209,15 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC4_REQUEST_SRC_INPUT(n, input)   (21 + 2 * (n) + (input))
 #define DMAC4_REQUEST_SRC_OUTPUT(n, output) (21 + 2 * (n) + (output))
 
-#define DMAC_STATUS_BUSY	 BIT(0)
-#define DMAC_STATUS_STOPPED	 BIT(1)
-#define DMAC_STATUS_READ_ERROR	 BIT(16)
-#define DMAC_STATUS_WRITE_ERROR	 BIT(17)
-#define DMAC_STATUS_CONFIG_ERROR BIT(18)
-#define DMAC_STATUS_TAG_ERROR	 BIT(19)
-#define DMAC_STATUS_LENGTH_ERROR BIT(20) /* A length of 0 */
+#define DMAC_STATUS_BUSY	  BIT(0)
+#define DMAC_STATUS_STOPPED	  BIT(1)
+#define DMAC_STATUS_READ_ERROR	  BIT(16)
+#define DMAC_STATUS_WRITE_ERROR	  BIT(17)
+#define DMAC_STATUS_CONFIG_ERROR  BIT(18)
+#define DMAC_STATUS_TAG_ERROR	  BIT(19)
+#define DMAC_STATUS_LENGTH_ERROR  BIT(20) /* A length of 0 */
+/* The device took its request away before the block was moved. The transfer ends there */
+#define DMAC_STATUS_REQUEST_ERROR BIT(21)
 
 /* Write 1 to clear */
 #define DMAC_INTERRUPT_DONE  BIT(0)
