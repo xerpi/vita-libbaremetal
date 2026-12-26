@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: MIT */
 #include "timer.h"
-#include "timer_regs.h"
 #include "utils.h"
 
 /* It normally runs already when a payload starts, as a 1 MHz counter */
