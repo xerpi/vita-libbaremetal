@@ -35,7 +35,8 @@
 #define I2S_REG_STARTED		0x0C /* Read only, the start bits of CONTROL */
 #define I2S_REG_FORMAT		0x10
 #define I2S_REG_STATUS		0x14
-#define I2S_REG_CLOCK		0x18
+#define I2S_REG_INTERRUPT_MASK	0x18
+#define I2S_REG_STATUS_CLEAR	0x1C /* Write 1 to clear bits of STATUS */
 #define I2S_REG_TRANSFER_MODE	0x20
 #define I2S_REG_TRANSFER_ENABLE 0x24
 #define I2S_REG_ERROR_POSITION	0x28 /* Read only, see below */
@@ -93,30 +94,40 @@
 		    I2S_FORMAT_CLOCK_DIVIDER_512) | \
 	 I2S_FORMAT_DATA_DELAY | FIELD_PREP(I2S_FORMAT_SAMPLE_BITS_MASK, 16))
 
-/* Input: 32 words came. Output: always 1 */
+/*
+ * The bits stay until 1 is written to them in STATUS_CLEAR. Reading or writing data does not
+ * clear them. READY comes back at once while another half is waiting. The DMA controller
+ * clears READY by itself with TRANSFER_MODE_DMA.
+ */
+/* Input: 32 words came. Output: 32 words fit, already 1 before the start */
 #define I2S_STATUS_READY    BIT(0)
 /* Input: 65 words came and none was read. Output: a word more than fits */
 #define I2S_STATUS_OVERFLOW BIT(1)
-/* Output: the last whole half is sent. Only after a first half */
+/*
+ * Output: the last whole half is sent, again every 32 words while nothing new comes. Only
+ * after a first half. Input: more words were read than came
+ */
 #define I2S_STATUS_EMPTY    BIT(2)
 
 /*
- * 7 after a reset. No value changes the clock or the samples. A port that takes the clock
- * of another one usually has 1 here.
+ * 1 keeps a bit of STATUS away from the interrupt line. 7 after a reset. Interrupt 192 is
+ * port 7, 193 port 0, 194 port 1, 195 port 4, 196 port 2. The clock ports 3 and 5 have none.
  */
-#define I2S_CLOCK_UNK_2_0_MASK GENMASK(2, 0)
-#define I2S_CLOCK_UNK_16       BIT(16)
+#define I2S_INTERRUPT_MASK_STATUS_MASK GENMASK(2, 0)
+/* 1 keeps READY away from the DMA controller, a transfer then waits forever */
+#define I2S_INTERRUPT_MASK_DMA_REQUEST BIT(16)
 
 #define I2S_TRANSFER_MODE_UNK_0 BIT(0) /* No effect */
 /*
  * Ask the DMA controller for every half of the buffer, 128 bytes, on inputs and outputs.
- * With 0 it only gets the first one. The requests are DMAC4_REQUEST_* in dmac_regs.h.
+ * With 0 the next one is only asked for when READY is cleared. The requests are
+ * DMAC4_REQUEST_* in dmac_regs.h.
  */
 #define I2S_TRANSFER_MODE_DMA	BIT(1)
 
 /*
- * ERROR_POSITION: the byte in the buffer where the port was at the first OVERFLOW or EMPTY,
- * 0 before that.
+ * ERROR_POSITION: the byte in the buffer where the port was at the first OVERFLOW or EMPTY
+ * since the flag was cleared, 0 before that.
  */
 
 /* Only read when the port starts. Of no use on the port that gives the clock */
@@ -165,8 +176,7 @@ void i2s_start(enum i2s_port port)
 	write32(0, info->base + I2S_REG_FRAME_MODE);
 	write32(I2S_CONTROL_START_CLOCK, info->base + I2S_REG_CONTROL);
 	if (info->request) {
-		write32(FIELD_PREP(I2S_CLOCK_UNK_2_0_MASK, 1),
-			info->base + I2S_REG_CLOCK);
+		write32(I2S_STATUS_READY, info->base + I2S_REG_INTERRUPT_MASK);
 		write32(I2S_TRANSFER_ENABLE_DATA,
 			info->base + I2S_REG_TRANSFER_ENABLE);
 		write32(I2S_TRANSFER_MODE_DMA,
