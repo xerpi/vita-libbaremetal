@@ -1601,7 +1601,9 @@ static bool sdif_has_block_count(const struct sdif_device *dev)
 
 /*
  * Up to sdif_max_blocks() sectors. Several start with CMD23, or end with
- * CMD12 on a card without it, even when the transfer failed.
+ * CMD12 on a card without it, even when the transfer failed. The eMMC always
+ * needs CMD23: without it several blocks come still encrypted, as they are on
+ * the chip, and no error says so.
  */
 static int sdif_transfer_sectors(const struct sdif_device *dev, uint32_t sector,
 				 uint32_t count, const struct mmc_data *data,
