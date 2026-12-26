@@ -8,9 +8,14 @@
 #define SYSCON_CMD_GET_BARYON_VERSION	      0x001
 #define SYSCON_CMD_GET_HARDWARE_INFO	      0x005
 #define SYSCON_CMD_GET_HARDWARE_FLAGS	      0x006
+/* 2 bytes, see SYSCON_WAKE_REASON_XXX */
+#define SYSCON_CMD_GET_WAKE_REASON	      0x010
 #define SYSCON_CMD_RTC_GET_COUNT	      0x011
+#define SYSCON_CMD_RTC_GET_ALARM	      0x012
 #define SYSCON_CMD_SET_UNK_080		      0x080
 #define SYSCON_CMD_RTC_SET_COUNT	      0x081
+/* The count from which on the alarm is there, 4 bytes, all ones for none */
+#define SYSCON_CMD_RTC_SET_ALARM	      0x082
 #define SYSCON_CMD_SCRATCHPAD_READ	      0x090
 #define SYSCON_CMD_SCRATCHPAD_WRITE	      0x091
 #define SYSCON_CMD_CTRL_READ		      0x101
@@ -83,6 +88,8 @@
 #define SYSCON_RTC_COUNT_US		500000
 /* Half seconds the counter ran before it was last restarted, 32 bits */
 #define SYSCON_SCRATCHPAD_RTC_CARRY	0x08
+/* Physical address of what a resume needs, for a suspend and a soft reset */
+#define SYSCON_SCRATCHPAD_RESUME	0x0C
 #define SYSCON_SCRATCHPAD_RTC_BASE	0x10
 #define SYSCON_SCRATCHPAD_RTC_BASE_SIZE 5
 #define SYSCON_RTC_BASE_SHIFT		19
@@ -93,6 +100,22 @@
 #define SYSCON_RESET_TYPE_SUSPEND    1
 #define SYSCON_RESET_TYPE_COLD_RESET 2
 #define SYSCON_RESET_TYPE_SOFT_RESET 17
+
+/*
+ * Mode of a suspend: bit n lets source n wake the device, the reason for the
+ * start has the same number. The power button always does. A USB cable that is
+ * already in wakes it at once.
+ */
+#define SYSCON_RESET_MODE_WAKE_ALARM (1 << 1)
+#define SYSCON_RESET_MODE_WAKE_USB   (1 << 15)
+
+/* Why the device started */
+#define SYSCON_WAKE_REASON_RESUME (1 << 7) /* From a suspend or soft reset */
+#define SYSCON_WAKE_REASON_MASK	  0x7F
+#define SYSCON_WAKE_REASON_BUTTON 0x00
+#define SYSCON_WAKE_REASON_ALARM  0x01
+#define SYSCON_WAKE_REASON_SOFT_RESET 0x0A
+#define SYSCON_WAKE_REASON_USB	      0x0F
 
 struct syscon_battery {
 	bool present;
@@ -156,6 +179,11 @@ void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);
  * base. The base holds 2^19 us steps, so the time is cut to about 0.5 s.
  */
 [[nodiscard]] int syscon_rtc_set_time(uint64_t time_us);
+/*
+ * Reset, suspend or turn off with SYSCON_RESET_TYPE_XXX and
+ * SYSCON_RESET_MODE_XXX, it does not return. The DRAM keeps its data in a
+ * suspend and a soft reset.
+ */
 void syscon_reset_device(int type, int mode);
 /*
  * Reset the whole device with the syscon command. It only returns when that
