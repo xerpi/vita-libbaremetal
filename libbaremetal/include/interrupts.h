@@ -6,6 +6,10 @@
  * The interrupt lines of the ARM, numbers as in the interrupt controller. A device tree
  * counts from 32: line 224 is <GIC_SPI 192>.
  *
+ * Write the priority of a line before it is enabled, any value will do, also the 0 it reads
+ * after a reset. Without that a secure call never returns while the line is pending, even with
+ * interrupts masked in the CPSR. Lines below 32 belong to each core, so each has to do it.
+ *
  * All lines are levels unless it says edge here. An edge is a short pulse, the interrupt
  * controller has to be set to edge for it.
  *
