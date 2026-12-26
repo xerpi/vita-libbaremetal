@@ -16,7 +16,10 @@ enum gpio_bus {
 #define GPIO_INT_MODE_HIGH_LEVEL   2
 #define GPIO_INT_MODE_RISING_EDGE  3
 
-/* Ports on GPIO_BUS_0 */
+/*
+ * Ports on GPIO_BUS_0. SYSCON_IN rises when a reply is ready. Nearly all the time of a
+ * command is the wait for it, so a driver can sleep until its interrupt.
+ */
 #define GPIO_PORT_OLED_LCD     0
 #define GPIO_PORT_SYSCON_OUT   3
 #define GPIO_PORT_SYSCON_IN    4
