@@ -54,7 +54,7 @@
 /* Buses 1 and 2, see PERVASIVE2_REG_USB_VBUS_INTERRUPT */
 #define INTERRUPT_USB_VBUS(bus)	     (159 + 6 * (bus))
 
-/* Camera ports, see camera_regs.h */
+/* Camera ports, see camera.h */
 #define INTERRUPT_CSI(port)	  (160 + 2 * (port)) /* Packets and READY */
 #define INTERRUPT_CSI_ERROR(port) (161 + 2 * (port))
 #define INTERRUPT_CIF(port)	  (166 + 2 * (port))

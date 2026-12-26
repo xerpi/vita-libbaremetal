@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef SUB_LCD_REGS_H
-#define SUB_LCD_REGS_H
+#ifndef SUB_LCD_H
+#define SUB_LCD_H
 
 #include "utils.h"
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef SRC_REGS_H
-#define SRC_REGS_H
+#ifndef SRC_H
+#define SRC_H
 
 #include "utils.h"
 

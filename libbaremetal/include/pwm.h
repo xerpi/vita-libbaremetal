@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef PWM_REGS_H
-#define PWM_REGS_H
+#ifndef PWM_H
+#define PWM_H
 
 #include "utils.h"
 

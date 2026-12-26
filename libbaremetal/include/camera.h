@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef CAMERA_REGS_H
-#define CAMERA_REGS_H
+#ifndef CAMERA_H
+#define CAMERA_H
 
 #include "utils.h"
 

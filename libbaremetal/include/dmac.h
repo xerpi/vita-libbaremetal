@@ -203,7 +203,7 @@ struct [[gnu::aligned(32)]] dmac_tag {
 #define DMAC4_REQUEST_I2S4		    18
 #define DMAC4_REQUEST_I2S7		    20
 #define DMAC4_REQUEST_SPDIF		    27
-/* Converter n of src_regs.h, inputs are a destination and outputs a source, 16 or 32 bytes */
+/* Converter n of src.h, inputs are a destination and outputs a source, 16 or 32 bytes */
 #define DMAC4_REQUEST_SRC_INPUT(n, input)   (21 + 2 * (n) + (input))
 #define DMAC4_REQUEST_SRC_OUTPUT(n, output) (21 + 2 * (n) + (output))
 
