@@ -6,6 +6,12 @@
 
 /* Secure monitor calls */
 #define SMC_CDRAM_ENABLE		0x117
+/*
+ * The CDRAM keeps its data in self refresh, but nothing may access it until the exit.
+ * Only for a suspend, an awake console takes about 6 mA more with it (measured on a Vita 1000)
+ */
+#define SMC_CDRAM_ENTER_SELF_REFRESH	0x118
+#define SMC_CDRAM_EXIT_SELF_REFRESH	0x119
 #define SMC_RESET_DEVICE		0x11A
 /* Raises an interrupt in the secure world, the argument picks which */
 #define SMC_SECURE_INTERRUPT		0x13C
