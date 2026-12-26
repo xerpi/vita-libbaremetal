@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include <stddef.h>
 #include "pervasive.h"
-#include "pervasive_regs.h"
 #include "timer.h"
 #include "utils.h"
 
@@ -47,7 +46,7 @@ struct pervasive_pixel_clock_entry {
  *
  * The oscillators run at input * N * K * D / M, from 770 to 1510 MHz in this table.
  * All of this was measured on a PS TV with the hardware timers. The fields of the
- * words are in pervasive_regs.h, the fourth word stays 0.
+ * words are in pervasive.h, the fourth word stays 0.
  */
 
 /* PLL A, shared by the clocks below */

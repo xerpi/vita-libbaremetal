@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include <stdarg.h>
 #include <stdio.h>
+#include "pervasive.h"
 #include "uart.h"
-#include "pervasive_regs.h"
 #include "utils.h"
 
 #define UART0_BASE ((void *)0xE2030000)
