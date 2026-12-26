@@ -3,7 +3,7 @@
 #define AUDIO_H
 
 #include <stdint.h>
-#include "dmac_regs.h"
+#include "dmac.h"
 
 #define AUDIO_SAMPLE_RATE 48000
 

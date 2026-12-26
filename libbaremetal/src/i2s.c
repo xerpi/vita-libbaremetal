@@ -121,7 +121,7 @@
 /*
  * Ask the DMA controller for every half of the buffer, 128 bytes, on inputs and outputs.
  * With 0 the next one is only asked for when READY is cleared. The requests are
- * DMAC4_REQUEST_* in dmac_regs.h.
+ * DMAC4_REQUEST_* in dmac.h.
  */
 #define I2S_TRANSFER_MODE_DMA	BIT(1)
 
