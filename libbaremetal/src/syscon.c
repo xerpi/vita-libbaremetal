@@ -44,6 +44,9 @@
  */
 #define SYSCON_BUSY_TIMEOUT_MS 2000
 
+/* 0 degrees Celsius in the unit of the gauge, 0.1 K */
+#define SYSCON_BATTERY_TEMP_ZERO 2731
+
 /* How long the device can keep running after syscon took a cold reset */
 #define SYSCON_COLD_RESET_WAIT_MS 1000
 
@@ -527,7 +530,7 @@ int syscon_get_battery(struct syscon_battery *battery)
 
 	battery->percent = percent;
 	battery->current_ma = (int16_t)current;
-	battery->temperature = (int16_t)temperature;
+	battery->temperature = temperature - SYSCON_BATTERY_TEMP_ZERO;
 
 	return ret ? -1 : 0;
 }

@@ -60,8 +60,8 @@ static void describe_battery(char *text, size_t size)
 			 battery.remain_mah, battery.full_mah,
 			 battery.voltage_mv / 1000,
 			 battery.voltage_mv % 1000 / 10, battery.current_ma,
-			 battery.temperature < 0 ? "-" : "", temperature / 100,
-			 temperature % 100 / 10);
+			 battery.temperature < 0 ? "-" : "", temperature / 10,
+			 temperature % 10);
 	}
 }
 

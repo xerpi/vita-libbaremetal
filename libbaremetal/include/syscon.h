@@ -126,7 +126,7 @@ struct syscon_battery {
 	uint16_t full_mah;
 	uint16_t voltage_mv;
 	int16_t current_ma;
-	int16_t temperature; /* Hundredths of a degree Celsius */
+	int16_t temperature; /* Tenths of a degree Celsius */
 };
 
 /* A clock time as a UTC date */
