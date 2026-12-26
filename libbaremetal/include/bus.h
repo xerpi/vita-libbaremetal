@@ -12,7 +12,7 @@
  * failed: they say which initiator made it and which way it took. The address is in the
  * error words of the devices, see bus_error.h.
  *
- * Only the words here can be read, the other blocks of a bus end with a data abort. A read
+ * Only the blocks here can be read, the others of a bus end with a data abort. A read
  * of the page of the development kit bus at 0xEC500000 hangs, and one of the sample rate
  * converter bus at 0xED700000 needs the clock of a converter.
  */
@@ -71,5 +71,26 @@
 #define BUS_AGENT_LOG_CODE_MASK	     GENMASK(27, 24) /* 4: error answer */
 #define BUS_AGENT_LOG_SECONDARY	     BIT(30)
 #define BUS_AGENT_LOG_MULTI BIT(31) /* More errors since the last clear */
+
+/*
+ * The firewall in front of target n, and the one of the bus registers. Not every target
+ * has one: the DMA controllers, Pervasive and others decide on their own who may use them.
+ */
+#define BUS_FIREWALL(n)	 (0x30000 + 0x400 * (n))
+#define BUS_FIREWALL_BUS 0x3C000
+
+/* The first access that was refused. Write the bits back to clear it */
+#define BUS_FIREWALL_REG_ERROR_LOG 0x020
+#define BUS_FIREWALL_REG_CONTROL   0x028 /* Read only, 0x43000000 */
+
+#define BUS_FIREWALL_LOG_COMMAND_MASK	GENMASK(2, 0) /* BUS_ERROR_COMMAND_* */
+#define BUS_FIREWALL_LOG_REGION_MASK	GENMASK(6, 4)
+#define BUS_FIREWALL_LOG_INITIATOR_MASK GENMASK(15, 8)
+#define BUS_FIREWALL_LOG_CODE_MASK	GENMASK(27, 24) /* 3: not allowed */
+#define BUS_FIREWALL_LOG_SECONDARY	BIT(30)
+#define BUS_FIREWALL_LOG_MULTI		BIT(31) /* More since the last clear */
+/* Values of INITIATOR on the main bus: the two ARM ports, and entry n */
+#define BUS_FIREWALL_INITIATOR_ARM(n)	(0x40 + 4 * (n))
+#define BUS_FIREWALL_INITIATOR_OTHER_BUS(n) (0x60 + (n))
 
 #endif
