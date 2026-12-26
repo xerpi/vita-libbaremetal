@@ -180,23 +180,26 @@
  * Bits 8:0 are also the result in the descriptor. DONE only comes with DESC_EVENT, and the
  * list goes on after it. NO_SIZE, USED and BUS_ERROR stop the channel.
  */
-#define UDC_DMA_EVENT_DONE    BIT(0)
-/* Isochronous IN: the host asked while the packet was on its way to the FIFO */
-#define UDC_DMA_EVENT_LATE    BIT(1)
-#define UDC_DMA_EVENT_UNK_2   BIT(2)
-#define UDC_DMA_EVENT_SHORT   BIT(3) /* A short packet ended an OUT transfer */
-#define UDC_DMA_EVENT_NO_SIZE BIT(4) /* OUT with a size of 0 */
-#define UDC_DMA_EVENT_USED    BIT(5) /* The descriptor has a result already */
-#define UDC_DMA_EVENT_STOPPED BIT(6) /* START went to 0 before the end */
+#define UDC_DMA_EVENT_DONE	BIT(0)
+/*
+ * Isochronous IN: the host asked while the packet was on its way to the FIFO. OUT: comes at
+ * times when one of several packets of a microframe was lost.
+ */
+#define UDC_DMA_EVENT_LATE	BIT(1)
+#define UDC_DMA_EVENT_EMPTY	BIT(2) /* OUT, an empty packet came */
+#define UDC_DMA_EVENT_SHORT	BIT(3) /* OUT, a short packet came */
+#define UDC_DMA_EVENT_NO_SIZE	BIT(4) /* OUT with a size of 0 */
+#define UDC_DMA_EVENT_USED	BIT(5) /* The descriptor has a result already */
+#define UDC_DMA_EVENT_STOPPED	BIT(6) /* START went to 0 before the end */
 /* No access to the buffer or to the next descriptor */
 #define UDC_DMA_EVENT_BUS_ERROR BIT(7)
 #define UDC_DMA_EVENT_UNK_8	BIT(8)
 #define UDC_DMA_EVENT_LEFT BIT(16) /* The FIFO still has bytes after the end */
-/* Isochronous IN: the host asked and there was no packet, comes each time */
+/* Isochronous, each time. IN: the host asked and there was no packet. OUT: one was lost */
 #define UDC_DMA_EVENT_NO_PACKET BIT(17)
 #define UDC_DMA_EVENT_RESET	BIT(18) /* ABORT, or the bus is not running */
 #define UDC_DMA_EVENTS_OUT_END                                            \
-	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_UNK_2 | UDC_DMA_EVENT_SHORT | \
+	(UDC_DMA_EVENT_DONE | UDC_DMA_EVENT_EMPTY | UDC_DMA_EVENT_SHORT | \
 	 UDC_DMA_EVENT_NO_SIZE)
 #define UDC_DMA_EVENTS_ERROR                          \
 	(UDC_DMA_EVENT_USED | UDC_DMA_EVENT_STOPPED | \
@@ -205,6 +208,9 @@
 /*
  * The control word of a descriptor. What ends an OUT transfer: all bytes, or also a short
  * packet, or with FRAMES a time, where the size is a number of microframes and not of bytes.
+ *
+ * For isochronous OUT use FRAMES: each descriptor has what came in its time, also nothing. A
+ * packet that ends a transfer by SHORT ends the whole list, the next descriptors stay unused.
  */
 #define UDC_DMA_DESC_END_MASK	  GENMASK(1, 0)
 #define UDC_DMA_DESC_END_SIZE	  0
