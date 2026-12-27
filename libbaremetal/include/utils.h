@@ -52,6 +52,11 @@
 #define dmb() __asm__ volatile("dmb\n\t" ::: "memory")
 #define dsb() __asm__ volatile("dsb\n\t" ::: "memory")
 #define wfe() __asm__ volatile("wfe\n\t" ::: "memory")
+/* BPIALL, forget all jumps the branch predictor of this core has seen */
+#define branch_predictor_invalidate()                                  \
+	__asm__ volatile(                                              \
+		"mcr p15, 0, %0, c7, c5, 6\n\tdsb\n\tisb\n\t" ::"r"(0) \
+		: "memory")
 
 /*
  * Check cond up to tries times, true as soon as it holds and false if it

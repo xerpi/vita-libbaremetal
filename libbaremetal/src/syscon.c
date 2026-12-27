@@ -396,6 +396,12 @@ int syscon_rtc_set_time(uint64_t time_us)
 
 int syscon_reset_device(int type, int mode)
 {
+	/*
+	 * The first call after a start can hang when the branch predictor is
+	 * not cleared before it (measured on a Vita 1000).
+	 */
+	branch_predictor_invalidate();
+
 	return (int)smc(SMC_RESET_DEVICE, type, mode, 0, 0);
 }
 
