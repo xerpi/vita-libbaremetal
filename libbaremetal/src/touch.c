@@ -17,7 +17,7 @@
 #define TOUCH_BACK_REPORT_CFG_800A 0xD0
 #define TOUCH_BACK_VENDOR_ID_800A  0x800A
 
-/* Newer baryons report the panel firmware versions and take force levels */
+/* Newer baryons report the panel firmware versions and take scan intervals */
 #define TOUCH_BARYON_FW_VERSION 0x90002
 /* From this baryon on, one command reports everything about both panels */
 #define TOUCH_BARYON_INFO_EXT	0x1000600
@@ -168,7 +168,8 @@ int touch_init(struct touch_device *dev)
 		dev->back.report_cfg = TOUCH_BACK_REPORT_CFG;
 
 	if (baryon_version > TOUCH_BARYON_FW_VERSION &&
-	    touch_set_force_level(TOUCH_PORT_ALL, 0, 0) < 0) {
+	    touch_set_scan_interval(TOUCH_PORT_ALL, TOUCH_SCAN_INTERVAL_SLEEP,
+				    TOUCH_SCAN_INTERVAL_SLEEP) < 0) {
 		ret = -1;
 	}
 
@@ -206,17 +207,17 @@ int touch_configure(const struct touch_device *dev, int port_mask,
 			  nullptr, 0);
 }
 
-int touch_set_force_level(int port_mask, uint8_t level_front,
-			  uint8_t level_back)
+int touch_set_scan_interval(int port_mask, uint8_t interval_front,
+			    uint8_t interval_back)
 {
 	uint8_t params[8] = {};
 
 	params[0] = port_mask & 1;
-	params[1] = level_front;
+	params[1] = interval_front;
 	params[4] = (port_mask >> 1) & 1;
-	params[5] = level_back;
+	params[5] = interval_back;
 
-	return syscon_cmd(SYSCON_CMD_TOUCH_SET_FORCE_LEVEL, params,
+	return syscon_cmd(SYSCON_CMD_TOUCH_SET_SCAN_INTERVAL, params,
 			  sizeof(params), nullptr, 0);
 }
 

@@ -67,7 +67,9 @@ void input_init_handheld(struct input_state *input)
 	if (touch_configure(&input->touch, TOUCH_PORT_ALL,
 			    TOUCH_MAX_REPORT_FRONT,
 			    TOUCH_MAX_REPORT_BACK) < 0 ||
-	    touch_set_force_level(TOUCH_PORT_ALL, 0xFF, 0xFF) < 0) {
+	    touch_set_scan_interval(TOUCH_PORT_ALL,
+				    TOUCH_SCAN_INTERVAL_NO_PAUSE,
+				    TOUCH_SCAN_INTERVAL_NO_PAUSE) < 0) {
 		LOG("Touch setup failed\n");
 	}
 
