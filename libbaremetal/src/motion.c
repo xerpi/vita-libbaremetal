@@ -2,6 +2,7 @@
 #include "motion.h"
 #include "board.h"
 #include "gpio.h"
+#include "libc.h"
 #include "spi.h"
 #include "syscon.h"
 #include "timer.h"
@@ -93,6 +94,7 @@
 
 /* Record types */
 #define MOTION_MCU_RECORD_SAMPLES	  0x02
+#define MOTION_MCU_RECORD_BLOCK		  0x04
 #define MOTION_MCU_RECORD_CONTROL	  0x06
 #define MOTION_MCU_RECORD_DEVICE_INFO	  0x07 /* reply */
 #define MOTION_MCU_RECORD_GET_DEVICE_INFO 0x0C
@@ -142,6 +144,31 @@
 
 /* Replies come in later frames, empty frames to send while waiting */
 #define MOTION_MCU_REPLY_TRIES 10
+
+/*
+ * Block record. The request has the block and whether to start or go on. The
+ * reply has the block, its size and the offset of this part (16 bits each),
+ * the length of this part and its bytes.
+ */
+#define MOTION_MCU_BLOCK_START	  0
+#define MOTION_MCU_BLOCK_GO_ON	  1
+#define MOTION_MCU_BLOCK_NUMBER	  2
+#define MOTION_MCU_BLOCK_SIZE	  3
+#define MOTION_MCU_BLOCK_OFFSET	  5
+#define MOTION_MCU_BLOCK_LENGTH	  7
+#define MOTION_MCU_BLOCK_DATA	  8
+#define MOTION_MCU_BLOCK_MAX_SIZE 512
+/* Frames for the largest block, with an empty one between two requests */
+#define MOTION_MCU_BLOCK_TRIES	  64
+
+/*
+ * A calibration block: a header with the record count, then the records of
+ * sensor, kind, format and four 32 bit words, the reference and x, y, z
+ */
+#define MOTION_CALIBRATION_HEADER_COUNT 10
+#define MOTION_CALIBRATION_HEADER_SIZE	12
+#define MOTION_CALIBRATION_RECORD_SIZE	20
+#define MOTION_CALIBRATION_FORMAT_FLOAT 0 /* Else x, y, z are integers */
 
 struct icm20608_setting {
 	uint8_t reg;
@@ -733,4 +760,97 @@ int motion_set_magnetometer(struct motion_device *dev, bool on)
 
 	dev->magnetometer = on;
 	return 0;
+}
+
+/* Returns the size of the block, or -1 */
+static int motion_mcu_read_block(struct motion_device *dev, uint8_t block,
+				 uint8_t *data, int max)
+{
+	uint8_t request[MOTION_MCU_RECORD_HEADER_SIZE + 2] = {
+		MOTION_MCU_RECORD_BLOCK,
+		sizeof(request),
+		block,
+		MOTION_MCU_BLOCK_START,
+	};
+	uint8_t reply[MOTION_MCU_FRAME_SIZE];
+	int length, tries, got = 0;
+
+	length = motion_mcu_transfer(dev, request, sizeof(request), reply);
+	request[3] = MOTION_MCU_BLOCK_GO_ON;
+
+	for (tries = 0; tries < MOTION_MCU_BLOCK_TRIES; tries++) {
+		const uint8_t *record = nullptr;
+
+		if (length > 0) {
+			record = motion_mcu_find(reply, length,
+						 MOTION_MCU_RECORD_BLOCK);
+		}
+		if (record && record[1] >= MOTION_MCU_BLOCK_DATA &&
+		    record[MOTION_MCU_BLOCK_NUMBER] == block) {
+			const int size =
+				le_u16_load(&record[MOTION_MCU_BLOCK_SIZE]);
+			const int offset =
+				le_u16_load(&record[MOTION_MCU_BLOCK_OFFSET]);
+			const int part = record[MOTION_MCU_BLOCK_LENGTH];
+
+			if (offset != got || got + part > min(size, max) ||
+			    MOTION_MCU_BLOCK_DATA + part > record[1]) {
+				return -1;
+			}
+			memcpy(&data[got], &record[MOTION_MCU_BLOCK_DATA],
+			       part);
+			got += part;
+			if (got == size)
+				return size;
+		}
+
+		/* An empty frame, then the request, by turns */
+		length = motion_mcu_transfer(
+			dev, request, tries & 1 ? sizeof(request) : 0, reply);
+	}
+
+	return -1;
+}
+
+int motion_read_calibration(struct motion_device *dev, uint8_t block,
+			    struct motion_calibration_record *records, int max)
+{
+	uint8_t data[MOTION_MCU_BLOCK_MAX_SIZE];
+	int size, count, i, j;
+
+	if (dev->info.sensor != MOTION_SENSOR_MCU || motion_mcu_streams(dev) ||
+	    motion_mcu_wake(dev) < 0) {
+		return -1;
+	}
+
+	size = motion_mcu_read_block(dev, block, data, sizeof(data));
+	if (size < MOTION_CALIBRATION_HEADER_SIZE)
+		return -1;
+
+	count = le_u16_load(&data[MOTION_CALIBRATION_HEADER_COUNT]);
+	count = min(count, (size - MOTION_CALIBRATION_HEADER_SIZE) /
+				   MOTION_CALIBRATION_RECORD_SIZE);
+	count = min(count, max);
+
+	for (i = 0; i < count; i++) {
+		const uint8_t *record =
+			&data[MOTION_CALIBRATION_HEADER_SIZE +
+			      i * MOTION_CALIBRATION_RECORD_SIZE];
+		uint32_t word = le_u32_load(&record[4]);
+
+		records[i].sensor = record[1];
+		records[i].kind = record[2];
+		memcpy(&records[i].reference, &word, sizeof(word));
+		for (j = 0; j < 3; j++) {
+			word = le_u32_load(&record[8 + 4 * j]);
+			if (record[3] == MOTION_CALIBRATION_FORMAT_FLOAT) {
+				memcpy(&records[i].values[j], &word,
+				       sizeof(word));
+			} else {
+				records[i].values[j] = (int32_t)word;
+			}
+		}
+	}
+
+	return count;
 }

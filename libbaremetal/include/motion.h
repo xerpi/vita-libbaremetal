@@ -42,6 +42,34 @@ struct motion_device {
 	uint32_t last_frame_us; /* timer_get_us() after its last frame */
 };
 
+/* What a calibration record is about, values of its sensor and kind */
+#define MOTION_CALIBRATION_ACCEL 0
+#define MOTION_CALIBRATION_GYRO	 1
+#define MOTION_CALIBRATION_MAGN	 2
+
+/* 0 to 2 is the x, y or z axis: the readings with reference on that axis */
+#define MOTION_CALIBRATION_AXIS(n) (n)
+#define MOTION_CALIBRATION_ZERO	   4 /* The readings of a zero */
+#define MOTION_CALIBRATION_SCALE   6 /* Magnetometer, mG for one count */
+
+/*
+ * The readings of the accelerometer and the gyroscope are offset binary, so
+ * 0x8000 is the zero of struct motion_sample. The reference is in g or in
+ * degrees per second. The readings of the magnetometer are signed.
+ */
+struct motion_calibration_record {
+	uint8_t sensor;
+	uint8_t kind;
+	float reference;
+	float values[3]; /* x, y, z */
+};
+
+/* Factory values: accelerometer and gyroscope, then the magnetometer */
+#define MOTION_CALIBRATION_BLOCK_INERTIAL 0
+#define MOTION_CALIBRATION_BLOCK_MAGN	  1
+/* A block holds at most 512 bytes */
+#define MOTION_CALIBRATION_MAX_RECORDS	  25
+
 /* Those that return an int return 0, or -1 when syscon or the sensor fails */
 [[nodiscard]] int motion_init(struct motion_device *dev);
 void motion_get_info(const struct motion_device *dev, struct motion_info *info);
@@ -60,5 +88,14 @@ int motion_stop(struct motion_device *dev);
  */
 [[nodiscard]] int motion_read(struct motion_device *dev,
 			      struct motion_sample *samples, int max);
+/*
+ * Read the records of a calibration block, a MOTION_CALIBRATION_BLOCK_XXX.
+ * Call between motion_init() and motion_start(). Returns how many were
+ * stored, at most max. -1 without an answer and on a sensor that does not
+ * keep them itself: the ICM-20608 and microcontroller firmware from 0x2000 on.
+ */
+[[nodiscard]] int motion_read_calibration(
+	struct motion_device *dev, uint8_t block,
+	struct motion_calibration_record *records, int max);
 
 #endif
