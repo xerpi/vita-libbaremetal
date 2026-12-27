@@ -394,9 +394,9 @@ int syscon_rtc_set_time(uint64_t time_us)
 	return 0;
 }
 
-void syscon_reset_device(int type, int mode)
+int syscon_reset_device(int type, int mode)
 {
-	smc(SMC_RESET_DEVICE, type, mode, 0, 0);
+	return (int)smc(SMC_RESET_DEVICE, type, mode, 0, 0);
 }
 
 void syscon_cold_reset(void)

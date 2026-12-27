@@ -188,12 +188,13 @@ void syscon_rtc_to_date(uint64_t time_us, struct syscon_rtc_date *date);
 [[nodiscard]] int syscon_rtc_set_time(uint64_t time_us);
 /*
  * Reset, suspend or turn off with SYSCON_RESET_TYPE_XXX and
- * SYSCON_RESET_MODE_XXX, it does not return. The DRAM keeps its data in a
+ * SYSCON_RESET_MODE_XXX. It only returns when the secure world refuses the
+ * type or the mode, with a value that is not 0. The DRAM keeps its data in a
  * suspend and a soft reset. After a suspend the SoC starts like after a boot,
  * and the codec, the motion sensor and the analog sampling of the sticks have
  * to be set up again.
  */
-void syscon_reset_device(int type, int mode);
+int syscon_reset_device(int type, int mode);
 /*
  * Reset the whole device with the syscon command. It only returns when that
  * fails, because syscon does not answer or the device keeps running.
