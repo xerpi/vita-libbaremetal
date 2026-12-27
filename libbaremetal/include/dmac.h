@@ -14,6 +14,10 @@
  * to START, and wait until STATUS is 0. A chain: write the address of its first tag to
  * CHAIN instead. The controllers do not see the caches of the ARM cores.
  *
+ * Addresses and lengths can be any number of bytes, only the addresses of controller 4 have to
+ * be multiples of 4. One copy from or to an address between those writes wrong bytes, and
+ * after it all channels of 4 and 5 fail until the next reset of the console.
+ *
  * An address where nothing answers keeps the channel busy for good. A stop does not help
  * then, only a reset of the console. Address 0 is a read error.
  *
