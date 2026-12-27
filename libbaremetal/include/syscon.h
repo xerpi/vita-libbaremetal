@@ -108,16 +108,19 @@
 /*
  * Mode of a suspend: bit n lets source n wake the device, the reason for the
  * start has the same number. The power button always does. A USB cable that is
- * already in wakes it at once.
+ * already in wakes it at once, and so does the WLAN and Bluetooth chip while its
+ * supply is off. The secure world refuses bits 5 and 10.
  */
-#define SYSCON_RESET_MODE_WAKE_ALARM (1 << 1)
-#define SYSCON_RESET_MODE_WAKE_USB   (1 << 15)
+#define SYSCON_RESET_MODE_WAKE_ALARM   (1 << 1)
+#define SYSCON_RESET_MODE_WAKE_WLAN_BT (1 << 2)
+#define SYSCON_RESET_MODE_WAKE_USB     (1 << 15)
 
 /* Why the device started */
-#define SYSCON_WAKE_REASON_RESUME (1 << 7) /* From a suspend or soft reset */
-#define SYSCON_WAKE_REASON_MASK	  0x7F
-#define SYSCON_WAKE_REASON_BUTTON 0x00
-#define SYSCON_WAKE_REASON_ALARM  0x01
+#define SYSCON_WAKE_REASON_RESUME  (1 << 7) /* From a suspend or soft reset */
+#define SYSCON_WAKE_REASON_MASK	   0x7F
+#define SYSCON_WAKE_REASON_BUTTON  0x00
+#define SYSCON_WAKE_REASON_ALARM   0x01
+#define SYSCON_WAKE_REASON_WLAN_BT 0x02
 #define SYSCON_WAKE_REASON_SOFT_RESET 0x0A
 #define SYSCON_WAKE_REASON_USB	      0x0F
 
