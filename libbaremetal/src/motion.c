@@ -107,7 +107,8 @@
 /*
  * Samples record: format, timestamp step, sequence (16 bits), entry flags
  * (32 bits, 4 per entry) and the entries. Each entry holds the parts its
- * flags name, in flag order, as little endian offset binary 16 bit words.
+ * flags name, in flag order, as little endian 16 bit words. They are offset
+ * binary, only the magnetometer has signed ones.
  */
 #define MOTION_MCU_SAMPLES_FORMAT      2
 #define MOTION_MCU_SAMPLES_FLAGS       6
@@ -135,8 +136,9 @@
 #define MOTION_MCU_CONTROL_SENSORS 1
 
 /* Mode record values */
-#define MOTION_MCU_MODE_RUN  1
-#define MOTION_MCU_MODE_STOP 3
+#define MOTION_MCU_MODE_RUN_MAGN 0 /* With the magnetometer */
+#define MOTION_MCU_MODE_RUN	 1
+#define MOTION_MCU_MODE_STOP	 3
 
 /* Replies come in later frames, empty frames to send while waiting */
 #define MOTION_MCU_REPLY_TRIES 10
@@ -553,13 +555,19 @@ static int motion_mcu_wake(struct motion_device *dev)
 	return 0;
 }
 
+static uint8_t motion_mcu_run_mode(const struct motion_device *dev)
+{
+	return dev->magnetometer ? MOTION_MCU_MODE_RUN_MAGN
+				 : MOTION_MCU_MODE_RUN;
+}
+
 static int motion_mcu_start(struct motion_device *dev)
 {
 	if (motion_mcu_wake(dev) < 0)
 		return -1;
 
 	return motion_mcu_send_record(dev, MOTION_MCU_RECORD_MODE,
-				      MOTION_MCU_MODE_RUN);
+				      motion_mcu_run_mode(dev));
 }
 
 static int motion_mcu_stop(struct motion_device *dev)
@@ -626,8 +634,14 @@ static int motion_mcu_decode(const uint8_t *record,
 			sample->flags |= MOTION_SAMPLE_ACCEL;
 			data += MOTION_MCU_VECTOR_SIZE;
 		}
-		if (parts & MOTION_MCU_ENTRY_MAGN)
+		if (parts & MOTION_MCU_ENTRY_MAGN) {
+			for (int i = 0; i < 3; i++) {
+				sample->magn[i] =
+					(int16_t)le_u16_load(&data[2 * i]);
+			}
+			sample->flags |= MOTION_SAMPLE_MAGN;
 			data += MOTION_MCU_VECTOR_SIZE;
+		}
 
 		if (sample->flags)
 			count++;
@@ -642,7 +656,7 @@ static int motion_mcu_read(struct motion_device *dev,
 	const uint8_t request[] = {
 		MOTION_MCU_RECORD_SAMPLES, MOTION_MCU_RECORD_HEADER_SIZE,
 		MOTION_MCU_RECORD_MODE,	   MOTION_MCU_RECORD_HEADER_SIZE + 1,
-		MOTION_MCU_MODE_RUN,
+		motion_mcu_run_mode(dev),
 	};
 	uint8_t reply[MOTION_MCU_FRAME_SIZE];
 	const uint8_t *record;
@@ -710,4 +724,13 @@ int motion_read(struct motion_device *dev, struct motion_sample *samples,
 		return icm20608_read_fifo(samples, max);
 
 	return motion_mcu_read(dev, samples, max);
+}
+
+int motion_set_magnetometer(struct motion_device *dev, bool on)
+{
+	if (dev->info.sensor != MOTION_SENSOR_MCU)
+		return -1;
+
+	dev->magnetometer = on;
+	return 0;
 }
