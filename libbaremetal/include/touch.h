@@ -78,7 +78,11 @@ void touch_get_panel_info(const struct touch_device *dev, int port,
 				  uint8_t max_report_back);
 [[nodiscard]] int touch_set_scan_interval(int port_mask, uint8_t interval_front,
 					  uint8_t interval_back);
-/* A failed read gives no touches */
+/*
+ * A failed read gives no touches. Read about every 16 ms: reads 11 ms apart or less give
+ * the same touches again for as long as they go on, and with no pause between the scans
+ * there are about 65 new positions a second (measured on a Vita 1000).
+ */
 [[nodiscard]] int touch_read(int port_mask, struct touch_data *data);
 
 #endif
